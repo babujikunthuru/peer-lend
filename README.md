@@ -8,10 +8,14 @@ PeerLend is a responsive, full-stack community lending application built with Re
 
 ## Features
 
-- Responsive landing page and authenticated dashboard.
+- Responsive landing page, role-protected account routes, and a borrower workspace dashboard.
 - Borrower-facing sample loan scenarios on the landing page to help people plan their own request; examples are explicitly illustrative, not live listings or loan offers.
 - Registration, login, logout, JWT-protected routes, and borrower/lender roles.
 - Borrower loan requests with a validated full address, personal loan list, repayment progress, and repayment history.
+- Borrower dashboard sections for application search/status filtering, funded-account summaries, repayment links, saved notifications, account details, and help guidance.
+- Local EMI and early-repayment calculators plus a payment-to-income planning estimate. Calculator inputs are not saved or sent to the server and are not loan offers or approval decisions.
+- English and Telugu borrower navigation and section headings.
+- Clear empty/unavailable states for offers, credit-bureau data, KYC, documents/OCR, profile editing, support tickets, AI services, and fraud monitoring that are not implemented by the current backend.
 - Lender marketplace, loan details, and simulated funding.
 - Transactions page backed by MongoDB with type filters, search, sorting, and pagination.
 - Persistent notifications with unread counts, read state, and a Socket.IO-powered notification bell.

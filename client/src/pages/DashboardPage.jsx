@@ -7,6 +7,7 @@ import NotificationBell from '../components/NotificationBell.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { Icon } from '../App.jsx'
+import BorrowerDashboardPage from './BorrowerDashboardPage.jsx'
 import './AuthPages.css'
 import './DashboardVisuals.css'
 
@@ -20,6 +21,16 @@ function getInitials(name) {
 }
 
 function DashboardPage() {
+  const { user } = useAuth()
+
+  if (['borrower', 'both'].includes(user.role)) {
+    return <BorrowerDashboardPage />
+  }
+
+  return <LenderDashboardPage />
+}
+
+function LenderDashboardPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [liveNotice, setLiveNotice] = useState('')
