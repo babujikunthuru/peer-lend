@@ -1,8 +1,8 @@
 import { io } from 'socket.io-client'
+import { getAccessToken } from './session.js'
 
-const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+const apiUrl = import.meta.env.VITE_API_URL || '/api'
 const socketOrigin = new URL(apiUrl, window.location.origin).origin
-const TOKEN_KEY = 'peerlend.token'
 
 let socket
 let socketToken
@@ -26,7 +26,7 @@ function getSocket(token) {
 }
 
 export function subscribeToPeerLendEvents(handlers, statusHandlers = {}) {
-  const token = sessionStorage.getItem(TOKEN_KEY)
+  const token = getAccessToken()
   if (!token) {
     statusHandlers.onDisconnect?.('Authentication required for live updates.')
     return () => {}

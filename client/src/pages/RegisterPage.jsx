@@ -12,7 +12,6 @@ const initialValues = {
   phone: '',
   password: '',
   confirmPassword: '',
-  role: '',
 }
 
 function RegisterPage() {
@@ -92,7 +91,7 @@ function RegisterPage() {
     <AuthLayout
       eyebrow="A good place to begin"
       title="Let’s get to know you."
-      description="Create your account and find your place in a community built around people."
+      description="Create a borrower account and find your place in a community built around people."
     >
       <AuthMessage>{error}</AuthMessage>
       <form className="auth-form register-form" onSubmit={handleSubmit}>
@@ -148,24 +147,6 @@ function RegisterPage() {
           />
           {fieldErrors.phone && <span className="field-error" id="register-phone-error">{fieldErrors.phone}</span>}
         </div>
-        <div className="auth-field">
-          <label htmlFor="register-role">I’m here as a</label>
-          <select
-            id="register-role"
-            name="role"
-            value={values.role}
-            onChange={updateField}
-            aria-invalid={Boolean(fieldErrors.role)}
-            aria-describedby={fieldErrors.role ? 'register-role-error' : undefined}
-            required
-          >
-            <option value="" disabled>Choose your role</option>
-            <option value="borrower">Borrower</option>
-            <option value="lender">Lender</option>
-            <option value="both">Both</option>
-          </select>
-          {fieldErrors.role && <span className="field-error" id="register-role-error">{fieldErrors.role}</span>}
-        </div>
         <PasswordField
           id="register-password"
           name="password"
@@ -197,7 +178,7 @@ function RegisterPage() {
         Already have an account? <Link to="/login" state={{ from: location.state?.from }}>Login</Link>
       </p>
       <p className="auth-disclaimer">
-        PeerLend is in preview. Creating an account does not activate borrowing or lending.
+        Lender accounts are created by an administrator. Loan funding and repayments in this preview are simulated.
       </p>
     </AuthLayout>
   )

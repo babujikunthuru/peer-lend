@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Logo } from '../components/Brand.jsx'
 import AppBottomNav from '../components/AppBottomNav.jsx'
@@ -28,58 +28,10 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? 'Not scheduled' : dateFormatter.format(date)
 }
 
-function addMonths(date, months) {
-  const result = new Date(date)
-  const day = result.getDate()
-  result.setDate(1)
-  result.setMonth(result.getMonth() + months)
-  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate()
-  result.setDate(Math.min(day, lastDay))
-  return result
-}
-
-function getNextPaymentDate(loan) {
-  const scheduledStart = loan?.repaymentStartDate || loan?.updatedAt
-  if (!scheduledStart) return loan?.dueDate ?? null
-
-  const start = new Date(scheduledStart)
-  if (Number.isNaN(start.getTime())) return loan.dueDate ?? null
-
-  const now = new Date()
-  const dueDate = loan.dueDate ? new Date(loan.dueDate) : null
-  const intervalDays = loan.repaymentFrequency === 'WEEKLY'
-    ? 7
-    : loan.repaymentFrequency === 'BIWEEKLY'
-      ? 14
-      : 0
-  let nextDate = new Date(start)
-
-  for (let installment = 0; installment < 1000 && nextDate <= now; installment += 1) {
-    if (intervalDays) {
-      nextDate.setDate(nextDate.getDate() + intervalDays)
-    } else {
-      nextDate = addMonths(start, installment + 1)
-    }
-  }
-
-  if (dueDate && nextDate > dueDate) return dueDate
-  return nextDate
-}
-
-function getSuggestedAmount(loan) {
-  if (!loan) return ''
-  const frequencyDays = loan.repaymentFrequency === 'WEEKLY'
-    ? 7
-    : loan.repaymentFrequency === 'BIWEEKLY'
-      ? 14
-      : 30.4375
-  const installmentCount = Math.max(
-    1,
-    Math.ceil((Number(loan.duration) * 30.4375) / frequencyDays),
-  )
-  const remaining = Math.max(0, Number(loan.amount) - (Number(loan.paidAmount) || 0))
-  return Math.min(remaining, Math.round((Number(loan.amount) / installmentCount) * 100) / 100)
-    .toFixed(2)
+function getSuggestedAmount(repayments) {
+  const next = repayments.find((repayment) => repayment.status !== 'PAID')
+  if (!next) return ''
+  return Math.max(0, Number(next.amount) - Number(next.paidAmount)).toFixed(2)
 }
 
 function RepaymentPage() {
@@ -88,9 +40,13 @@ function RepaymentPage() {
   const navigate = useNavigate()
   const [loan, setLoan] = useState(null)
   const [transactions, setTransactions] = useState([])
+  const [repayments, setRepayments] = useState([])
   const [amount, setAmount] = useState('')
+  const [walletBalance, setWalletBalance] = useState(0)
+  const [depositAmount, setDepositAmount] = useState('100')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [addingFunds, setAddingFunds] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -113,6 +69,9 @@ function RepaymentPage() {
     notificationCreated: (event) => {
       if (event?.loanId === loanId && event.message) setNotice(event.message)
     },
+    walletUpdated: (event) => {
+      if (Number.isFinite(Number(event?.availableBalance))) setWalletBalance(Number(event.availableBalance))
+    },
   })
 
   useEffect(() => {
@@ -123,7 +82,9 @@ function RepaymentPage() {
         if (!active) return
         setLoan(data.data.loan)
         setTransactions(data.data.transactions)
-        setAmount(getSuggestedAmount(data.data.loan))
+        setRepayments(data.data.repayments || [])
+        setWalletBalance(Number(data.data.walletBalance) || 0)
+        setAmount(getSuggestedAmount(data.data.repayments || []))
       })
       .catch((requestError) => {
         if (active) {
@@ -142,16 +103,20 @@ function RepaymentPage() {
     }
   }, [loanId])
 
-  const paidAmount = Number(loan?.paidAmount) || 0
-  const totalAmount = Number(loan?.amount) || 0
-  const remainingAmount = Math.max(0, totalAmount - paidAmount)
+  const totalAmount = repayments.length
+    ? repayments.reduce((total, item) => total + Number(item.amount), 0)
+    : Number(loan?.totalRepayable || loan?.amount) || 0
+  const remainingAmount = repayments.length
+    ? repayments.reduce((total, item) => total + Math.max(0, Number(item.amount) - Number(item.paidAmount)), 0)
+    : Math.max(0, totalAmount - (Number(loan?.totalRepaidAmount) || 0))
+  const paidAmount = Math.max(0, totalAmount - remainingAmount)
   const progress = totalAmount > 0
     ? Math.min(100, Math.round((paidAmount / totalAmount) * 100))
     : 0
-  const nextPaymentDate = useMemo(() => getNextPaymentDate(loan), [loan])
+  const nextPayment = repayments.find((item) => item.status !== 'PAID')
+  const nextPaymentDate = nextPayment?.dueDate || loan?.dueDate
   const dueDate = loan?.dueDate
-    || (loan?.updatedAt ? addMonths(new Date(loan.updatedAt), Number(loan.duration) || 0) : null)
-  const canRepay = ['FUNDED', 'ACTIVE'].includes(loan?.status) && remainingAmount > 0
+  const canRepay = ['FUNDED', 'ACTIVE', 'OVERDUE'].includes(loan?.status) && remainingAmount > 0 && repayments.length > 0
 
   function handleLogout() {
     logout()
@@ -176,18 +141,50 @@ function RepaymentPage() {
       setError(`Your repayment cannot exceed the remaining balance of ${currencyFormatter.format(remainingAmount)}.`)
       return
     }
+    if (repaymentAmount > walletBalance) {
+      setError(`Your test wallet has ${currencyFormatter.format(walletBalance)} available. Add test funds or enter a smaller payment.`)
+      return
+    }
 
     setSubmitting(true)
     try {
       const { data } = await loanApi.repay(loanId, repaymentAmount)
       setLoan(data.data.loan)
-      setTransactions((previous) => [data.data.transaction, ...previous])
-      setAmount(getSuggestedAmount(data.data.loan))
+      setTransactions((previous) => (
+        previous.some((item) => item._id === data.data.transaction._id)
+          ? previous
+          : [data.data.transaction, ...previous]
+      ))
+      setRepayments(data.data.repayments || [])
+      setWalletBalance(Number(data.data.availableBalance) || 0)
+      setAmount(getSuggestedAmount(data.data.repayments || []))
       setNotice(data.message || 'Simulated repayment successful.')
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, 'We couldn’t process this repayment. Please try again.'))
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleAddFunds(event) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    const value = Number(depositAmount)
+    if (!Number.isFinite(value) || value < 0.01 || Math.round(value * 100) !== value * 100) {
+      setError('Enter an amount of at least $0.01 with no more than two decimal places.')
+      return
+    }
+
+    setAddingFunds(true)
+    try {
+      const { data } = await loanApi.addBorrowerWalletFunds(value)
+      setWalletBalance(Number(data.data.availableBalance) || 0)
+      setNotice(data.message || 'Test-mode funds added to your wallet.')
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'We couldn’t add test funds. Please try again.'))
+    } finally {
+      setAddingFunds(false)
     }
   }
 
@@ -235,7 +232,7 @@ function RepaymentPage() {
 
             <section className="repayment-summary" aria-label="Loan repayment summary">
               <div className="repayment-total">
-                <span>Total loan</span>
+                <span>Total repayable</span>
                 <strong>{currencyFormatter.format(totalAmount)}</strong>
                 <div className="repayment-progress" role="progressbar" aria-label="Repayment progress" aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100">
                   <span style={{ width: `${progress}%` }} />
@@ -267,12 +264,33 @@ function RepaymentPage() {
                     <p className="section-eyebrow">Your activity</p>
                     <h2>Repayment history</h2>
                   </div>
+                  <section className="repayment-history-card repayment-schedule-card">
+                    <div className="repayment-section-heading">
+                      <div><p className="section-eyebrow">Scheduled installments</p><h2>EMI schedule</h2></div>
+                    </div>
+                    {repayments.length ? (
+                      <div className="lender-workflow-table-wrap">
+                        <table className="lender-workflow-table">
+                          <thead><tr><th>Installment</th><th>Due date</th><th>Principal</th><th>Interest</th><th>Total</th><th>Paid</th><th>Status</th></tr></thead>
+                          <tbody>{repayments.map((repayment) => <tr key={repayment._id}>
+                            <td>EMI {repayment.installmentNumber}</td>
+                            <td>{formatDate(repayment.dueDate)}</td>
+                            <td>{currencyFormatter.format(repayment.principalAmount)}</td>
+                            <td>{currencyFormatter.format(repayment.interestAmount)}</td>
+                            <td>{currencyFormatter.format(repayment.amount)}</td>
+                            <td>{currencyFormatter.format(repayment.paidAmount)}</td>
+                            <td>{repayment.status}</td>
+                          </tr>)}</tbody>
+                        </table>
+                      </div>
+                    ) : <p>No EMI schedule is available until the loan is fully funded.</p>}
+                  </section>
                   <span>{transactions.length} {transactions.length === 1 ? 'payment' : 'payments'}</span>
                 </div>
                 {transactions.length === 0 ? (
                   <div className="repayment-history-empty">
                     <span aria-hidden="true">↗</span>
-                    <p>Your completed demo repayments will appear here.</p>
+                    <p>Your completed EMI payments will appear here.</p>
                   </div>
                 ) : (
                   <div className="repayment-history-list">
@@ -296,8 +314,35 @@ function RepaymentPage() {
               </section>
 
               <aside className="repayment-form-card">
-                <p className="section-eyebrow">Simulated payment</p>
-                <h2>{canRepay ? 'Make a repayment' : 'Repayment complete'}</h2>
+                <p className="section-eyebrow">Test-mode wallet</p>
+                <h2>{canRepay ? 'Make a repayment' : loan.status === 'DEFAULTED' ? 'Payment unavailable' : 'Repayment complete'}</h2>
+                <div className="repayment-wallet-balance">
+                  <span>Available balance</span>
+                  <strong>{currencyFormatter.format(walletBalance)}</strong>
+                </div>
+                {canRepay && (
+                  <form className="repayment-wallet-deposit" onSubmit={handleAddFunds}>
+                    <label className="auth-field" htmlFor="test-wallet-deposit">
+                      <span>Add test funds</span>
+                      <div className="amount-input-wrap repayment-amount-wrap">
+                        <span aria-hidden="true">$</span>
+                        <input
+                          id="test-wallet-deposit"
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={depositAmount}
+                          onChange={(event) => setDepositAmount(event.target.value)}
+                          required
+                        />
+                      </div>
+                    </label>
+                    <button className="button button-outline" type="submit" disabled={addingFunds}>
+                      {addingFunds ? 'Adding…' : 'Add test funds'}
+                    </button>
+                  </form>
+                )}
                 {canRepay ? (
                   <form onSubmit={handleSubmit}>
                     <label className="auth-field" htmlFor="repayment-amount">
@@ -326,13 +371,15 @@ function RepaymentPage() {
                       )}
                     </button>
                   </form>
+                ) : loan.status === 'DEFAULTED' ? (
+                  <p className="repayment-complete-copy">This loan is marked defaulted. Contact the administrator for next steps.</p>
                 ) : (
                   <p className="repayment-complete-copy">
-                    This loan is fully repaid. You can still review the history of your demo transactions.
+                    This loan is fully repaid. You can still review its transaction history.
                   </p>
                 )}
                 <p className="repayment-demo-note">
-                  Demo only: this records a simulated principal repayment. No real money moves, and no payment gateway is connected.
+                  Test mode: payments debit this wallet, allocate principal and interest, and credit lender wallets. No real money moves.
                 </p>
               </aside>
             </div>

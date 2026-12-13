@@ -7,39 +7,71 @@ import { AuthProvider } from './context/AuthContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
-import LoanRequestPage from './pages/LoanRequestPage.jsx'
+import BorrowerOnboardingRoute from './components/BorrowerOnboardingRoute.jsx'
+import LoanApplicationRoute from './components/LoanApplicationRoute.jsx'
 import MyLoansPage from './pages/MyLoansPage.jsx'
 import MarketplacePage from './pages/MarketplacePage.jsx'
 import LoanDetailsPage from './pages/LoanDetailsPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import RepaymentPage from './pages/RepaymentPage.jsx'
 import TransactionsPage from './pages/TransactionsPage.jsx'
+import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
+import AdminRoute from './components/AdminRoute.jsx'
+import LenderWorkflowPage from './pages/LenderWorkflowPage.jsx'
+import useAuth from './hooks/useAuth.js'
+import { getRoleHomePath } from './utils/roleRoutes.js'
 import './peerLend-theme.css'
 import './phone-showcase.css'
+import './accessibility.css'
+
+function DashboardRedirect() {
+  const { user } = useAuth()
+  return <Navigate to={getRoleHomePath(user?.role)} replace />
+}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
+        <ErrorBoundary>
+          <Routes>
           <Route path="/" element={<App />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/dashboard" element={<DashboardRedirect />} />
+            <Route path="/change-password" element={<ChangePasswordPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={['BORROWER', 'LENDER', 'BOTH']} />}>
             <Route path="/transactions" element={<TransactionsPage />} />
           </Route>
-          <Route element={<ProtectedRoute allowedRoles={['borrower', 'both']} />}>
-            <Route path="/loans/new" element={<LoanRequestPage />} />
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/admin" element={<AdminRoute />} />
+            <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={['BORROWER', 'BOTH']} />}>
+            <Route path="/borrower" element={<DashboardPage />} />
+            <Route path="/borrower/dashboard" element={<Navigate to="/borrower" replace />} />
+            <Route path="/borrower/onboarding" element={<BorrowerOnboardingRoute />} />
+            <Route path="/loans/new" element={<LoanApplicationRoute />} />
             <Route path="/my-loans" element={<MyLoansPage />} />
             <Route path="/loans/:loanId/repayments" element={<RepaymentPage />} />
           </Route>
-          <Route element={<ProtectedRoute allowedRoles={['lender', 'both']} />}>
+          <Route element={<ProtectedRoute allowedRoles={['LENDER', 'BOTH']} />}>
+            <Route path="/lender" element={<DashboardPage />} />
+            <Route path="/lender/dashboard" element={<Navigate to="/lender" replace />} />
+            <Route path="/lender/investments" element={<LenderWorkflowPage />} />
+            <Route path="/lender/investments/:investmentId" element={<LenderWorkflowPage />} />
+            <Route path="/lender/repayments" element={<LenderWorkflowPage />} />
+            <Route path="/lender/wallet" element={<LenderWorkflowPage />} />
+            <Route path="/lender/profile" element={<LenderWorkflowPage />} />
             <Route path="/marketplace" element={<MarketplacePage />} />
             <Route path="/marketplace/:loanId" element={<LoanDetailsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
+        </ErrorBoundary>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

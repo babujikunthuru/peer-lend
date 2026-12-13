@@ -5,7 +5,7 @@ import LoanCard from '../components/LoanCard.jsx'
 import MarketplaceLayout from '../components/MarketplaceLayout.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
-import { getApiErrorMessage, loanApi } from '../services/api.js'
+import { getApiErrorMessage, lenderApi } from '../services/api.js'
 import './Marketplace.css'
 
 function MarketplacePage() {
@@ -16,6 +16,34 @@ function MarketplacePage() {
   const [fundingLoan, setFundingLoan] = useState(null)
   const [notification, setNotification] = useState('')
   const [paymentActivity, setPaymentActivity] = useState([])
+  const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState({
+    sort: 'newest',
+    minAmount: '',
+    maxAmount: '',
+    minRate: '',
+    maxRate: '',
+    tenure: '',
+    riskGrade: '',
+  })
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 })
+  const [availableBalance, setAvailableBalance] = useState(0)
+
+  const loadMarketplace = useCallback(async () => {
+    const params = {
+      ...filters,
+      search,
+      page: pagination.page,
+      limit: 9,
+    }
+    Object.keys(params).forEach((key) => {
+      if (params[key] === '') delete params[key]
+    })
+    const { data } = await lenderApi.getMarketplace(params)
+    setLoans(data.data.loans)
+    setPagination(data.data.pagination)
+    setAvailableBalance(data.data.availableBalance)
+  }, [filters, pagination.page, search])
 
   const applyLoanUpdate = useCallback((updatedLoan) => {
     if (updatedLoan.borrower?._id === user.id || updatedLoan.borrower?._id === user._id) {
@@ -41,11 +69,10 @@ function MarketplacePage() {
 
   useEffect(() => {
     let active = true
-
-    loanApi.getMarketplace()
-      .then(({ data }) => {
-        if (active) setLoans(data.data.loans)
-      })
+    const timer = window.setTimeout(() => {
+      setLoading(true)
+      loadMarketplace()
+      .then(() => { if (active) setError('') })
       .catch((requestError) => {
         if (active) {
           setError(getApiErrorMessage(
@@ -57,21 +84,33 @@ function MarketplacePage() {
       .finally(() => {
         if (active) setLoading(false)
       })
+    }, search ? 250 : 0)
 
     return () => {
       active = false
+      window.clearTimeout(timer)
     }
-  }, [])
+  }, [loadMarketplace, search])
 
   const { connectionError } = usePeerLendSocket({
     loanCreated: ({ loan }) => {
       if (loan?._id) applyLoanUpdate(loan)
+    },
+    loanApproved: () => {
+      loadMarketplace().catch((requestError) => {
+        setError(getApiErrorMessage(requestError, 'Marketplace updates could not be loaded.'))
+      })
     },
     loanUpdated: ({ loan }) => {
       if (loan?._id) applyLoanUpdate(loan)
     },
     loanFunded: ({ loan }) => {
       if (loan?._id) applyLoanUpdate(loan)
+    },
+    walletUpdated: () => {
+      loadMarketplace().catch((requestError) => {
+        setError(getApiErrorMessage(requestError, 'Wallet and marketplace updates could not be loaded.'))
+      })
     },
     paymentReceived: (event) => {
       if (event?.loan && event?.transaction) {
@@ -90,8 +129,7 @@ function MarketplacePage() {
     setError('')
     setLoading(true)
     try {
-      const { data } = await loanApi.getMarketplace()
-      setLoans(data.data.loans)
+      await loadMarketplace()
     } catch (requestError) {
       setError(getApiErrorMessage(
         requestError,
@@ -128,8 +166,35 @@ function MarketplacePage() {
             <p>Requests approved for community funding are shown here.</p>
           </div>
           {!loading && !error && (
-            <span className="marketplace-count">{loans.length} {loans.length === 1 ? 'request' : 'requests'}</span>
+            <div className="marketplace-count-wrap">
+              <span className="marketplace-count">{pagination.total} {pagination.total === 1 ? 'request' : 'requests'}</span>
+              <span className="marketplace-balance">Available test balance: ${Number(availableBalance).toFixed(2)}</span>
+            </div>
           )}
+        </div>
+        <div className="marketplace-data-filters">
+          <label>
+            <span>Search approved loan requests</span>
+            <input value={search} onChange={(event) => { setSearch(event.target.value); setPagination({ ...pagination, page: 1 }) }} placeholder="Search loan purpose or description" />
+          </label>
+          <label>
+            <span>Sort approved loan requests</span>
+            <select value={filters.sort} onChange={(event) => { setFilters({ ...filters, sort: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
+              <option value="newest">Recently submitted</option>
+              <option value="highest-interest">Highest interest</option>
+              <option value="lowest-risk">Lowest risk</option>
+            </select>
+          </label>
+          <label><span>Min amount</span><input type="number" min="0" value={filters.minAmount} onChange={(event) => { setFilters({ ...filters, minAmount: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>Max amount</span><input type="number" min="0" value={filters.maxAmount} onChange={(event) => { setFilters({ ...filters, maxAmount: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>Min APR %</span><input type="number" min="0" max="60" step="0.01" value={filters.minRate} onChange={(event) => { setFilters({ ...filters, minRate: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>Max APR %</span><input type="number" min="0" max="60" step="0.01" value={filters.maxRate} onChange={(event) => { setFilters({ ...filters, maxRate: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>Tenure</span><select value={filters.tenure} onChange={(event) => { setFilters({ ...filters, tenure: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
+            <option value="">All tenures</option>{[3, 6, 9, 12, 18, 24, 36, 48, 60].map((months) => <option value={months} key={months}>{months} months</option>)}
+          </select></label>
+          <label><span>Risk grade</span><select value={filters.riskGrade} onChange={(event) => { setFilters({ ...filters, riskGrade: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
+            <option value="">All grades</option><option value="A">A · lowest risk</option><option value="B">B</option><option value="C">C</option><option value="D">D · highest risk</option><option value="UNRATED">Unrated</option>
+          </select></label>
         </div>
 
         {error && <AuthMessage>{error}</AuthMessage>}
@@ -166,8 +231,8 @@ function MarketplacePage() {
         ) : loans.length === 0 ? (
           <div className="marketplace-empty">
             <span className="marketplace-empty-mark" aria-hidden="true">✳</span>
-            <h3>New possibilities are on their way.</h3>
-            <p>There are no approved loan requests available right now. Check back as the community grows.</p>
+            <h3>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'No requests match these filters.' : 'No approved requests are available.'}</h3>
+            <p>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'Adjust the filters or clear your search to see more requests.' : 'Approved borrower requests will appear here when available.'}</p>
           </div>
         ) : (
           <div className="marketplace-grid">
@@ -176,9 +241,16 @@ function MarketplacePage() {
             ))}
           </div>
         )}
+        {pagination.totalPages > 1 && (
+          <nav className="marketplace-pagination" aria-label="Marketplace pages">
+            <span>Page {pagination.page} of {pagination.totalPages}</span>
+            <button type="button" className="button button-outline" disabled={pagination.page <= 1 || loading} onClick={() => setPagination({ ...pagination, page: pagination.page - 1 })}>Previous</button>
+            <button type="button" className="button button-outline" disabled={pagination.page >= pagination.totalPages || loading} onClick={() => setPagination({ ...pagination, page: pagination.page + 1 })}>Next</button>
+          </nav>
+        )}
 
         <p className="marketplace-disclaimer">
-          PeerLend is a product preview. Funding is simulated only; no real money moves and listings are not offers to lend.
+          Test-mode funding updates the wallet ledger and investment records; no real payment gateway is connected.
         </p>
       </section>
       {fundingLoan && (

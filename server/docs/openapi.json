@@ -1,0 +1,211 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "PeerLend API",
+    "version": "1.0.0",
+    "description": "PeerLend development API. Funding, borrower wallet deposits, and principal-plus-interest repayments are test-mode records; no real money moves."
+  },
+  "servers": [
+    { "url": "http://localhost:5000/api" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Check API health",
+        "responses": { "200": { "description": "API is available" } }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Create a borrower account",
+        "responses": { "201": { "description": "Borrower account created" } }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Sign in with email or Lender ID",
+        "responses": { "200": { "description": "Access and refresh tokens returned" } }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "summary": "Refresh an access token",
+        "responses": { "200": { "description": "New access token returned" } }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Get current user",
+        "responses": { "200": { "description": "Current account" } }
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Change password",
+        "responses": { "200": { "description": "Password changed" } }
+      }
+    },
+    "/admin/overview": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Read live admin overview",
+        "responses": { "200": { "description": "Database-backed platform metrics" } }
+      }
+    },
+    "/admin/lenders": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List/search lenders",
+        "responses": { "200": { "description": "Lender accounts" } }
+      },
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Create a lender account",
+        "responses": { "201": { "description": "Generated Lender ID and one-time temporary password" } }
+      }
+    },
+    "/admin/lenders/{lenderId}/{action}": {
+      "patch": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Suspend, activate, reset, or delete lender",
+        "parameters": [
+          { "name": "lenderId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "action", "in": "path", "required": true, "schema": { "type": "string", "enum": ["suspend", "activate", "reset-password", "delete"] } }
+        ],
+        "responses": { "200": { "description": "Lender action recorded in audit log" } }
+      }
+    },
+    "/admin/borrowers": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List borrowers",
+        "responses": { "200": { "description": "Borrower accounts" } }
+      }
+    },
+    "/admin/loans": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List and filter loan requests",
+        "responses": { "200": { "description": "Loan records" } }
+      }
+    },
+    "/admin/loans/{loanId}/{decision}": {
+      "patch": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Approve or reject pending loan",
+        "parameters": [
+          { "name": "loanId", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "decision", "in": "path", "required": true, "schema": { "type": "string", "enum": ["approve", "reject"] } }
+        ],
+        "responses": { "200": { "description": "Loan status updated" } }
+      }
+    },
+    "/admin/transactions": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List transactions",
+        "responses": { "200": { "description": "Transactions from the database" } }
+      }
+    },
+    "/admin/audit-logs": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Read admin audit log",
+        "responses": { "200": { "description": "Audited admin actions" } }
+      }
+    },
+    "/loans": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List own borrower loans",
+        "responses": { "200": { "description": "Borrower loan records" } }
+      },
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Submit loan request",
+        "responses": { "201": { "description": "Loan submitted for admin review" } }
+      }
+    },
+    "/loans/marketplace": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Browse approved loans",
+        "responses": { "200": { "description": "Open loan requests" } }
+      }
+    },
+    "/loans/{loanId}/fund": {
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Record simulated funding",
+        "responses": { "200": { "description": "Funding and transaction record" } }
+      }
+    },
+    "/loans/{loanId}/repay": {
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Pay an EMI from the borrower's test wallet",
+        "responses": {
+          "200": { "description": "Repayment schedule, lender balances, and transaction records updated" },
+          "403": { "description": "Loan belongs to another borrower" },
+          "409": { "description": "Insufficient wallet funds or loan is not repayable" }
+        }
+      }
+    },
+    "/loans/{loanId}/repayments": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Read own loan EMI schedule and repayment history",
+        "responses": {
+          "200": { "description": "Loan, schedule, transactions, and current wallet balance" },
+          "403": { "description": "Loan belongs to another borrower" }
+        }
+      }
+    },
+    "/loans/wallet": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Read borrower test-wallet balance",
+        "responses": { "200": { "description": "Available balance in test mode" } }
+      }
+    },
+    "/loans/wallet/deposit": {
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Add simulated test funds to the borrower wallet",
+        "responses": { "201": { "description": "Wallet balance and deposit transaction recorded" } }
+      }
+    },
+    "/lender/overview": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Read lender portfolio",
+        "responses": { "200": { "description": "Lender's real investment and repayment records" } }
+      }
+    },
+    "/transactions": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List own transactions",
+        "responses": { "200": { "description": "Paginated transaction records" } }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List own notifications",
+        "responses": { "200": { "description": "Persisted notifications" } }
+      }
+    }
+  }
+}

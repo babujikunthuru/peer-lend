@@ -20,7 +20,7 @@ export async function getNotifications(request, response, next) {
   }
 }
 
-export async function markNotificationRead(request, response, next) {
+async function setNotificationRead(request, response, next, isRead) {
   try {
     if (!/^[0-9a-fA-F]{24}$/.test(request.params.notificationId)) {
       return response.status(400).json({
@@ -31,7 +31,7 @@ export async function markNotificationRead(request, response, next) {
 
     const notification = await Notification.findOneAndUpdate(
       { _id: request.params.notificationId, user: request.user._id },
-      { isRead: true },
+      { isRead },
       { returnDocument: 'after' },
     ).lean()
 
@@ -44,14 +44,23 @@ export async function markNotificationRead(request, response, next) {
 
     request.app.get('io')?.to(`user:${request.user._id}`).emit('notificationRead', {
       notificationId: notification._id.toString(),
+      isRead,
     })
 
     return response.json({
       success: true,
-      message: 'Notification marked as read.',
+      message: `Notification marked as ${isRead ? 'read' : 'unread'}.`,
       data: { notification },
     })
   } catch (error) {
     return next(error)
   }
+}
+
+export function markNotificationRead(request, response, next) {
+  return setNotificationRead(request, response, next, true)
+}
+
+export function markNotificationUnread(request, response, next) {
+  return setNotificationRead(request, response, next, false)
 }

@@ -83,28 +83,38 @@ function NotificationBell() {
       }
       setNotifications((current) => [notification, ...current].slice(0, 50))
     },
-    notificationRead: ({ notificationId }) => {
+    notificationRead: ({ notificationId, isRead = true }) => {
       if (!notificationId) return
-      const wasUnread = unreadIdsRef.current.delete(notificationId)
+      const wasUnread = unreadIdsRef.current.has(notificationId)
+      if (isRead) unreadIdsRef.current.delete(notificationId)
+      else unreadIdsRef.current.add(notificationId)
       setNotifications((current) => current.map((item) => (
-        item._id === notificationId ? { ...item, isRead: true } : item
+        item._id === notificationId ? { ...item, isRead } : item
       )))
-      if (wasUnread) setUnreadCount((current) => Math.max(0, current - 1))
+      if (wasUnread !== !isRead) {
+        setUnreadCount((current) => Math.max(0, current + (isRead ? -1 : 1)))
+      }
     },
   })
 
-  async function markRead(notification) {
-    if (notification.isRead) return
-
+  async function toggleRead(notification) {
+    const nextIsRead = !notification.isRead
     setError('')
     try {
-      const { data } = await notificationApi.markRead(notification._id)
+      const request = nextIsRead
+        ? notificationApi.markRead(notification._id)
+        : notificationApi.markUnread(notification._id)
+      const { data } = await request
       const updated = data.data.notification
-      const wasUnread = unreadIdsRef.current.delete(updated._id)
+      const wasUnread = unreadIdsRef.current.has(updated._id)
+      if (updated.isRead) unreadIdsRef.current.delete(updated._id)
+      else unreadIdsRef.current.add(updated._id)
       setNotifications((current) => current.map((item) => (
         item._id === updated._id ? updated : item
       )))
-      if (wasUnread) setUnreadCount((current) => Math.max(0, current - 1))
+      if (wasUnread !== !updated.isRead) {
+        setUnreadCount((current) => Math.max(0, current + (updated.isRead ? -1 : 1)))
+      }
     } catch (requestError) {
       setError(getApiErrorMessage(
         requestError,
@@ -161,8 +171,8 @@ function NotificationBell() {
                   <button
                     className={`notification-item${notification.isRead ? ' notification-item-read' : ''}`}
                     type="button"
-                    onClick={() => markRead(notification)}
-                    aria-label={`${notification.isRead ? 'Read' : 'Unread'} notification: ${notification.title}. Mark as read`}
+                    onClick={() => toggleRead(notification)}
+                    aria-label={`${notification.isRead ? 'Read' : 'Unread'} notification: ${notification.title}. Mark as ${notification.isRead ? 'unread' : 'read'}`}
                   >
                     <span className="notification-item-indicator" aria-hidden="true" />
                     <span className="notification-item-content">
@@ -171,7 +181,7 @@ function NotificationBell() {
                       <time dateTime={notification.createdAt}>{formatTimestamp(notification.createdAt)}</time>
                     </span>
                     <span className="notification-item-status">
-                      {notification.isRead ? 'Read' : 'Unread'}
+                      {notification.isRead ? 'Read · mark unread' : 'Unread · mark read'}
                     </span>
                   </button>
                 </li>

@@ -1033,3 +1033,63 @@
     animation: none;
   }
 }
+.marketplace-hero-inner > div:first-child > p:last-child { color: #e1ece6; font-size: 15px; }
+.marketplace-heading > div > p:last-child { font-size: 14px; color: #435d52; }
+.marketplace-count-wrap { display: grid; justify-items: end; gap: 7px; }
+.marketplace-count { color: #173a2d; font-size: 14px; }
+.marketplace-balance { color: #075c3c; font-size: 14px; font-weight: 700; }
+.market-borrower small,.market-purpose-label { color: #435d52; font-size: 13px; }
+.market-borrower strong { font-size: 15px; }
+.market-description { color: #435d52; font-size: 14px; }
+.market-amounts span,.details-amount-grid span { color: #435d52; font-size: 13px; }
+.market-amounts strong,.details-amount-grid strong { font-size: 15px; }
+.market-progress-heading,.details-funding-heading { color: #435d52; font-size: 14px; }
+.market-progress-heading strong,.details-funding-heading strong { font-size: 14px; }
+.market-card-meta { color: #173a2d; font-size: 14px; }
+.market-card-actions .button { font-size: 14px; }
+.marketplace-loading { color: #173a2d; font-size: 15px; }
+.marketplace-empty > p { color: #435d52; font-size: 14px; }
+.marketplace-disclaimer { color: #435d52; font-size: 13px; }
+.market-live-activity .section-eyebrow { font-size: 13px; }
+.market-live-activity-list article { color: #173a2d; font-size: 14px; }
+.market-live-activity-list article strong { font-size: 14px; }
+.details-title-row p:last-child,.loan-details-description { color: #435d52; font-size: 15px; }
+.details-label { color: #173a2d; font-size: 14px; }
+.details-list dt,.details-list dd { color: #173a2d; font-size: 14px; }
+.details-funding-note { color: #435d52; font-size: 13px; }
+.funding-modal-intro,.funding-complete > p:not(.section-eyebrow) { color: #435d52; font-size: 15px; }
+.funding-modal-intro strong,.funding-complete > p strong { color: #102e27; }
+.funding-amount-label { color: #173a2d; font-size: 14px; }
+.funding-remaining { color: #435d52; font-size: 13px; }
+.funding-demo-note { color: #173a2d; }
+.funding-demo-note p { font-size: 14px; }
+.funding-transfer-person { color: #173a2d; font-size: 13px; }
+.funding-complete .funding-demo-warning { color: #435d52 !important; font-size: 13px !important; }
+.funding-forecast { margin: 10px 0 0; color: #173a2d; font-size: 14px; line-height: 1.5; }
+.funding-forecast span { color: #435d52; }
+.funding-wallet-link { display: inline-block; margin-top: 10px; color: #075c3c; font-size: 14px; font-weight: 750; }
+.funding-confirmation { display: grid; gap: 7px; margin-top: 13px; border: 1px solid #9ed5b4; border-radius: 9px; padding: 12px; background: #e4f8ed; color: #075c3c; font-size: 14px; }
+.funding-modal-actions .button { font-size: 14px; }
+.borrower-review-summary { display: flex; flex-wrap: wrap; gap: 9px 16px; margin-top: 18px; border: 1px solid #d5e7db; border-radius: 9px; padding: 13px; color: #173a2d; font-size: 14px; }
+.borrower-review-summary strong { flex-basis: 100%; color: #103b2d; }
+.market-borrower-income { margin: 8px 0 0; color: #435d52; font-size: 14px; line-height: 1.5; }
+.lender-loan-detail-extra { margin-top: 16px; }
+.lender-loan-detail-extra h2 { margin: 18px 0 12px; color: #103b2d; font-size: 18px; }
+.lender-workflow-table-wrap { overflow-x: auto; border: 1px solid #d5e7db; border-radius: 10px; background: #fff; }
+.lender-workflow-table { width: 100%; border-collapse: collapse; text-align: left; }
+.lender-workflow-table th,.lender-workflow-table td { min-width: 100px; border-bottom: 1px solid #e4ece7; padding: 12px; color: #102e27; font-size: 14px; white-space: nowrap; }
+.lender-workflow-table th { background: #edf7f0; color: #173a2d; font-weight: 750; }
+.marketplace-data-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; justify-content: flex-start; margin: -14px 0 20px; }
+.marketplace-data-filters label { display: grid; gap: 5px; color: #173a2d; font-size: 13px; font-weight: 650; }
+.marketplace-data-filters input,.marketplace-data-filters select { min-height: 42px; max-width: 190px; padding: 0 10px; border: 1px solid #9eb9a8; border-radius: 9px; background: #fff; color: #102e27; font: inherit; font-size: 14px; }
+.marketplace-data-filters label:first-child { flex: 1 1 220px; }
+.marketplace-data-filters label:first-child input { max-width: none; width: 100%; }
+.marketplace-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; color: #173a2d; font-size: 14px; }
+.marketplace-count-wrap { text-align: right; }
+.marketplace-pagination button { font-size: 14px; }
+@media(max-width:600px) {
+  .marketplace-data-filters { justify-content: stretch; margin: 0 0 16px; }
+  .marketplace-data-filters label,.marketplace-data-filters input,.marketplace-data-filters select { width: 100%; max-width: none; }
+  .marketplace-count-wrap { justify-items: start; text-align: left; }
+  .marketplace-pagination { justify-content: center; flex-wrap: wrap; }
+}

@@ -3,6 +3,7 @@ function AuthMessage({ children, type = 'error' }) {
 
   return (
     <div className={`auth-${type}`} role={type === 'error' ? 'alert' : 'status'}>
+      <span className="auth-message-icon" aria-hidden="true">{type === 'error' ? '!' : type === 'notice' ? 'i' : '✓'}</span>
       {children}
     </div>
   )

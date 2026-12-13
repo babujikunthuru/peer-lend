@@ -341,3 +341,38 @@
     padding: 19px;
   }
 }
+.repayment-schedule-card{margin-top:18px}
+.repayment-schedule-card .lender-workflow-table-wrap{overflow-x:auto;border:1px solid #d5e7db;border-radius:10px;background:#fff}
+.repayment-schedule-card .lender-workflow-table{width:100%;border-collapse:collapse;text-align:left}
+.repayment-schedule-card .lender-workflow-table th,.repayment-schedule-card .lender-workflow-table td{min-width:100px;border-bottom:1px solid #e4ece7;padding:12px;color:#102e27;font-size:14px;white-space:nowrap}
+.repayment-schedule-card .lender-workflow-table th{background:#edf7f0;color:#173a2d;font-weight:750}
+
+.repayment-wallet-balance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0;
+  border: 1px solid #cfe8d8;
+  border-radius: 9px;
+  padding: 13px;
+  background: #f0faf3;
+  color: #173c30;
+}
+
+.repayment-wallet-balance strong {
+  color: #087443;
+  font-size: 19px;
+}
+
+.repayment-wallet-deposit {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e2ece5;
+  padding-bottom: 18px;
+}
+
+.repayment-wallet-deposit .button {
+  justify-self: start;
+}

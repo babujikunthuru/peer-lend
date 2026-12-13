@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { authApi } from '../services/api.js'
 import { disconnectPeerLendSocket } from '../services/loanSocket.js'
+import {
+  clearAuthTokens,
+  getAccessToken,
+  saveAuthTokens,
+  shouldRememberSession,
+} from '../services/session.js'
 import AuthContext from './authContext.js'
-
-const TOKEN_KEY = 'peerlend.token'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(() => Boolean(sessionStorage.getItem(TOKEN_KEY)))
+  const [loading, setLoading] = useState(() => Boolean(getAccessToken()))
 
   useEffect(() => {
     let active = true
-    const token = sessionStorage.getItem(TOKEN_KEY)
+    const token = getAccessToken()
 
     if (!token) {
       return undefined
@@ -23,7 +27,7 @@ export function AuthProvider({ children }) {
       })
       .catch((error) => {
         if (error.response?.status === 401) {
-          sessionStorage.removeItem(TOKEN_KEY)
+          clearAuthTokens()
         }
       })
       .finally(() => {
@@ -35,20 +39,32 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  useEffect(() => {
+    const expireSession = () => {
+      disconnectPeerLendSocket()
+      clearAuthTokens()
+      setUser(null)
+    }
+    window.addEventListener('peerlend:auth-expired', expireSession)
+    return () => window.removeEventListener('peerlend:auth-expired', expireSession)
+  }, [])
+
   const register = useCallback(async (details) => {
     const { data } = await authApi.register(details)
     return data
   }, [])
 
   const login = useCallback(async (credentials) => {
-    const { data } = await authApi.login(credentials)
+    const { rememberMe = false, ...loginCredentials } = credentials
+    const { data } = await authApi.login(loginCredentials)
     const token = data.data?.token
+    const refreshToken = data.data?.refreshToken
 
-    if (!token) {
+    if (!token || !refreshToken) {
       throw new Error('The server did not return a valid sign-in session.')
     }
 
-    sessionStorage.setItem(TOKEN_KEY, token)
+    saveAuthTokens({ token, refreshToken }, rememberMe)
 
     try {
       const currentUserResponse = await authApi.getCurrentUser()
@@ -61,7 +77,7 @@ export function AuthProvider({ children }) {
       setUser(currentUser)
       return currentUser
     } catch (error) {
-      sessionStorage.removeItem(TOKEN_KEY)
+      clearAuthTokens()
       setUser(null)
       throw error
     }
@@ -69,13 +85,22 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     disconnectPeerLendSocket()
-    sessionStorage.removeItem(TOKEN_KEY)
+    clearAuthTokens()
     setUser(null)
   }, [])
 
+  const changePassword = useCallback(async (passwords) => {
+    const { data } = await authApi.changePassword(passwords)
+    saveAuthTokens(data.data, shouldRememberSession())
+    const currentUserResponse = await authApi.getCurrentUser()
+    const currentUser = currentUserResponse.data.data.user
+    setUser(currentUser)
+    return currentUser
+  }, [])
+
   const value = useMemo(
-    () => ({ user, loading, register, login, logout }),
-    [user, loading, register, login, logout],
+    () => ({ user, loading, register, login, logout, changePassword }),
+    [user, loading, register, login, logout, changePassword],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

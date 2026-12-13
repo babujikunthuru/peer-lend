@@ -3,8 +3,12 @@ import Transaction from '../models/Transaction.js'
 
 const transactionTypes = {
   FUNDING: ['FUNDING', 'SIMULATED_FUNDING'],
-  REPAYMENT: ['REPAYMENT'],
+  REPAYMENT: ['REPAYMENT', 'REPAYMENT_RECEIVED'],
+  INTEREST: ['INTEREST'],
+  DEPOSIT: ['DEPOSIT'],
+  WITHDRAWAL: ['WITHDRAWAL'],
   REFUND: ['REFUND'],
+  PLATFORM_FEE: ['PLATFORM_FEE'],
 }
 
 function escapeRegex(value) {
@@ -17,6 +21,9 @@ export async function getTransactions(request, response, next) {
   const sortBy = request.query.sortBy ?? 'date'
   const sortOrder = request.query.sortOrder ?? 'desc'
   const type = typeof request.query.type === 'string' ? request.query.type.toUpperCase() : 'ALL'
+  const status = typeof request.query.status === 'string' ? request.query.status.toUpperCase() : 'ALL'
+  const from = typeof request.query.from === 'string' ? request.query.from : ''
+  const to = typeof request.query.to === 'string' ? request.query.to : ''
   const search = typeof request.query.search === 'string' ? request.query.search.trim() : ''
 
   if (
@@ -28,6 +35,9 @@ export async function getTransactions(request, response, next) {
     || !['date', 'amount', 'type', 'status'].includes(sortBy)
     || !['asc', 'desc'].includes(sortOrder)
     || (type !== 'ALL' && !transactionTypes[type])
+    || !['ALL', 'PENDING', 'COMPLETED', 'FAILED'].includes(status)
+    || (from && Number.isNaN(Date.parse(from)))
+    || (to && Number.isNaN(Date.parse(to)))
     || search.length > 100
   ) {
     return response.status(400).json({
@@ -59,6 +69,17 @@ export async function getTransactions(request, response, next) {
 
     if (type !== 'ALL') {
       filters.push({ type: { $in: transactionTypes[type] } })
+    }
+    if (status !== 'ALL') filters.push({ status })
+    if (from || to) {
+      const createdAt = {}
+      if (from) createdAt.$gte = new Date(from)
+      if (to) {
+        const endOfDay = new Date(to)
+        endOfDay.setHours(23, 59, 59, 999)
+        createdAt.$lte = endOfDay
+      }
+      filters.push({ createdAt })
     }
 
     if (search) {

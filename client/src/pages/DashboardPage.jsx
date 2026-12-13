@@ -1,160 +1,160 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Brand.jsx'
 import AppBottomNav from '../components/AppBottomNav.jsx'
 import AuthMessage from '../components/AuthMessage.jsx'
-import NotificationBell from '../components/NotificationBell.jsx'
+import LenderNavigation from '../components/LenderNavigation.jsx'
+import BorrowerDashboardPage from './BorrowerDashboardPage.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
-import { Icon } from '../App.jsx'
-import BorrowerDashboardPage from './BorrowerDashboardPage.jsx'
-import './AuthPages.css'
-import './DashboardVisuals.css'
+import { getApiErrorMessage, lenderApi } from '../services/api.js'
+import './LenderDashboard.css'
 
-function getInitials(name) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
-}
+const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
+const formatMoney = (value) => currency.format(Number(value) || 0)
 
 function DashboardPage() {
   const { user } = useAuth()
-
-  if (['borrower', 'both'].includes(user.role)) {
+  const location = useLocation()
+  if (user.role?.toUpperCase() === 'ADMIN') return <Navigate to="/admin" replace />
+  if (user.role?.toUpperCase() === 'BOTH' && location.pathname === '/lender/dashboard') {
+    return <LenderDashboardPage />
+  }
+  if (['BORROWER', 'BOTH'].includes(user.role?.toUpperCase())) {
     return <BorrowerDashboardPage />
   }
-
   return <LenderDashboardPage />
 }
 
 function LenderDashboardPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [liveNotice, setLiveNotice] = useState('')
-  const initials = getInitials(user.name)
+  const [overview, setOverview] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
+  const loadOverview = useCallback(async () => {
+    try {
+      const { data } = await lenderApi.getOverview()
+      setOverview(data.data)
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Could not load your investment records.'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    lenderApi.getOverview()
+      .then(({ data }) => { if (active) setOverview(data.data) })
+      .catch((requestError) => {
+        if (active) setError(getApiErrorMessage(requestError, 'Could not load your investment records.'))
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
   usePeerLendSocket({
-    notificationCreated: (event) => {
-      if (event?.message) setLiveNotice(event.message)
-    },
+    loanUpdated: loadOverview,
+    loanApproved: loadOverview,
+    loanFunded: loadOverview,
+    repaymentMade: loadOverview,
+    paymentReceived: loadOverview,
+    notificationCreated: loadOverview,
+    walletUpdated: loadOverview,
   })
 
-  function handleLogout() {
+  function signOut() {
     logout()
-    navigate('/login', {
-      replace: true,
-      state: { notice: 'You have been signed out.' },
-    })
+    navigate('/login', { replace: true, state: { notice: 'You have been signed out.' } })
   }
 
+  const stats = overview?.stats
+  const investments = overview?.investments || []
+  const portfolio = overview?.portfolio || {}
+  const monthlyEarnings = overview?.monthlyEarnings || []
+  const initials = user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+
   return (
-    <main className="dashboard-page">
-      <header className="dashboard-nav">
+    <main className="dashboard-page lender-live-page">
+      <header className="dashboard-nav lender-dashboard-nav">
         <Logo home />
+        <LenderNavigation />
         <div className="dashboard-user">
-          <NotificationBell />
-          <Link className="dashboard-transactions-link" to="/transactions">Transactions</Link>
-          <span className="dashboard-profile-avatar" aria-label={`Profile initials ${initials}`}>
-            {initials}
-          </span>
-          <div className="dashboard-user-copy">
-            <strong>{user.name}</strong>
-            <span>{user.role}</span>
-          </div>
-          <button className="button dashboard-logout" type="button" onClick={handleLogout}>
-            Log out
-          </button>
+          <span className="dashboard-profile-avatar">{initials}</span>
+          <div className="dashboard-user-copy"><strong>{user.name}</strong><span>Lender {user.lenderId || ''}</span></div>
+          <button className="button dashboard-logout" type="button" onClick={signOut}>Log out</button>
         </div>
       </header>
-      <section className="dashboard-main">
-        <div className="dashboard-greeting">
-          <div>
-            <p className="section-eyebrow">Your PeerLend space</p>
-            <h1>Welcome, {user.name.split(' ')[0]}.</h1>
-          </div>
-          <p>A community-first financial experience, with you at the center.</p>
+      <section className="lender-live-main">
+        <div className="lender-live-heading">
+          <div><p className="section-eyebrow">Lender workspace</p><h1>Good to see you, {user.name.split(' ')[0]}.</h1><p>Your portfolio and repayments, updated from your account records.</p></div>
+          <Link className="button button-primary" to="/marketplace">Explore marketplace →</Link>
         </div>
-        {liveNotice && <AuthMessage type="notice">{liveNotice}</AuthMessage>}
-        <article className="dashboard-preview-card">
-          <div>
-            <p className="section-eyebrow">Account overview</p>
-            <h2>Your next chapter starts here.</h2>
-            <p>
-              Your PeerLend account is ready. Create a loan request or review the
-              requests you’ve already submitted.
-            </p>
-            {['borrower', 'both'].includes(user.role) && (
-              <div className="dashboard-loan-actions">
-                <Link className="button button-primary" to="/loans/new">Create Loan Request <span aria-hidden="true">→</span></Link>
-                <Link className="button button-outline" to="/my-loans">My Loans</Link>
-              </div>
-            )}
-            {['lender', 'both'].includes(user.role) && (
-              <div className="dashboard-loan-actions">
-                <Link className="button button-primary" to="/marketplace">Explore Marketplace <span aria-hidden="true">→</span></Link>
-              </div>
-            )}
+        {error && <AuthMessage>{error}</AuthMessage>}
+        {loading ? <div className="lender-live-skeleton" role="status">Loading your portfolio…</div> : stats && (
+          <>
+            <div className="lender-live-stat-grid">
+              <article><span>Total invested</span><strong>{formatMoney(stats.totalInvested)}</strong></article>
+              <article><span>Active investments</span><strong>{stats.activeInvestments}</strong></article>
+              <article><span>Principal repaid</span><strong>{formatMoney(stats.principalRepaid)}</strong></article>
+              <article><span>Pending principal</span><strong>{formatMoney(stats.pendingPrincipal)}</strong></article>
+              <article><span>Interest earned</span><strong>{formatMoney(stats.totalInterestEarned)}</strong></article>
+              <article><span>Expected returns</span><strong>{formatMoney(stats.expectedReturns)}</strong></article>
+              <article><span>Overdue amount</span><strong>{formatMoney(stats.overdueAmount)}</strong></article>
+              <article><span>Available balance</span><strong>{formatMoney(stats.availableBalance)}</strong></article>
+            </div>
+            <div className="lender-live-grid">
+              <section className="lender-live-card">
+                <div className="lender-card-heading"><h2>My investments</h2><Link to="/lender/investments">View all →</Link></div>
+                {investments.length ? (
+                  <div className="lender-investment-list">
+                    {investments.map((investment) => (
+                      <Link className="lender-investment-row" key={investment._id} to={`/lender/investments/${investment._id}`}>
+                        <div><strong>{investment.loan?.purpose || 'Loan investment'}</strong><span>{investment.status} · {investment.loan?.duration || 0} months</span></div>
+                        <div className="lender-investment-amounts"><span>Invested {formatMoney(investment.amountInvested)}</span><span>Principal repaid {formatMoney(investment.principalRepaid)}</span><strong>Interest earned {formatMoney(investment.interestEarned)}</strong></div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="lender-live-empty"><h3>Your portfolio starts here.</h3><p>You haven’t funded a loan yet. Review approved requests in the marketplace.</p><Link to="/marketplace">Browse approved requests →</Link></div>
+                )}
+              </section>
+              <section className="lender-live-card">
+                <h2>Portfolio by loan status</h2>
+                {Object.keys(portfolio).length ? (
+                  <div className="lender-status-chart">
+                    {Object.entries(portfolio).map(([status, count]) => (
+                      <div key={status}><span>{status}</span><div><i style={{ width: `${Math.min(100, (count / Math.max(...Object.values(portfolio))) * 100)}%` }} /></div><strong>{count}</strong></div>
+                    ))}
+                  </div>
+                ) : <div className="lender-live-empty"><p>No investments to chart yet.</p><Link to="/marketplace">Review approved loans →</Link></div>}
+              </section>
+            </div>
+            <section className="lender-live-card lender-earnings-card">
+              <div className="lender-card-heading"><div><h2>Monthly interest earned</h2><p>Recorded repayment transactions in your account.</p></div><Link to="/lender/repayments">Repayment history →</Link></div>
+              {monthlyEarnings.length ? (
+                <div className="lender-earnings-chart" role="img" aria-label="Monthly interest earned">
+                  {monthlyEarnings.slice(-12).map((month) => {
+                    const peak = Math.max(...monthlyEarnings.map((item) => Number(item.amount) || 0), 0.01)
+                    return <div key={`${month._id.year}-${month._id.month}`}>
+                      <strong>{formatMoney(month.amount)}</strong>
+                      <span style={{ height: `${Math.max(8, (Number(month.amount) / peak) * 112)}px` }} />
+                      <small>{month._id.month}/{String(month._id.year).slice(-2)}</small>
+                    </div>
+                  })}
+                </div>
+              ) : <div className="lender-live-empty"><p>No interest transactions have been recorded yet.</p><Link to="/marketplace">Fund an approved request →</Link></div>}
+            </section>
+          </>
+        )}
+        {!loading && !stats && !error && (
+          <div className="lender-live-empty">
+            <h2>Portfolio summary unavailable</h2>
+            <p>Your lender summary could not be calculated from the account records.</p>
+            <button type="button" className="button button-outline" onClick={loadOverview}>Try again</button>
           </div>
-          <span className="dashboard-preview-icon"><Icon name="people" size={31} /></span>
-        </article>
-        <section className="dashboard-visual-grid" aria-label="PeerLend community and account guidance">
-          <article className="dashboard-community-visual">
-            <div className="dashboard-visual-copy">
-              <p className="section-eyebrow">People helping people</p>
-              <h2>Good things grow together.</h2>
-              <p>A simple illustration of the people-powered idea behind PeerLend.</p>
-            </div>
-            <div className="dashboard-peer-illustration" role="img" aria-label="Illustration of a lender sharing support with a borrower">
-              <div className="dashboard-person-badge dashboard-person-current">{initials}</div>
-              <div className="dashboard-support-path"><span className="dashboard-support-coin">$</span></div>
-              <div className="dashboard-person-badge dashboard-person-community" aria-hidden="true">
-                <Icon name="people" size={20} />
-              </div>
-              <span className="dashboard-person-caption dashboard-caption-current">You</span>
-              <span className="dashboard-person-caption dashboard-caption-community">Community</span>
-            </div>
-            <span className="dashboard-illustration-disclaimer">Concept illustration · no funds are shown or transferred</span>
-          </article>
-          <article className="dashboard-progress-visual">
-            <div>
-              <p className="section-eyebrow">A brighter next</p>
-              <h2>Progress, one step at a time.</h2>
-              <p>Your loan and repayment activity appears in its dedicated sections.</p>
-            </div>
-            <div className="dashboard-growth-chart" role="img" aria-label="Illustrative upward path representing personal progress, not account or loan data">
-              <span className="dashboard-chart-label">An illustrative path</span>
-              <svg viewBox="0 0 320 120" preserveAspectRatio="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="dashboard-growth-fill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor="#51e79e" stopOpacity=".25" />
-                    <stop offset="100%" stopColor="#51e79e" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path className="dashboard-growth-area" d="M0 100 C42 95 46 72 86 79 S130 92 164 59 S220 67 247 37 S288 36 320 9 V120 H0Z" />
-                <path className="dashboard-growth-line" d="M0 100 C42 95 46 72 86 79 S130 92 164 59 S220 67 247 37 S288 36 320 9" />
-                <circle cx="86" cy="79" r="4" />
-                <circle cx="164" cy="59" r="4" />
-                <circle cx="247" cy="37" r="4" />
-                <circle cx="320" cy="9" r="4" />
-              </svg>
-              <span className="dashboard-chart-leaf" aria-hidden="true"><Icon name="leaf" size={19} /></span>
-            </div>
-          </article>
-          <article className="dashboard-account-care">
-            <span className="dashboard-account-care-icon" aria-hidden="true"><Icon name="shield" size={24} /></span>
-            <div>
-              <p className="section-eyebrow">A thoughtful start</p>
-              <h2>Keep your account details private.</h2>
-              <p>Use a strong password and never share your sign-in details.</p>
-            </div>
-          </article>
-        </section>
-        <p className="dashboard-preview-note">
-          Signed in as {user.email} · Your role: {user.role}
-        </p>
+        )}
       </section>
       <AppBottomNav />
     </main>

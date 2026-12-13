@@ -1,15 +1,18 @@
 import axios from 'axios'
+import { clearAuthTokens, getAccessToken, getRefreshToken, saveAccessToken } from './session.js'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   headers: {
     'Content-Type': 'application/json',
   },
   timeout: 10000,
 })
 
+let refreshRequest
+
 api.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem('peerlend.token')
+  const token = getAccessToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -17,25 +20,127 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+api.interceptors.response.use((response) => response, async (error) => {
+  const request = error.config
+  if (
+    error.response?.status !== 401
+    || !request
+    || request.__retried
+    || request.url?.includes('/auth/refresh')
+  ) {
+    return Promise.reject(error)
+  }
+
+  const refreshToken = getRefreshToken()
+  if (!refreshToken) return Promise.reject(error)
+  request.__retried = true
+  try {
+    refreshRequest ??= axios.post(
+      `${api.defaults.baseURL}/auth/refresh`,
+      { refreshToken },
+      { timeout: api.defaults.timeout },
+    ).then(({ data }) => {
+      const token = data.data?.token
+      if (!token) throw new Error('Refresh response did not contain an access token.')
+      saveAccessToken(token)
+      return token
+    }).finally(() => {
+      refreshRequest = null
+    })
+    const token = await refreshRequest
+    request.headers.Authorization = `Bearer ${token}`
+    return api(request)
+  } catch (refreshError) {
+    clearAuthTokens()
+    window.dispatchEvent(new Event('peerlend:auth-expired'))
+    return Promise.reject(refreshError)
+  }
+})
+
 export const authApi = {
   register: (userDetails) => api.post('/auth/register', userDetails),
   login: (credentials) => api.post('/auth/login', credentials),
   getCurrentUser: () => api.get('/auth/me'),
+  changePassword: (passwords) => api.post('/auth/change-password', passwords),
+}
+
+export const adminApi = {
+  getOverview: () => api.get('/admin/overview'),
+  getSettings: () => api.get('/admin/settings'),
+  updateSettings: (settings) => api.patch('/admin/settings', settings),
+  getLenders: (params) => api.get('/admin/lenders', { params }),
+  createLender: (details) => api.post('/admin/lenders', details),
+  updateLender: (id, action) => api.patch(`/admin/lenders/${id}/${action}`),
+  getBorrowers: () => api.get('/admin/borrowers'),
+  updateBorrower: (id, action) => api.patch(`/admin/borrowers/${id}/${action}`),
+  getKycApplications: (params) => api.get('/admin/kyc', { params }),
+  getKycApplication: (id) => api.get(`/admin/kyc/${id}`),
+  reviewKyc: (id, details) => api.patch(`/admin/kyc/${id}/review`, details),
+  reviewKycDocument: (applicationId, documentId, decision, details) => api.patch(`/admin/kyc/${applicationId}/documents/${documentId}/${decision}`, details),
+  getLoans: (params) => api.get('/admin/loans', { params }),
+  reviewLoan: (id, decision, details) => api.patch(`/admin/loans/${id}/${decision}`, details),
+  getTransactions: (params) => api.get('/admin/transactions', { params }),
+  getWithdrawals: (params) => api.get('/admin/withdrawals', { params }),
+  reviewWithdrawal: (id, decision) => api.patch(`/admin/withdrawals/${id}/${decision}`),
+  getDisputes: (params) => api.get('/admin/disputes', { params }),
+  updateDispute: (id, action, details) => api.patch(`/admin/disputes/${id}/${action}`, details),
+  getAuditLogs: () => api.get('/admin/audit-logs'),
+}
+
+export const lenderApi = {
+  getOverview: () => api.get('/lender/summary'),
+  getSummary: () => api.get('/lender/summary'),
+  getMarketplace: (params) => api.get('/lender/marketplace', { params }),
+  getLoanDetails: (id) => api.get(`/lender/loans/${id}`),
+  fundLoan: (id, amount) => api.post(`/lender/loans/${id}/fund`, { amount }),
+  getInvestments: (params) => api.get('/lender/investments', { params }),
+  getInvestment: (id) => api.get(`/lender/investments/${id}`),
+  getRepayments: () => api.get('/lender/repayments'),
+  getTransactions: (params) => api.get('/lender/transactions', { params }),
+  getWallet: () => api.get('/lender/wallet'),
+  addFunds: (amount) => api.post('/lender/wallet/deposit', { amount }),
+  requestWithdrawal: (amount) => api.post('/lender/wallet/withdrawals', { amount }),
+  getProfile: () => api.get('/lender/profile'),
+  updateProfile: (details) => api.patch('/lender/profile', details),
 }
 
 export const loanApi = {
   create: (request) => api.post('/loans', request),
+  saveDraft: (request, id) => id ? api.patch(`/loans/${id}/draft`, request) : api.post('/loans/draft', request),
+  submitDraft: (id, request) => api.patch(`/loans/${id}/submit`, request),
   getMine: () => api.get('/loans/'),
   getMarketplace: () => api.get('/loans/marketplace'),
   getMarketplaceLoan: (loanId) => api.get(`/loans/marketplace/${loanId}`),
   fund: (loanId, amount) => api.post(`/loans/${loanId}/fund`, { amount }),
   getRepayments: (loanId) => api.get(`/loans/${loanId}/repayments`),
   repay: (loanId, amount) => api.post(`/loans/${loanId}/repay`, { amount }),
+  getBorrowerWallet: () => api.get('/loans/wallet'),
+  addBorrowerWalletFunds: (amount) => api.post('/loans/wallet/deposit', { amount }),
+}
+
+export const kycApi = {
+  getMine: () => api.get('/kyc/me'),
+  saveStep: (step, data) => api.patch('/kyc/me', { step, data }),
+  sendOtp: (channel) => api.post(`/kyc/otp/${channel}/send`),
+  verifyOtp: (channel, code) => api.post(`/kyc/otp/${channel}/verify`, { code }),
+  uploadDocument: (type, file) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post(`/kyc/documents/${type}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 30000,
+    })
+  },
+  submit: () => api.post('/kyc/submit'),
+  getSettings: () => api.get('/kyc/settings'),
+  lookupIfsc: (ifsc) => api.get(`/kyc/ifsc/${encodeURIComponent(ifsc)}`),
+  getDocument: (id) => api.get(`/kyc/documents/${id}`, { responseType: 'blob' }),
 }
 
 export const notificationApi = {
   getAll: () => api.get('/notifications'),
   markRead: (notificationId) => api.put(`/notifications/${notificationId}/read`),
+  markUnread: (notificationId) => api.patch(`/notifications/${notificationId}/unread`),
 }
 
 export const transactionApi = {
@@ -49,7 +154,7 @@ export function getApiErrorMessage(error, fallback) {
       return 'The server took too long to respond. Please try again.'
     }
     if (!error.response) {
-      return 'We couldn’t reach PeerLend right now. Please check your connection and try again.'
+      return 'Server not reachable. Check that MongoDB and the PeerLend server are running, then try again.'
     }
   }
 

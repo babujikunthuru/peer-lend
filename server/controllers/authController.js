@@ -4,149 +4,216 @@ import User from '../models/User.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phonePattern = /^\d{10}$/
+const MAX_FAILED_ATTEMPTS = 5
+const LOCK_DURATION_MS = 15 * 60 * 1000
 
-function validateRegistration(body) {
-  const errors = {}
+function issueTokens(user) {
+  const secret = process.env.JWT_SECRET
+  if (!secret) throw new Error('JWT_SECRET is not configured.')
+  const sub = user._id.toString()
+  return {
+    token: jwt.sign({ sub, typ: 'access' }, secret, { expiresIn: '15m' }),
+    refreshToken: jwt.sign({ sub, typ: 'refresh' }, secret, { expiresIn: '7d' }),
+  }
+}
+
+function sendAuthResponse(response, user, message, statusCode) {
+  const { token, refreshToken } = issueTokens(user)
+  return response.status(statusCode).json({
+    success: true,
+    message,
+    data: { user: user.toJSON(), token, refreshToken },
+  })
+}
+
+export async function register(request, response, next) {
+  const body = request.body ?? {}
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const phone = typeof body.phone === 'string' ? body.phone.trim() : ''
   const password = typeof body.password === 'string' ? body.password : ''
   const confirmPassword = typeof body.confirmPassword === 'string' ? body.confirmPassword : ''
-  const role = typeof body.role === 'string' ? body.role.trim().toLowerCase() : ''
-  const profileImage = typeof body.profileImage === 'string' ? body.profileImage.trim() : ''
+  const errors = {}
+  if (!name || name.length > 100) errors.name = 'Enter a name of at most 100 characters.'
+  if (!emailPattern.test(email) || email.length > 254) errors.email = 'Enter a valid email address.'
+  if (!phonePattern.test(phone)) errors.phone = 'Enter a phone number with exactly 10 digits.'
+  if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+    errors.password = 'Password must be 8-72 UTF-8 bytes long.'
+  }
+  if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match.'
 
-  if (!name) errors.name = 'Name is required.'
-  else if (name.length > 100) errors.name = 'Name cannot exceed 100 characters.'
-
-  if (!email) errors.email = 'Email is required.'
-  else if (email.length > 254 || !emailPattern.test(email)) errors.email = 'Enter a valid email address.'
-
-  if (!phone) errors.phone = 'Phone is required.'
-  else if (!phonePattern.test(phone)) errors.phone = 'Enter a phone number with exactly 10 digits.'
-
-  if (!password) errors.password = 'Password is required.'
-  else if (password.length < 8) errors.password = 'Password must be at least 8 characters long.'
-  else if (Buffer.byteLength(password, 'utf8') > 72) errors.password = 'Password cannot exceed 72 UTF-8 bytes.'
-
-  if (!confirmPassword) errors.confirmPassword = 'Confirm password is required.'
-  else if (password !== confirmPassword) errors.confirmPassword = 'Passwords do not match.'
-
-  if (!role) errors.role = 'Role is required.'
-  else if (!['borrower', 'lender', 'both'].includes(role)) {
-    errors.role = 'Role must be borrower, lender, or both.'
+  if (Object.keys(errors).length) {
+    return response.status(400).json({ success: false, message: 'Please correct the registration details.', errors })
   }
 
-  if (body.profileImage !== undefined && typeof body.profileImage !== 'string') {
-    errors.profileImage = 'Profile image must be a string.'
-  }
-
-  return {
-    errors,
-    values: { name, email, phone, password, role, profileImage },
-  }
-}
-
-function issueToken(userId) {
-  const secret = process.env.JWT_SECRET
-  if (!secret) {
-    throw new Error('JWT_SECRET is not configured.')
-  }
-
-  return jwt.sign({ sub: userId.toString() }, secret, { expiresIn: '7d' })
-}
-
-function sendAuthResponse(response, user, message, statusCode) {
-  const token = issueToken(user._id)
-
-  return response.status(statusCode).json({
-    success: true,
-    message,
-    data: {
-      user: user.toJSON(),
-      token,
-    },
-  })
-}
-
-export async function register(request, response, next) {
   try {
-    const { errors, values } = validateRegistration(request.body ?? {})
-
-    if (Object.keys(errors).length > 0) {
-      return response.status(400).json({
-        success: false,
-        message: 'Please correct the registration details.',
-        errors,
-      })
-    }
-
-    const existingUser = await User.findOne({ email: values.email }).select('_id')
-    if (existingUser) {
+    if (await User.exists({ $or: [{ email }, { phone }] })) {
       return response.status(409).json({
         success: false,
-        message: 'An account with this email already exists.',
-        errors: { email: 'Email is already registered.' },
+        message: 'An account with this email or mobile number already exists.',
       })
     }
 
     const user = await User.create({
-      name: values.name,
-      email: values.email,
-      phone: values.phone,
-      password: values.password,
-      role: values.role,
-      profileImage: values.profileImage,
+      name,
+      email,
+      phone,
+      password,
+      role: 'BORROWER',
+      contactVerification: { emailVerified: false, phoneVerified: false },
     })
-
-    return sendAuthResponse(response, user, 'Registration successful', 201)
+    return response.status(201).json({
+      success: true,
+      message: 'Borrower registration successful. Sign in to complete contact verification and KYC.',
+      data: { user: user.toJSON() },
+    })
   } catch (error) {
     if (error.code === 11000 && error.keyPattern?.email) {
-      return response.status(409).json({
-        success: false,
-        message: 'An account with this email already exists.',
-        errors: { email: 'Email is already registered.' },
-      })
+      return response.status(409).json({ success: false, message: 'An account with this email already exists.' })
     }
-
+    if (error.code === 11000 && error.keyPattern?.phone) {
+      return response.status(409).json({ success: false, message: 'An account with this mobile number already exists.' })
+    }
     return next(error)
   }
 }
 
 export async function login(request, response, next) {
+  const requestedRole = typeof request.body?.role === 'string'
+    ? request.body.role.trim().toUpperCase()
+    : ''
+  const identifier = typeof request.body?.identifier === 'string'
+    ? request.body.identifier.trim()
+    : typeof request.body?.email === 'string' ? request.body.email.trim() : ''
+  const password = typeof request.body?.password === 'string' ? request.body.password : ''
+  if (!['ADMIN', 'LENDER', 'BORROWER'].includes(requestedRole)) {
+    return response.status(400).json({ success: false, message: 'Select Borrower, Lender, or Admin login first.' })
+  }
+  if (!identifier || !password) {
+    return response.status(400).json({ success: false, message: 'Enter your sign-in ID and password.' })
+  }
+
   try {
-    const email = typeof request.body?.email === 'string'
-      ? request.body.email.trim().toLowerCase()
-      : ''
-    const password = typeof request.body?.password === 'string'
-      ? request.body.password
-      : ''
-    const errors = {}
-
-    if (!email) errors.email = 'Email is required.'
-    else if (email.length > 254 || !emailPattern.test(email)) errors.email = 'Enter a valid email address.'
-    if (!password) errors.password = 'Password is required.'
-
-    if (Object.keys(errors).length > 0) {
+    const isEmail = emailPattern.test(identifier)
+    if (requestedRole !== 'LENDER' && !isEmail) {
       return response.status(400).json({
         success: false,
-        message: 'Email and password are required.',
-        errors,
+        message: `${requestedRole === 'ADMIN' ? 'Admin' : 'Borrower'} login requires an email address.`,
       })
     }
+    const user = await User.findOne(isEmail
+      ? { email: identifier.toLowerCase() }
+      : { lenderId: identifier.toUpperCase() },
+    ).select('+password +failedLoginAttempts +lockUntil')
 
-    const user = await User.findOne({ email }).select('+password')
-    const passwordMatches = user
-      ? await bcrypt.compare(password, user.password)
-      : false
-
-    if (!user || !passwordMatches) {
-      return response.status(401).json({
+    if (!user) {
+      return response.status(404).json({
         success: false,
-        message: 'Invalid email or password.',
+        message: `No ${requestedRole.toLowerCase()} account was found for that email or Lender ID.`,
+      })
+    }
+    if (!user.isActive) {
+      return response.status(403).json({ success: false, message: 'This account has been suspended. Contact an administrator.' })
+    }
+    const accountRole = user.role.toUpperCase() === 'BOTH'
+      ? (user.lenderId ? 'LENDER' : 'BORROWER')
+      : user.role.toUpperCase()
+    if (accountRole !== requestedRole) {
+      return response.status(403).json({
+        success: false,
+        code: 'ROLE_MISMATCH',
+        message: `This is a ${accountRole.toLowerCase()} account. Choose the ${accountRole.toLowerCase()} login tab.`,
+      })
+    }
+    if (user.lockUntil && user.lockUntil > new Date()) {
+      return response.status(423).json({
+        success: false,
+        message: 'This account is temporarily locked after too many failed attempts. Try again in 15 minutes.',
+      })
+    }
+    if (user.lockUntil && user.lockUntil <= new Date()) {
+      user.lockUntil = null
+      user.failedLoginAttempts = 0
+    }
+
+    const passwordMatches = await bcrypt.compare(password, user.password)
+    if (!passwordMatches) {
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1
+      if (user.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
+        user.lockUntil = new Date(Date.now() + LOCK_DURATION_MS)
+      }
+      await user.save()
+      return response.status(user.lockUntil ? 423 : 401).json({
+        success: false,
+        message: user.lockUntil
+          ? 'This account is temporarily locked after too many failed attempts. Try again in 15 minutes.'
+            : `Incorrect password. ${MAX_FAILED_ATTEMPTS - user.failedLoginAttempts} attempts remaining.`,
       })
     }
 
-    return sendAuthResponse(response, user, 'Login successful', 200)
+    if (user.role.toUpperCase() === 'LENDER' && !user.lenderId) {
+      return response.status(403).json({
+        success: false,
+        message: 'This lender account has not been provisioned by an administrator. Contact PeerLend support.',
+      })
+    }
+
+    user.failedLoginAttempts = 0
+    user.lockUntil = null
+    await user.save()
+    return sendAuthResponse(response, user, 'Login successful.', 200)
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function refresh(request, response, next) {
+  const token = request.body?.refreshToken
+  if (typeof token !== 'string' || !token) {
+    return response.status(401).json({ success: false, message: 'A refresh token is required.' })
+  }
+  let payload
+  try {
+    payload = jwt.verify(token, process.env.JWT_SECRET)
+  } catch {
+    return response.status(401).json({ success: false, message: 'Invalid or expired refresh token.' })
+  }
+  if (typeof payload === 'string' || payload.typ !== 'refresh' || typeof payload.sub !== 'string') {
+    return response.status(401).json({ success: false, message: 'Invalid refresh token.' })
+  }
+  try {
+    const user = await User.findById(payload.sub)
+    if (!user || !user.isActive) {
+      return response.status(401).json({ success: false, message: 'This account is unavailable.' })
+    }
+    const accessToken = jwt.sign(
+      { sub: user._id.toString(), typ: 'access' },
+      process.env.JWT_SECRET,
+      { expiresIn: '15m' },
+    )
+    return response.json({ success: true, data: { token: accessToken } })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function changePassword(request, response, next) {
+  const currentPassword = typeof request.body?.currentPassword === 'string' ? request.body.currentPassword : ''
+  const newPassword = typeof request.body?.newPassword === 'string' ? request.body.newPassword : ''
+  if (newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+    return response.status(400).json({ success: false, message: 'New password must be 8-72 UTF-8 bytes long.' })
+  }
+  try {
+    const user = await User.findById(request.user._id).select('+password')
+    if (!user) return response.status(404).json({ success: false, message: 'Account not found.' })
+    if (!user.passwordChangeRequired && !await bcrypt.compare(currentPassword, user.password)) {
+      return response.status(400).json({ success: false, message: 'Current password is incorrect.' })
+    }
+    user.password = newPassword
+    user.passwordChangeRequired = false
+    await user.save()
+    const tokens = issueTokens(user)
+    return response.json({ success: true, message: 'Password changed successfully.', data: tokens })
   } catch (error) {
     return next(error)
   }
@@ -155,7 +222,7 @@ export async function login(request, response, next) {
 export function getCurrentUser(request, response) {
   return response.json({
     success: true,
-    message: 'User retrieved successfully',
+    message: 'User retrieved successfully.',
     data: { user: request.user.toJSON() },
   })
 }

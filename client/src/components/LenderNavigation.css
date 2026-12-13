@@ -1,0 +1,49 @@
+.lender-workflow-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.lender-workflow-nav > a {
+  flex: 0 0 auto;
+  border-radius: 8px;
+  padding: 9px 10px;
+  color: #e8f7ed;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.lender-workflow-nav > a:hover,
+.lender-workflow-nav > a.is-active {
+  background: #0c553c;
+  color: #7bf0b7;
+}
+
+.lender-dashboard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.lender-workflow-user {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  color: #e8f7ed;
+}
+
+@media (max-width: 1000px) {
+  .lender-workflow-nav {
+    order: 3;
+    justify-content: flex-start;
+    width: 100%;
+  }
+}

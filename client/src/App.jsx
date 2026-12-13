@@ -162,6 +162,16 @@ function Hero() {
             </Button>
             <Button href="#for-borrowers" variant="outline">Explore Loans</Button>
           </div>
+          {!user && (
+            <nav className="home-role-options" aria-label="Choose your PeerLend account">
+              <p>Sign in to your account</p>
+              <div>
+                <Link to="/login?role=borrower">Borrower Login</Link>
+                <Link to="/login?role=lender">Lender Login</Link>
+                <Link to="/login?role=admin">Admin Login</Link>
+              </div>
+            </nav>
+          )}
           <div className="hero-note">
             <span className="avatar-stack" aria-hidden="true">
               <span>J</span><span>M</span><span>A</span>
@@ -305,7 +315,7 @@ function HowItWorks() {
           ))}
         </div>
         <p className="preview-disclaimer">
-          PeerLend is a product preview. Applications and lending are not active yet.
+          PeerLend is a development preview. Account and loan workflows are available; payments are simulated.
         </p>
       </div>
     </section>
@@ -360,9 +370,10 @@ function ForEveryone() {
             title={<>Be part of someone’s<br />next chapter.</>}
             description="Put the power of community behind real people taking meaningful steps forward."
             items={['Support real people and goals', 'See the bigger picture', 'Make a difference together']}
-            action="Become a Lender"
+            action="Lender Login"
             variant="dark"
             icon="heart"
+            href="/login?role=lender"
           />
         </div>
       </div>
@@ -518,7 +529,7 @@ const faqs = [
   },
   {
     question: 'Is PeerLend available to borrow or lend through today?',
-    answer: 'Not yet. This is an early product preview. Applications, lending, payments, and account access are not active on this page.',
+    answer: 'PeerLend is a development preview with role-based accounts and loan workflows. Funding and repayments are simulated; no money moves.',
   },
   {
     question: 'Who is PeerLend for?',
@@ -567,7 +578,7 @@ function CallToAction() {
             <Button href="/register" variant="light" icon="arrowRight">Get Started</Button>
             <Button href="/#faq" variant="cta-outline">Explore FAQs</Button>
           </div>
-          <span className="cta-preview-note">Sign-in and lending are not available in this preview.</span>
+          <span className="cta-preview-note">Sign in or create a borrower account. Funding and repayments are simulated; no money moves.</span>
         </div>
         <div className="cta-art" aria-hidden="true">
           <div className="cta-ring cta-ring-one" />

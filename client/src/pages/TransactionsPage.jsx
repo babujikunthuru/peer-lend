@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Brand.jsx'
 import AppBottomNav from '../components/AppBottomNav.jsx'
 import NotificationBell from '../components/NotificationBell.jsx'
+import LenderNavigation from '../components/LenderNavigation.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { getApiErrorMessage, transactionApi } from '../services/api.js'
@@ -24,6 +25,9 @@ const filters = [
   { label: 'All', value: 'ALL' },
   { label: 'Funding', value: 'FUNDING' },
   { label: 'Repayment', value: 'REPAYMENT' },
+  { label: 'Interest', value: 'INTEREST' },
+  { label: 'Deposit', value: 'DEPOSIT' },
+  { label: 'Withdrawal', value: 'WITHDRAWAL' },
   { label: 'Refund', value: 'REFUND' },
 ]
 
@@ -34,7 +38,7 @@ function formatDate(value) {
 
 function displayType(type) {
   if (type === 'SIMULATED_FUNDING') return 'Funding'
-  return type.charAt(0) + type.slice(1).toLowerCase()
+  return type.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
 }
 
 function TransactionsPage() {
@@ -46,6 +50,9 @@ function TransactionsPage() {
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('date')
   const [sortOrder, setSortOrder] = useState('desc')
+  const [status, setStatus] = useState('ALL')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [requestVersion, setRequestVersion] = useState(0)
@@ -63,6 +70,7 @@ function TransactionsPage() {
     paymentCompleted: ({ transaction }) => {
       if (transaction?.type === 'REPAYMENT') setRequestVersion((version) => version + 1)
     },
+    walletUpdated: () => setRequestVersion((version) => version + 1),
   })
 
   useEffect(() => {
@@ -73,6 +81,9 @@ function TransactionsPage() {
 
       transactionApi.getAll({
         type,
+        status,
+        from,
+        to,
         search,
         sortBy,
         sortOrder,
@@ -101,7 +112,7 @@ function TransactionsPage() {
       active = false
       window.clearTimeout(debounce)
     }
-  }, [type, search, sortBy, sortOrder, pagination.page, requestVersion])
+  }, [type, status, from, to, search, sortBy, sortOrder, pagination.page, requestVersion])
 
   function handleFilter(nextType) {
     setType(nextType)
@@ -118,18 +129,42 @@ function TransactionsPage() {
     navigate('/login', { replace: true, state: { notice: 'You have been signed out.' } })
   }
 
+  function exportTransactions() {
+    const fields = ['reference', 'type', 'amount', 'status', 'createdAt']
+    const csv = [
+      fields.join(','),
+      ...transactions.map((transaction) => fields.map((field) => {
+        const value = String(transaction[field] ?? '')
+        return `"${(/^[=+\-@]/.test(value) ? `'${value}` : value).replaceAll('"', '""')}"`
+      }).join(',')),
+    ].join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'peerlend-transactions.csv'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <main className="transaction-page">
-      <header className="dashboard-nav transaction-nav">
+      <header className={`dashboard-nav transaction-nav${['LENDER', 'BOTH'].includes(user.role?.toUpperCase()) ? ' lender-dashboard-nav' : ''}`}>
         <Logo home />
-        <nav className="loan-nav-links" aria-label="Account navigation">
-          <Link to="/dashboard">Dashboard</Link>
-          {['borrower', 'both'].includes(user.role) && <Link to="/my-loans">My Loans</Link>}
-          {['lender', 'both'].includes(user.role) && <Link to="/marketplace">Marketplace</Link>}
-          <Link className="loan-nav-active" to="/transactions">Transactions</Link>
-          <NotificationBell />
-          <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
-        </nav>
+        {['LENDER', 'BOTH'].includes(user.role?.toUpperCase())
+          ? <LenderNavigation />
+          : <nav className="loan-nav-links" aria-label="Account navigation">
+            <Link to="/dashboard">Dashboard</Link>
+            <Link to="/my-loans">My Loans</Link>
+            <Link className="loan-nav-active" to="/transactions">Transactions</Link>
+            <NotificationBell />
+            <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
+          </nav>}
+        {['LENDER', 'BOTH'].includes(user.role?.toUpperCase()) && (
+          <div className="lender-workflow-user">
+            <strong>{user.name}</strong>
+            <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
+          </div>
+        )}
       </header>
 
       <div className="transaction-shell">
@@ -192,6 +227,18 @@ function TransactionsPage() {
                 <option value="amount:asc">Amount: low to high</option>
               </select>
             </label>
+            <label className="transaction-sort">
+              <span className="sr-only">Filter transaction status</span>
+              <select value={status} onChange={(event) => { setStatus(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }}>
+                <option value="ALL">All statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="FAILED">Failed</option>
+              </select>
+            </label>
+            <label className="transaction-date-filter">From <input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }} /></label>
+            <label className="transaction-date-filter">To <input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }} /></label>
+            <button className="button button-outline" type="button" onClick={exportTransactions} disabled={!transactions.length}>Export page CSV</button>
           </div>
         </section>
 
@@ -214,19 +261,22 @@ function TransactionsPage() {
         ) : !error && transactions.length === 0 ? (
           <div className="transaction-state transaction-empty">
             <span className="transaction-state-icon" aria-hidden="true">↗</span>
-            <h2>{search || type !== 'ALL' ? 'No matching transactions' : 'No transactions yet'}</h2>
+            <h2>{search || type !== 'ALL' || status !== 'ALL' || from || to ? 'No matching transactions' : 'No transactions yet'}</h2>
             <p>
-              {search || type !== 'ALL'
+              {search || type !== 'ALL' || status !== 'ALL' || from || to
                 ? 'Try changing the transaction type or search terms.'
                 : 'Your funding and repayment activity will appear here when available.'}
             </p>
-            {(search || type !== 'ALL') && (
+            {(search || type !== 'ALL' || status !== 'ALL' || from || to) && (
               <button
                 className="button button-outline"
                 type="button"
                 onClick={() => {
                   setSearch('')
                   handleFilter('ALL')
+                  setStatus('ALL')
+                  setFrom('')
+                  setTo('')
                 }}
               >
                 Clear filters

@@ -1,11 +1,11 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Logo } from './Brand.jsx'
 import AppBottomNav from './AppBottomNav.jsx'
-import NotificationBell from './NotificationBell.jsx'
+import LenderNavigation from './LenderNavigation.jsx'
 import useAuth from '../hooks/useAuth.js'
 
 function MarketplaceLayout({ children }) {
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
   const navigate = useNavigate()
 
   function handleLogout() {
@@ -15,15 +15,13 @@ function MarketplaceLayout({ children }) {
 
   return (
     <main className="marketplace-page">
-      <header className="dashboard-nav">
+      <header className="dashboard-nav lender-dashboard-nav">
         <Logo home />
-        <nav className="loan-nav-links" aria-label="Account navigation">
-          <Link to="/dashboard">Dashboard</Link>
-          <Link className="loan-nav-active" to="/marketplace">Marketplace</Link>
-          <Link to="/transactions">Transactions</Link>
-          <NotificationBell />
+        <LenderNavigation />
+        <div className="lender-workflow-user">
+          <strong>{user?.name}</strong>
           <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
-        </nav>
+        </div>
       </header>
       {children}
       <AppBottomNav />

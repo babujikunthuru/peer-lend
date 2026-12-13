@@ -21,7 +21,12 @@ function ProtectedRoute({ allowedRoles }) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  const role = user.role?.toUpperCase()
+  if (user.passwordChangeRequired && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace state={{ from: location }} />
+  }
+
+  if (allowedRoles && !allowedRoles.map((item) => item.toUpperCase()).includes(role)) {
     return <Navigate to="/dashboard" replace />
   }
 

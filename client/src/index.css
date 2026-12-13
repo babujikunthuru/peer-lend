@@ -2,8 +2,17 @@
 
 :root {
   font-family: 'DM Sans', sans-serif;
-  color: #13253d;
+  color: #0f172a;
   background: #fff;
+  --text-primary: #0f172a;
+  --text-secondary: #3f5149;
+  --text-on-dark: #f1f5f9;
+  --accent-on-light: #166534;
+  --accent-on-dark: #4ade80;
+  --error-text: #991b1b;
+  --error-background: #fef2f2;
+  --success-text: #166534;
+  --success-background: #f0fdf4;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -22,6 +31,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
 }
 
 button,

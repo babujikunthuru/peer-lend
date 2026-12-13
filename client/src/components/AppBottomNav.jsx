@@ -5,10 +5,10 @@ function AppBottomNav() {
   const { user } = useAuth()
   const links = [
     { to: '/dashboard', label: 'Home', icon: '⌂' },
-    ...(['borrower', 'both'].includes(user.role)
+    ...(['BORROWER', 'BOTH'].includes(user.role?.toUpperCase())
       ? [{ to: '/my-loans', label: 'My Loans', icon: '◉' }]
       : []),
-    ...(['lender', 'both'].includes(user.role)
+    ...(['LENDER', 'BOTH'].includes(user.role?.toUpperCase())
       ? [{ to: '/marketplace', label: 'Explore', icon: '↗' }]
       : []),
     { to: '/transactions', label: 'Activity', icon: '≡' },

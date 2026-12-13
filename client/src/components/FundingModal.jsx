@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import { getApiErrorMessage, loanApi } from '../services/api.js'
+import { getApiErrorMessage, lenderApi } from '../services/api.js'
 import AuthMessage from './AuthMessage.jsx'
 
 const currencyFormatter = new Intl.NumberFormat(undefined, {
@@ -14,6 +15,29 @@ function FundingModal({ loan, onClose, onFunded }) {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState(null)
+  const [walletBalance, setWalletBalance] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+  const [walletLoading, setWalletLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    lenderApi.getWallet()
+      .then(({ data }) => {
+        if (!active) return
+        const balance = Number(data.data.availableBalance) || 0
+        setWalletBalance(balance)
+        setAmount(String(Math.min(Number(loan.remainingAmount), balance)))
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(getApiErrorMessage(requestError, 'Your available wallet balance could not be loaded.'))
+        }
+      })
+      .finally(() => {
+        if (active) setWalletLoading(false)
+      })
+    return () => { active = false }
+  }, [loan.remainingAmount])
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -23,15 +47,15 @@ function FundingModal({ loan, onClose, onFunded }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose, submitting])
 
-  async function handleSubmit(event) {
+  function reviewFunding(event) {
     event.preventDefault()
     setError('')
 
     const fundingAmount = Number(amount)
     const remainingAmount = Number(loan.remainingAmount)
 
-    if (!Number.isFinite(fundingAmount) || fundingAmount <= 0) {
-      setError('Enter an amount greater than zero.')
+    if (!Number.isFinite(fundingAmount) || fundingAmount < 1) {
+      setError('The minimum test-mode investment is $1.00.')
       return
     }
     if (Math.abs(fundingAmount * 100 - Math.round(fundingAmount * 100)) > 1e-7) {
@@ -42,10 +66,20 @@ function FundingModal({ loan, onClose, onFunded }) {
       setError(`The amount can’t be more than the remaining ${currencyFormatter.format(remainingAmount)}.`)
       return
     }
+    if (walletBalance === null || fundingAmount > walletBalance) {
+      setError('Your available test-wallet balance is too low. Add funds before funding this loan.')
+      return
+    }
 
+    setConfirming(true)
+  }
+
+  async function confirmFunding() {
+    const fundingAmount = Number(amount)
+    setError('')
     setSubmitting(true)
     try {
-      const { data } = await loanApi.fund(loan._id, fundingAmount)
+      const { data } = await lenderApi.fundLoan(loan._id, fundingAmount)
       setResult(data)
       onFunded(data.data.loan)
     } catch (requestError) {
@@ -131,31 +165,56 @@ function FundingModal({ loan, onClose, onFunded }) {
               The remaining request is {currencyFormatter.format(Number(loan.remainingAmount))}.
             </p>
             <AuthMessage>{error}</AuthMessage>
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={reviewFunding}>
               <label className="funding-amount-label" htmlFor="funding-amount">Your contribution</label>
               <div className="funding-amount-input">
                 <span aria-hidden="true">$</span>
                 <input
                   id="funding-amount"
                   type="number"
-                  min="0.01"
+                  min="1"
                   max={loan.remainingAmount}
                   step="0.01"
                   inputMode="decimal"
                   value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
+                  onChange={(event) => { setAmount(event.target.value); setConfirming(false) }}
                   aria-describedby="funding-remaining"
                   required
                   autoFocus
                 />
               </div>
               <span className="funding-remaining" id="funding-remaining">
-                Up to {currencyFormatter.format(Number(loan.remainingAmount))} remaining
+                {walletLoading
+                  ? 'Loading available test-wallet balance…'
+                  : `Available ${currencyFormatter.format(walletBalance || 0)} · ${currencyFormatter.format(Number(loan.remainingAmount))} remaining`}
               </span>
+              <span className="funding-remaining">Minimum investment: $1.00</span>
+              <p className="funding-forecast">
+                Estimated interest: <strong>{currencyFormatter.format(
+                  Number(loan.expectedInterest || 0) * (Number(amount) / Math.max(Number(loan.amount), 1)),
+                )}</strong>
+                <span> · based on the approved rate and repayment schedule</span>
+              </p>
+              {walletBalance === 0 && !walletLoading && (
+                <Link className="funding-wallet-link" to="/lender/wallet" onClick={onClose}>
+                  Add test funds in Wallet →
+                </Link>
+              )}
               <div className="funding-demo-note">
                 <span aria-hidden="true">ⓘ</span>
-                <p>This is a demo only. No bank account or payment method is used, and no real money will move.</p>
+                <p>Test mode: this records a wallet debit and investment. No real payment method is used.</p>
               </div>
+              {confirming && (
+                <div className="funding-confirmation" role="status">
+                  <strong>Confirm your test-mode investment</strong>
+                  <span>{currencyFormatter.format(Number(amount))} principal · approximately {currencyFormatter.format(
+                    Number(loan.expectedInterest || 0) * (Number(amount) / Math.max(Number(loan.amount), 1)),
+                  )} expected interest</span>
+                  <button type="button" className="button button-outline" onClick={() => setConfirming(false)} disabled={submitting}>
+                    Edit amount
+                  </button>
+                </div>
+              )}
               <div className="funding-modal-actions">
                 <button
                   className="button button-outline"
@@ -165,10 +224,15 @@ function FundingModal({ loan, onClose, onFunded }) {
                 >
                   Cancel
                 </button>
-                <button className="button button-primary" type="submit" disabled={submitting}>
-                  {submitting && <span className="button-spinner" aria-hidden="true" />}
-                  {submitting ? 'Recording demo…' : 'Confirm demo funding'}
-                </button>
+                {!confirming ? (
+                  <button className="button button-primary" type="submit" disabled={submitting || walletLoading || walletBalance === null}>
+                    Review funding
+                  </button>
+                ) : (
+                  <button className="button button-primary" type="button" onClick={confirmFunding} disabled={submitting || walletLoading || walletBalance === null}>
+                    {submitting ? 'Recording test funding…' : 'Confirm investment'}
+                  </button>
+                )}
               </div>
             </form>
           </>

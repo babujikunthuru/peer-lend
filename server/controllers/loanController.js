@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import Counter from '../models/Counter.js'
+import KycApplication from '../models/KycApplication.js'
+import KycDocument from '../models/KycDocument.js'
 import Loan from '../models/Loan.js'
+import PlatformSettings from '../models/PlatformSettings.js'
 import Transaction from '../models/Transaction.js'
+import { assessLoanApplication, calculateMaximumEligibleAmount } from '../services/applicationAssessment.js'
+import { sendStatusEmail } from '../services/otpDelivery.js'
 import { emitLoanCreated, emitLoanFunded, emitRepaymentMade } from '../utils/loanEvents.js'
 
 const marketplaceStatuses = ['APPROVED', 'FUNDING']
@@ -96,8 +102,112 @@ function validateLoanRequest(body) {
 }
 
 export async function createLoan(request, response, next) {
+  return submitLoanApplication(request, response, next)
+}
+
+async function getVerifiedKyc(userId) {
+  const application = await KycApplication.findOne({ borrower: userId })
+    .select('+identity.panEncrypted +bank.accountNumberEncrypted')
+  if (!application || application.status !== 'VERIFIED') return null
+  return application
+}
+
+function addressFromKyc(application) {
+  const address = application.personal.currentAddress
+  const street = `${address.line1 || ''} ${address.line2 || ''}`.trim().slice(0, 150)
+  return {
+    houseStreet: street,
+    villageTown: address.city,
+    mandal: address.city,
+    postOffice: address.city,
+    pinCode: address.pincode,
+    district: address.city,
+    state: address.state,
+    country: address.country || 'India',
+  }
+}
+
+async function newApplicationNumber() {
+  const counter = await Counter.findOneAndUpdate(
+    { _id: 'loanApplication' },
+    { $inc: { sequence: 1 } },
+    { upsert: true, returnDocument: 'after' },
+  )
+  return `APP-${new Date().getFullYear()}-${String(counter.sequence).padStart(6, '0')}`
+}
+
+function draftValues(body, kyc) {
+  const amount = body.amount === undefined || body.amount === '' ? 0 : Number(body.amount)
+  const duration = body.duration === undefined || body.duration === '' ? 1 : Number(body.duration)
+  return {
+    amount: Number.isFinite(amount) ? amount : 0,
+    purpose: typeof body.purpose === 'string' ? body.purpose.trim().slice(0, 100) : '',
+    purposeCategory: typeof body.purposeCategory === 'string' ? body.purposeCategory.toUpperCase() : '',
+    description: typeof body.description === 'string' ? body.description.trim().slice(0, 2000) : '',
+    duration: Number.isInteger(duration) ? duration : 1,
+    preferredInterestRate: body.preferredInterestRate === undefined || body.preferredInterestRate === ''
+      ? null
+      : Number(body.preferredInterestRate),
+    repaymentFrequency: 'MONTHLY',
+    address: addressFromKyc(kyc),
+  }
+}
+
+export async function saveLoanDraft(request, response, next) {
   try {
-    const { errors, values } = validateLoanRequest(request.body ?? {})
+    const kyc = await getVerifiedKyc(request.user._id)
+    if (!kyc) {
+      return response.status(403).json({ success: false, code: 'KYC_REQUIRED', message: 'Complete and verify KYC before starting a loan application.' })
+    }
+    const values = draftValues(request.body ?? {}, kyc)
+    let loan
+    if (request.params.loanId) {
+      if (!/^[0-9a-fA-F]{24}$/.test(request.params.loanId)) {
+        return response.status(400).json({ success: false, message: 'Invalid loan draft ID.' })
+      }
+      loan = await Loan.findOne({ _id: request.params.loanId, borrower: request.user._id, status: { $in: ['DRAFT', 'MORE_INFO_REQUIRED'] } })
+      if (!loan) {
+        const belongsToAnotherBorrower = await Loan.exists({ _id: request.params.loanId, borrower: { $ne: request.user._id } })
+        return response.status(belongsToAnotherBorrower ? 403 : 404).json({
+          success: false,
+          message: belongsToAnotherBorrower ? 'You are not allowed to access this loan application.' : 'Loan draft not found.',
+        })
+      }
+      Object.assign(loan, values)
+      loan.status = 'DRAFT'
+    } else {
+      loan = new Loan({
+        borrower: request.user._id,
+        applicationNumber: await newApplicationNumber(),
+        ...values,
+        remainingAmount: 0,
+        status: 'DRAFT',
+      })
+    }
+    await loan.save()
+    return response.json({ success: true, message: 'Loan application draft saved.', data: { loan } })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function submitLoanDraft(request, response, next) {
+  return submitLoanApplication(request, response, next)
+}
+
+async function submitLoanApplication(request, response, next) {
+  try {
+    const kyc = await getVerifiedKyc(request.user._id)
+    if (!kyc) {
+      return response.status(403).json({ success: false, code: 'KYC_REQUIRED', message: 'Complete and verify KYC before applying for a loan.' })
+    }
+    const body = request.body ?? {}
+    const requestBody = {
+      ...body,
+      repaymentFrequency: 'MONTHLY',
+      address: addressFromKyc(kyc),
+    }
+    const { errors, values } = validateLoanRequest(requestBody)
 
     if (Object.keys(errors).length > 0) {
       return response.status(400).json({
@@ -107,15 +217,108 @@ export async function createLoan(request, response, next) {
       })
     }
 
-    const loan = await Loan.create({
-      borrower: request.user._id,
-      ...values,
-      fundedAmount: 0,
-      remainingAmount: values.amount,
-      status: 'PENDING',
-    })
+    const settings = await PlatformSettings.findById('platform').lean()
+    const minimumAmount = settings?.minimumLoanAmount ?? 100
+    const maximumAmount = settings?.maximumLoanAmount ?? 100000
+    const minimumRate = settings?.minimumInterestRate ?? 5
+    const maximumRate = settings?.maximumInterestRate ?? 30
+    const maxDtiPercent = settings?.maximumDebtToIncomePercent ?? 40
+    const preferredInterestRate = Number(body.preferredInterestRate)
+    if (!Number.isFinite(preferredInterestRate)
+      || preferredInterestRate < minimumRate
+      || preferredInterestRate > maximumRate
+      || Math.round(preferredInterestRate * 100) !== preferredInterestRate * 100) {
+      return response.status(400).json({
+        success: false,
+        message: `Choose a preferred annual interest rate between ${minimumRate}% and ${maximumRate}%, with up to two decimal places.`,
+      })
+    }
+    if (values.amount < minimumAmount || values.amount > maximumAmount) {
+      return response.status(400).json({
+        success: false,
+        message: `Loan amount must be between ${minimumAmount} and ${maximumAmount}.`,
+      })
+    }
+    if (body.esignConsent !== true || String(body.typedName || '').trim().toLowerCase() !== request.user.name.trim().toLowerCase()) {
+      return response.status(400).json({ success: false, message: 'Type your full account name and accept the electronic signature consent.' })
+    }
+    const employment = kyc.employment
+    const monthlyIncome = Number(employment.monthlyIncome || 0) + Number(employment.otherMonthlyIncome || 0)
+    const maximumEligibleAmount = calculateMaximumEligibleAmount(
+      monthlyIncome,
+      Number(employment.monthlyObligations || 0),
+      preferredInterestRate,
+      values.duration,
+      maxDtiPercent,
+    )
+    if (values.amount > maximumEligibleAmount) {
+      return response.status(400).json({
+        success: false,
+        message: `Based on the income and obligations on your verified profile, the maximum eligible amount for this term is ${Math.floor(maximumEligibleAmount)}.`,
+        errors: { amount: `Reduce the requested amount to ${Math.floor(maximumEligibleAmount)} or less.` },
+      })
+    }
+    const category = String(body.purposeCategory || '').toUpperCase()
+    if (!['EDUCATION', 'MEDICAL', 'BUSINESS', 'HOME_IMPROVEMENT', 'PERSONAL', 'OTHER'].includes(category)) {
+      return response.status(400).json({ success: false, message: 'Choose a supported loan purpose.' })
+    }
+    const supportDocuments = ['MEDICAL', 'BUSINESS'].includes(category)
+      ? await KycDocument.find({ application: kyc._id, type: 'LOAN_SUPPORT' }).select('_id').lean()
+      : []
+    if (['MEDICAL', 'BUSINESS'].includes(category) && !supportDocuments.length) {
+      return response.status(400).json({
+        success: false,
+        message: 'Upload a supporting document for medical or business loan requests.',
+        errors: { supportingDocument: 'Upload a supporting document before submitting.' },
+      })
+    }
+    const assessment = await assessLoanApplication(kyc, request.user._id)
+    let loan
+    if (request.params.loanId) {
+      if (!/^[0-9a-fA-F]{24}$/.test(request.params.loanId)) {
+        return response.status(400).json({ success: false, message: 'Invalid loan draft ID.' })
+      }
+      loan = await Loan.findOne({ _id: request.params.loanId, borrower: request.user._id, status: 'DRAFT' })
+      if (!loan) {
+        const belongsToAnotherBorrower = await Loan.exists({ _id: request.params.loanId, borrower: { $ne: request.user._id } })
+        return response.status(belongsToAnotherBorrower ? 403 : 404).json({
+          success: false,
+          message: belongsToAnotherBorrower ? 'You are not allowed to access this loan application.' : 'Loan draft not found.',
+        })
+      }
+      Object.assign(loan, values)
+    } else {
+      loan = new Loan({
+        borrower: request.user._id,
+        applicationNumber: await newApplicationNumber(),
+      })
+      Object.assign(loan, values)
+    }
+    loan.applicationNumber ||= await newApplicationNumber()
+    loan.purposeCategory = category
+    loan.preferredInterestRate = preferredInterestRate
+    loan.riskScore = assessment.score
+    loan.riskGrade = assessment.grade
+    loan.debtToIncomePercent = assessment.debtToIncomePercent
+    loan.monthlyIncomeAtApplication = monthlyIncome
+    loan.borrowerConsentAt = new Date()
+    loan.borrowerConsentIp = request.ip
+    loan.supportingDocuments = supportDocuments.map((document) => document._id)
+    loan.fundedAmount = 0
+    loan.remainingAmount = values.amount
+    loan.status = 'SUBMITTED'
+    await loan.save()
 
     const loanData = loan.toObject()
+    try {
+      await sendStatusEmail(
+        request.user.email,
+        'PeerLend loan application submitted',
+        `Your loan application ${loan.applicationNumber} has been submitted for administrator review.`,
+      )
+    } catch (emailError) {
+      console.error(`Loan was submitted, but status email could not be sent: ${emailError.message}`)
+    }
     try {
       emitLoanCreated(request.app.get('io'), loanData, request.user._id.toString())
     } catch (error) {
@@ -525,7 +728,7 @@ export async function repayLoan(request, response, next) {
       })
     }
 
-    if (!['FUNDED', 'ACTIVE'].includes(loan.status)) {
+    if (!['FUNDED', 'ACTIVE', 'OVERDUE'].includes(loan.status)) {
       return response.status(409).json({
         success: false,
         message: 'Repayments are available once this loan is fully funded.',
@@ -565,7 +768,7 @@ export async function repayLoan(request, response, next) {
       {
         _id: loan._id,
         borrower: request.user._id,
-        status: { $in: ['FUNDED', 'ACTIVE'] },
+        status: { $in: ['FUNDED', 'ACTIVE', 'OVERDUE'] },
         $expr: {
           $gte: [
             { $subtract: ['$amount', { $ifNull: ['$paidAmount', 0] }] },
@@ -581,14 +784,9 @@ export async function repayLoan(request, response, next) {
             },
             status: {
               $cond: [
-                {
-                  $lte: [
-                    { $subtract: ['$amount', { $add: [{ $ifNull: ['$paidAmount', 0] }, amount] }] },
-                    0,
-                  ],
-                },
+                { $lte: [{ $subtract: ['$amount', { $add: [{ $ifNull: ['$paidAmount', 0] }, amount] }] }, 0] },
                 'COMPLETED',
-                'ACTIVE',
+                { $cond: [{ $eq: ['$status', 'OVERDUE'] }, 'OVERDUE', 'ACTIVE'] },
               ],
             },
             repaymentStartDate: { $ifNull: ['$repaymentStartDate', '$$NOW'] },

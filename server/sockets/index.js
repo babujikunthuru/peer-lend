@@ -4,7 +4,7 @@ import User from '../models/User.js'
 
 export function configureSockets(httpServer, origin) {
   const io = new Server(httpServer, {
-    cors: { origin },
+    cors: { origin, methods: ['GET', 'POST'] },
   })
 
   io.use(async (socket, next) => {
@@ -22,14 +22,18 @@ export function configureSockets(httpServer, origin) {
       return
     }
 
-    if (typeof payload === 'string' || typeof payload.sub !== 'string') {
+    if (
+      typeof payload === 'string'
+      || typeof payload.sub !== 'string'
+      || (payload.typ && payload.typ !== 'access')
+    ) {
       next(new Error('Invalid authentication token.'))
       return
     }
 
     try {
-      const user = await User.findById(payload.sub).select('_id role')
-      if (!user) {
+      const user = await User.findById(payload.sub).select('_id role isActive lenderId')
+      if (!user || !user.isActive) {
         next(new Error('Authenticated user not found.'))
         return
       }
@@ -37,6 +41,7 @@ export function configureSockets(httpServer, origin) {
       socket.data.user = {
         id: user._id.toString(),
         role: user.role,
+        lenderId: user.lenderId,
       }
       next()
     } catch (error) {
@@ -47,14 +52,16 @@ export function configureSockets(httpServer, origin) {
 
   io.on('connection', (socket) => {
     const { id, role } = socket.data.user
+    const normalizedRole = role.toUpperCase()
     socket.join(`user:${id}`)
 
-    if (role === 'lender' || role === 'both') {
+    if ((normalizedRole === 'LENDER' || normalizedRole === 'BOTH') && socket.data.user.lenderId) {
       socket.join('role:lender')
     }
-    if (role === 'borrower' || role === 'both') {
+    if (normalizedRole === 'BORROWER' || normalizedRole === 'BOTH') {
       socket.join('role:borrower')
     }
+    if (normalizedRole === 'ADMIN') socket.join('role:admin')
 
     console.info(`Authenticated Socket.IO connection for user ${id}.`)
   })

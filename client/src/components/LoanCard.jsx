@@ -13,18 +13,19 @@ function LoanCard({ loan, onFund }) {
   const progress = amount > 0
     ? Math.min(100, Math.max(0, Math.round((fundedAmount / amount) * 100)))
     : 0
-  const borrowerName = loan.borrower?.name || 'PeerLend borrower'
+  const borrowerInitials = loan.borrower?.initials || 'P.B.'
 
   return (
     <article className="market-loan-card">
       <div className="market-card-top">
         <div className="market-borrower">
           <span className="borrower-avatar" aria-hidden="true">
-            {borrowerName.trim().charAt(0).toUpperCase()}
+            {borrowerInitials}
           </span>
           <span>
             <small>Borrower</small>
-            <strong>{borrowerName}</strong>
+            <strong>{borrowerInitials}</strong>
+            <small>{loan.borrower?.kycVerified ? 'KYC verified' : 'KYC verification pending'}</small>
           </span>
         </div>
         <span className={`loan-status status-${loan.status.toLowerCase()}`}>
@@ -35,6 +36,9 @@ function LoanCard({ loan, onFund }) {
       <p className="market-purpose-label">Loan purpose</p>
       <h2 className="market-purpose">{loan.purpose}</h2>
       <p className="market-description">{loan.description}</p>
+      {loan.borrower?.incomeRange && (
+        <p className="market-borrower-income">Verified income range: {loan.borrower.incomeRange}</p>
+      )}
 
       <div className="market-amounts">
         <div>
@@ -70,7 +74,10 @@ function LoanCard({ loan, onFund }) {
 
       <div className="market-card-meta">
         <span>{loan.duration} {loan.duration === 1 ? 'month' : 'months'}</span>
-        <span>{loan.repaymentFrequency.toLowerCase().replace('biweekly', 'every two weeks')}</span>
+        <span>{Number(loan.interestRate || 0).toFixed(2)}% APR</span>
+        <span>Risk {loan.riskGrade || 'UNRATED'}</span>
+        <span>EMI {currencyFormatter.format(loan.emiAmount || 0)}</span>
+        <span>{loan.daysLeft === null ? 'Funding deadline not set' : `${loan.daysLeft} days left`}</span>
       </div>
 
       <div className="market-card-actions">

@@ -11,7 +11,6 @@ const transactionSchema = new mongoose.Schema(
     loan: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Loan',
-      required: true,
       index: true,
     },
     borrower: {
@@ -38,7 +37,16 @@ const transactionSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['FUNDING', 'REPAYMENT', 'REFUND'],
+      enum: [
+        'FUNDING',
+        'REPAYMENT',
+        'REPAYMENT_RECEIVED',
+        'INTEREST',
+        'DEPOSIT',
+        'WITHDRAWAL',
+        'REFUND',
+        'PLATFORM_FEE',
+      ],
       required: true,
     },
     status: {

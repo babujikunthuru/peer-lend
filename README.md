@@ -1,220 +1,111 @@
 # PeerLend
 
-**Small Loans. Real People. Better Futures.**
+PeerLend is a React/Vite, Express, and MongoDB lending application with separate borrower, lender, and admin workspaces. Loan requests, approvals, funding, EMI schedules, repayments, wallet entries, investments, transactions, and notifications are persisted in MongoDB. Authenticated Socket.IO events update the workspaces without a page refresh.
 
-PeerLend is a responsive, full-stack community lending application built with React and Vite, Express, MongoDB, and Socket.IO. Borrowers can create loan requests and make simulated repayments; lenders can browse requests and simulate funding. Signed-in users receive persisted notifications and live loan, funding, repayment, and transaction updates.
-
-> **Demo only:** funding and repayments are simulations. PeerLend does not connect to a bank, payment processor, or real-money transfer service.
-
-## Features
-
-- Responsive landing page, role-protected account routes, and a borrower workspace dashboard.
-- Borrower-facing sample loan scenarios on the landing page to help people plan their own request; examples are explicitly illustrative, not live listings or loan offers.
-- Registration, login, logout, JWT-protected routes, and borrower/lender roles.
-- Borrower loan requests with a validated full address, personal loan list, repayment progress, and repayment history.
-- Borrower dashboard sections for application search/status filtering, funded-account summaries, repayment links, saved notifications, account details, and help guidance.
-- Local EMI and early-repayment calculators plus a payment-to-income planning estimate. Calculator inputs are not saved or sent to the server and are not loan offers or approval decisions.
-- English and Telugu borrower navigation and section headings.
-- Clear empty/unavailable states for offers, credit-bureau data, KYC, documents/OCR, profile editing, support tickets, AI services, and fraud monitoring that are not implemented by the current backend.
-- Lender marketplace, loan details, and simulated funding.
-- Transactions page backed by MongoDB with type filters, search, sorting, and pagination.
-- Persistent notifications with unread counts, read state, and a Socket.IO-powered notification bell.
-- Authenticated Socket.IO connections and user-specific rooms for live loan, payment, repayment, and notification events.
-- Input validation, password hashing, role checks, MongoDB error handling, and CORS configuration.
-
-## Technology stack
-
-**Frontend:** React, Vite, React Router DOM, Axios, Socket.IO Client  
-**Backend:** Node.js, Express, Socket.IO, Mongoose  
-**Data and security:** MongoDB, JWT, bcrypt, dotenv, CORS
+> **Test-mode only:** wallet deposits, withdrawals, funding, and repayments create ledger records for development and verification. No real money or payment gateway is connected. Lender returns and EMI amounts are estimates generated from the APR approved by an administrator. This is not a lending offer or financial advice.
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+ (Vite 8 requirement)
+- Node.js 20.19+ or 22.12+
 - npm
-- MongoDB Community Server, MongoDB Atlas, or another MongoDB deployment
-- Visual Studio Code (recommended)
+- MongoDB Community Server or Atlas; multi-document transactions require a replica set (Atlas provides one)
 
-## Installation
+## Install and run
 
-Open the `PeerLend` folder in VS Code. In the integrated terminal, install the client and server dependencies:
-
-```powershell
-cd client
-npm install
-cd ..\server
-npm install
-```
-
-## MongoDB setup
-
-### Local MongoDB
-
-1. Install and start MongoDB Community Server.
-2. The server creates/uses the `peerlend` database on its first connection.
-3. To use MongoDB Compass, connect to:
-
-   ```text
-   mongodb://127.0.0.1:27017
-   ```
-
-   Select `peerlend` after the application has connected and created data.
-
-### MongoDB Atlas
-
-Create a cluster and database user in Atlas, allow the development machine in Network Access, and use the Atlas connection string for `MONGO_URI`. URL-encode reserved characters in the database password. Do not commit the connection string.
-
-## Environment variables
-
-Copy `server/.env.example` to `server/.env`, then set a strong, private JWT secret:
+From the repository root in PowerShell:
 
 ```powershell
-cd server
-Copy-Item .env.example .env
+npm run install-all
+Copy-Item server\.env.example server\.env
+Copy-Item client\.env.example client\.env
 ```
 
-Edit `server/.env`:
+Set `MONGO_URI`, a private `JWT_SECRET` of at least 32 characters, and a separate `KYC_ENCRYPTION_KEY` of at least 32 characters in `server\.env`. Keep `.env` files private and do not commit them. Production requires the separate KYC key. `CLIENT_URL` defaults to `http://localhost:5173`, `PORT` to `5000`, and `LOAN_FUNDING_WINDOW_DAYS` to `30`. Set `PRIVATE_UPLOAD_DIR` to a private, non-public directory if uploads should live outside `server\private_uploads`.
 
-```dotenv
-PORT=5000
-CLIENT_URL=http://localhost:5173
-MONGO_URI=mongodb://127.0.0.1:27017/peerlend
-JWT_SECRET=replace-with-a-long-random-secret
-```
+For email delivery, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and optionally `SMTP_FROM`. In development without SMTP, Nodemailer uses its JSON test transport and writes the email OTP to the server console. The mock SMS adapter also writes its OTP to the server console. Never use these test adapters for real customer accounts.
 
-`server/.env` is ignored by Git. Keep real database credentials and secrets out of source control and screenshots. The frontend API URL defaults to `http://localhost:5000/api`; to override it, optionally create `client/.env.local`:
-
-```dotenv
-VITE_API_URL=http://localhost:5000/api
-```
-
-Restart Vite after changing a `VITE_` environment variable. `CLIENT_URL` must match the browser origin used by the frontend, including scheme and port.
-
-## Run in VS Code
-
-Open two integrated terminals in VS Code.
-
-**Terminal 1 — API and Socket.IO server:**
+Configure the admin identity and password in `server\.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD`) and seed development accounts and real sample records from the repository root:
 
 ```powershell
-cd server
+npm run seed
+```
+
+`npm run seed:admin` creates only the administrator using the same `ADMIN_*` values. The full seed command creates one admin, three lenders, five borrowers, KYC profiles (one verified, submitted cases, and a rejected case) with private sample documents, eight approved marketplace requests, two active funded loans, two submitted loans for review, persisted EMI schedules, repayment and transaction records, wallet ledger entries, platform settings, and an open dispute. The verified borrower can apply immediately and has a $2,000 test-wallet deposit recorded in the transaction ledger for EMI testing. Seed-owned KYC fixtures and document decisions, un-funded loan-review fixtures, and the sample dispute are restored to queue-ready states on each seed run; existing account passwords, non-seed profiles, platform settings, and funded loan fixtures are preserved. To intentionally reset existing seed account credentials to the configured seed passwords, set `SEED_RESET_PASSWORDS=true` before seeding.
+
+Start both backend and frontend with one command:
+
+```powershell
 npm run dev
 ```
 
-**Terminal 2 — Vite frontend:**
+The same command works from the `client` folder. `npm start` in `client` also starts both processes. Vite proxies `/api` and Socket.IO to the backend; set `VITE_API_PROXY_TARGET` in `client\.env` if the backend port changes. Backend uses nodemon. A port conflict or MongoDB startup error is reported in the terminal.
 
-```powershell
-cd client
-npm run dev
-```
+Open [http://localhost:5173](http://localhost:5173). Health check: [http://localhost:5173/api/health](http://localhost:5173/api/health). Admin workspace: `/admin` (the legacy `/admin/dashboard` path redirects here). OpenAPI JSON: [http://localhost:5173/api/docs/openapi.json](http://localhost:5173/api/docs/openapi.json).
 
-Open [http://localhost:5173](http://localhost:5173). Check the backend at [http://localhost:5000/api/health](http://localhost:5000/api/health).
+## Development credentials
 
-Expected API response:
+These are defaults for a **clean development database**. Values configured in `.env` take precedence. Existing accounts are not silently reset by `npm run seed`.
 
-```json
-{
-  "success": true,
-  "message": "PeerLend API is running"
-}
-```
-
-The server should report a successful MongoDB connection and `PeerLend API listening on http://localhost:5000`; Vite should report its local URL and ready status.
-
-## API routes
-
-All API routes are prefixed with `/api`. Private routes require a valid bearer token in the `Authorization` header. Loan and transaction amounts, funding, and repayments are demo data only.
-
-| Method | Route | Access | Description |
+| Role | Login | Default password | Notes |
 |---|---|---|---|
-| `GET` | `/health` | Public | API health check |
-| `POST` | `/auth/register` | Public | Register a borrower, lender, or both-role account |
-| `POST` | `/auth/login` | Public | Sign in and receive a JWT |
-| `GET` | `/auth/me` | Authenticated | Get the current account |
-| `POST` | `/loans` | Borrower / both | Create a loan request with a complete address |
-| `GET` | `/loans` | Borrower / both | List the signed-in borrower's requests, including their address |
-| `GET` | `/loans/marketplace` | Lender / both | List available funding requests without borrower addresses |
-| `GET` | `/loans/marketplace/:loanId` | Lender / both | Get marketplace loan details without the borrower's address |
-| `POST` | `/loans/:loanId/fund` | Lender / both | Make a simulated funding contribution |
-| `GET` | `/loans/:loanId/repayments` | Borrower / both | Get repayment details and history for an owned loan |
-| `POST` | `/loans/:loanId/repay` | Borrower / both | Make a simulated repayment |
-| `GET` | `/notifications` | Authenticated | Get up to 50 notifications and unread count |
-| `PUT` | `/notifications/:notificationId/read` | Authenticated | Mark an owned notification as read |
-| `GET` | `/transactions` | Authenticated | Search, filter, sort, and paginate account transactions |
+| Admin | `admin@peerlend.local` | `AdminPass123!` | Clean-database example from `server\.env.example`; change/configure via `ADMIN_*` variables |
+| Lender | `LND-0001` or `lender@peerlend.local` | `LenderPass123!` | Seed lender is forced to change password on first login |
+| Borrower (verified KYC sample) | `borrower@peerlend.local` | `BorrowerPass123!` | Can create a loan application immediately |
+| Borrower (KYC review sample) | `borrower2@peerlend.local` | `BorrowerPass123!` | Submitted KYC; use admin review |
+| Borrower (resubmission sample) | `borrower3@peerlend.local` | `BorrowerPass123!` | Rejected sample KYC with a review reason |
 
-Transactions supports `type=ALL|FUNDING|REPAYMENT|REFUND`, `search`, `sortBy=date|amount|type|status`, `sortOrder=asc|desc`, `page`, and `limit` (maximum 50). Lenders can also see repayments for loans they funded; unrelated accounts cannot view those transactions.
+Seed also creates `lender2@peerlend.local`, `lender3@peerlend.local`, and `borrower2@peerlend.local` through `borrower5@peerlend.local`. These sample lenders require a first-login password change. The lender ID is shown in the seed output; admin-created lenders receive an ID and one-time initial password in the admin console.
 
-There is no administrator role or loan-approval API in this project. `LOAN_APPROVED` is a supported notification/socket event for a future approval workflow; it is not triggered by a current user-facing API route.
+## Role workflows
 
-## Socket.IO events
+- **Admin:** review KYC submissions and each private document; verify, reject, or request corrections; review loan applications and set the final annual interest rate; manage lender accounts and borrower status; set loan/interest/affordability limits; review test-wallet withdrawals; view persisted transactions, overview data, and audit history.
+- **Lender:** only admin-provisioned lender accounts can sign in; complete the one-time password change, then review approved loans in the searchable/filterable marketplace. Borrower details are restricted to initials, a verified-KYC indicator, risk grade, income band, and prior loan outcomes; documents and contact/address/identity details are never returned to lender APIs. Add test wallet funds, invest at least $1 per contribution (never above available balance or remaining principal), and track investments, pro-rata EMI schedules, returns, wallet activity, transactions, and notifications. Funding and repayments are simulated test-mode ledger entries.
+- **Borrower:** self-register, sign in, verify email/mobile with OTP, save a seven-step KYC draft, upload private identity/income/bank documents, submit KYC, and track admin review in real time. Only verified KYC can create a multi-step loan application. Loan submission includes an affordability check, EMI/interest estimate, supporting documents for medical/business purposes, and typed e-sign consent. Review uploaded KYC files from the Documents section; the dashboard includes the live KYC checklist, application funding progress, and transaction history. Test-mode EMI payments debit the borrower's wallet and atomically update the repayment schedule, lender balances, and ledger.
 
-Connect to the backend Socket.IO origin with the signed-in JWT in the Socket.IO `auth` payload:
+Funding uses a MongoDB transaction and conditional wallet/remaining-balance updates to prevent overfunding. A fully funded loan becomes `ACTIVE` and receives a persisted installment schedule. Repayments update the schedule, loan, lender investments, lender wallets, and transaction ledger atomically.
 
-```js
-io('http://localhost:5000', {
-  auth: { token: sessionStorage.getItem('peerlend.token') },
-})
-```
+On full funding, the borrower, admin, and every lender invested in that loan receive a persisted notification; live funding and repayment socket payloads sent to lenders use the same masked borrower summary as the lender APIs.
 
-Socket authentication verifies the JWT and account before joining `user:<id>` and applicable `role:borrower` / `role:lender` rooms. Clients cannot choose or join arbitrary rooms.
+The daily scheduler marks overdue installments, updates loan status, and persists reminders/overdue notifications. Admin withdrawals remain pending until approved or rejected; rejection returns the amount to the lender wallet.
 
-| Event | Recipients | Purpose |
+## API overview
+
+All paths below are prefixed with `/api`. Private endpoints require `Authorization: Bearer <access-token>`.
+
+| Path | Access | Purpose |
 |---|---|---|
-| `loanCreated` | Borrower's user room; lender role room receives a minimal pending-request reference | New request activity |
-| `loanApproved` | Borrower and lender clients when invoked by the approval helper | Approval workflow integration |
-| `loanUpdated` | Relevant borrower and lender clients | Funding or repayment balance/status update |
-| `loanFunded` | Borrower and funding lender | Simulated funding confirmation |
-| `repaymentMade` | Borrower and contributing lenders | Repayment progress |
-| `paymentReceived` | Contributing lenders | Repayment activity |
-| `paymentCompleted` | Borrower and contributing lenders | Loan fully repaid |
-| `notificationCreated` | The notification owner's user room | Persisted notification and unread-count update |
-| `notificationRead` | The notification owner's user room | Read-state synchronization across tabs |
+| `GET /health` | Public | API health check |
+| `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me`, `POST /auth/change-password` | Public/signed in | Role-aware auth, refresh, account, and password workflows |
+| `GET/PATCH /kyc/me`, `POST /kyc/otp/:channel/send`, `POST /kyc/otp/:channel/verify`, `POST /kyc/documents/:type`, `GET /kyc/documents/:id`, `POST /kyc/submit` | BORROWER (document reads: owner or ADMIN) | KYC drafts, contact OTP, private documents, and submission |
+| `/admin/kyc/*`, `/admin/settings`, `/admin/disputes`, `/admin/*` | ADMIN | Document and KYC review, platform settings, lender/borrower management, loan review, filtered transactions, withdrawal and dispute review, audit log |
+| `POST /loans/draft`, `PATCH /loans/:id/draft`, `PATCH /loans/:id/submit`, `GET /loans`, `GET /loans/:id/repayments`, `POST /loans/:id/repay`, `GET /loans/wallet`, `POST /loans/wallet/deposit` | BORROWER | Verified-profile loan applications, drafts, test-wallet funds, and EMI repayment |
+| `GET /lender/summary`, `GET /lender/marketplace`, `GET /lender/loans/:id`, `POST /lender/loans/:id/fund` | LENDER | Summary, filtered marketplace, details, and funding |
+| `GET /lender/investments`, `GET /lender/investments/:id`, `GET /lender/repayments`, `GET /lender/transactions` | LENDER | Investment, installment, earnings, and transaction records |
+| `GET /lender/wallet`, `POST /lender/wallet/deposit`, `POST /lender/wallet/withdrawals`, `GET/PATCH /lender/profile` | LENDER | Test-mode wallet and profile settings |
+| `GET /transactions`, `GET /notifications`, `PATCH /notifications/:id/read`, `PATCH /notifications/:id/unread` | Signed in | Own transaction and notification records |
 
-The frontend shares a reusable authenticated Socket.IO service and hook; live UI updates do not rely on polling or page reloads.
+The marketplace accepts `minAmount`, `maxAmount`, `minRate`, `maxRate`, `tenure`, `riskGrade`, `sort=newest|highest-interest|lowest-risk`, `search`, `page`, and `limit`. Transaction history supports type, status, date, search, sorting, and pagination.
 
-## Project structure
+## Security and realtime
 
-```text
-PeerLend/
-├── client/
-│   └── src/
-│       ├── components/   Reusable navigation, notification, and loan UI
-│       ├── context/      Authentication context
-│       ├── hooks/        Authentication and Socket.IO hooks
-│       ├── pages/        Landing, account, loan, transaction, and repayment pages
-│       └── services/     Axios API and Socket.IO client services
-└── server/
-    ├── config/           MongoDB configuration
-    ├── controllers/      Authentication, loan, notification, and transaction APIs
-    ├── middleware/       JWT and role authorization
-    ├── models/           Mongoose schemas
-    ├── routes/           Express API routes
-    ├── sockets/          Authenticated Socket.IO setup and rooms
-    └── utils/            Loan events and notification delivery
-```
+Passwords are hashed with bcrypt. PAN and bank account numbers are encrypted with AES-256-GCM; PAN is also stored as a keyed fingerprint to prevent duplicate PAN registrations. Aadhaar is reduced to its last four digits in memory before persistence. Uploaded documents are stored outside public static paths and are retrievable only through authenticated owner/admin routes. Access/refresh JWTs, login and OTP/upload rate limits, account lockout, role middleware, protected routes, Helmet, an explicit CORS allow-list, server validation, and centralized errors are configured. Sockets authenticate with the access token and are assigned server-controlled user/role rooms.
 
-## Testing and checks
+Events include KYC and loan status changes, loan approval/funding, repayments, admin activity, and persisted notifications. Email status notices use Nodemailer when SMTP is configured. The KYC identity adapter is explicitly a SANDBOX format-check mock; it does not contact a government identity provider or establish real identity. IFSC branch lookup sends only the IFSC code to the configured lookup service. OpenAPI JSON is served at `/api/docs/openapi.json`.
 
-Run the frontend's configured lint and production build:
+## Known limitations
+
+Government identity verification, real SMS delivery, credit bureau scoring, a real payment gateway, and legal/financial compliance review are not integrated. KYC checks run in a clearly labeled sandbox mode and require admin review. The wallet/funding/repayment ledger remains test-mode only. Configure production-grade document encryption/storage, access controls, retention, SMTP/SMS providers, and a compliance review before handling real applicants.
+
+## Checks
 
 ```powershell
-cd client
-npm run lint
-npm run build
+npm run lint --prefix client
+npm run build --prefix client
 ```
 
-The backend does not currently define a test-runner script. For a local smoke test:
+### End-to-end smoke checklist
 
-1. Start MongoDB and both development servers.
-2. Open `/api/health` and confirm the JSON health response.
-3. Register borrower and lender accounts, sign in, and confirm that each account only sees its authorized pages/data.
-4. Create a loan request, mark it approved through an explicitly configured test fixture if testing lender funding (no approval API is currently provided), fund it, and make partial then final repayments.
-5. Review the Transactions page and notification bell; verify Socket.IO changes appear without refreshing.
-6. Try invalid amounts, overfunding/overpayment, an unauthenticated API request, and marking another user's notification as read; these should be rejected.
-7. Check the landing, dashboard, loans, marketplace, repayments, transactions, and notification panel at mobile and desktop viewport widths.
-
-Temporary test accounts and records should be removed after testing. Do not run destructive cleanup against a shared or production database.
-
-## Demo and payment disclaimer
-
-Funding, repayments, transaction records, and related notifications are simulated application data. No real money moves and no payment gateway, bank, credit bureau, or lending decision service is connected. This preview is not a loan offer or financial advice.
+- **Admin:** sign in with configured seed credentials; open `/admin`; inspect submitted KYC and private sample files; review KYC and check the audit log. Approve a submitted loan after verifying the borrower's KYC, set final APR/funding deadline, then review the seeded dispute and transactions.
+- **Lender:** sign in with an admin-created or seeded account; complete first-login password change if required; add test funds; find an approved request (new approvals arrive live); fund part or all of it with two lenders if desired; confirm atomic progress, investment, wallet debit/repayment credit, transaction, and notifications. Confirm the marketplace and loan detail JSON contains only borrower initials, KYC verification state, income band, risk grade, and repayment-history counts—never private KYC or contact data.
+- **Borrower:** sign in as `borrower2@peerlend.local`; open `/borrower/onboarding`; request email and phone OTPs (read test codes from the backend console); complete personal, identity/document, employment, bank, references, and declaration steps; submit. Admin reviews/verifies it, and the borrower receives a live status update. The borrower then creates a loan draft, previews EMI/eligibility, uploads support for medical/business, e-signs, and submits. Admin approves it; a lender sees it in Marketplace. For the quicker seeded path, use `borrower@peerlend.local` with verified sample KYC, a persisted $2,000 test-wallet balance, and an active loan with an EMI schedule. Add test funds from the repayment page if more balance is needed.
+- **Single command:** run `npm run dev` from the root (or `client`) and verify both the site and `/api/health` respond.

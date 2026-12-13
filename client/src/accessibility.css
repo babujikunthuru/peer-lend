@@ -1,0 +1,141 @@
+:where(p, li, label, input, select, textarea, button, th, td, small, span, strong, figcaption, summary) {
+  font-size: max(14px, 1em) !important;
+}
+
+:where(small, .auth-disclaimer, .auth-role-note, .field-error, [class*="caption"], [class*="helper"]) {
+  font-size: max(13px, 1em) !important;
+}
+
+:where(.auth-heading p, .auth-field label, .auth-switch, .auth-disclaimer, .auth-role-note,
+  .lender-live-note, .auth-loading) {
+  color: var(--text-secondary) !important;
+  opacity: 1 !important;
+}
+
+.dashboard-user-copy span,
+.dashboard-transactions-link {
+  color: #d1fae5 !important;
+  opacity: 1 !important;
+}
+
+.lender-live-heading h1 {
+  color: #f1f5f9 !important;
+}
+
+.lender-live-page .section-eyebrow {
+  color: #4ade80 !important;
+}
+
+.lender-live-heading > div > p:last-child,
+.lender-live-wallet-note {
+  color: #d1d5db !important;
+}
+
+.lender-live-stat-grid article > span,
+.lender-investment-list article > div:first-child > span,
+.lender-investment-amounts span {
+  color: #52635c !important;
+}
+
+.lender-live-card h2,
+.lender-live-empty h3,
+.lender-live-empty p {
+  color: #0f172a;
+}
+
+.admin-heading > div > p {
+  color: #166534 !important;
+}
+
+.admin-stat-grid article span,
+.admin-bars small,
+.admin-data-note,
+.admin-activity-row span,
+.admin-transaction-filters label,
+.admin-table-wrap th,
+.admin-loading {
+  color: #465a50 !important;
+}
+
+.auth-aside-copy > p:last-child,
+.auth-aside-foot {
+  color: #d3e2da !important;
+  opacity: 1 !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #52635c !important;
+  opacity: 1 !important;
+}
+
+.admin-table-wrap th {
+  color: #334155 !important;
+}
+
+.loan-app-page .auth-field label,
+.marketplace-page .auth-field label,
+.transaction-page .auth-field label {
+  color: #e2eee7 !important;
+}
+
+.loan-app-page input::placeholder,
+.loan-app-page textarea::placeholder,
+.marketplace-page input::placeholder,
+.transaction-page input::placeholder {
+  color: #b7d0c1 !important;
+}
+
+.transaction-table th {
+  color: #d3e2da !important;
+}
+
+.auth-notice {
+  background: #eff8f1;
+  color: #14532d;
+}
+
+.auth-error {
+  background: var(--error-background);
+  color: var(--error-text);
+}
+
+.auth-success {
+  border: 1px solid #bbf7d0;
+  background: var(--success-background);
+  color: var(--success-text);
+}
+
+.auth-message-icon {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 13px !important;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.auth-submit:disabled,
+.button:disabled {
+  opacity: 0.88;
+}
+
+.marketplace-page .marketplace-heading > div > p:last-child,
+.marketplace-page .marketplace-data-filters label {
+  color: var(--text-on-dark) !important;
+  opacity: 1 !important;
+}
+
+.marketplace-page .marketplace-balance {
+  color: var(--accent-on-dark) !important;
+  opacity: 1 !important;
+}
+
+.marketplace-page .marketplace-data-filters input::placeholder {
+  color: #52635c !important;
+  opacity: 1 !important;
+}
