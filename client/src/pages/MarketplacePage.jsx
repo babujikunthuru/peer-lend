@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import AuthMessage from '../components/AuthMessage.jsx'
+import { Button } from '../components/DashboardPrimitives.jsx'
 import FundingModal from '../components/FundingModal.jsx'
 import LoanCard from '../components/LoanCard.jsx'
 import MarketplaceLayout from '../components/MarketplaceLayout.jsx'
@@ -93,9 +94,6 @@ function MarketplacePage() {
   }, [loadMarketplace, search])
 
   const { connectionError } = usePeerLendSocket({
-    loanCreated: ({ loan }) => {
-      if (loan?._id) applyLoanUpdate(loan)
-    },
     loanApproved: () => {
       loadMarketplace().catch((requestError) => {
         setError(getApiErrorMessage(requestError, 'Marketplace updates could not be loaded.'))
@@ -161,24 +159,24 @@ function MarketplacePage() {
       <section className="marketplace-shell marketplace-content" aria-labelledby="marketplace-title">
         <div className="marketplace-heading">
           <div>
-            <p className="section-eyebrow">Open opportunities</p>
+            <p className="section-eyebrow">Admin-approved loans</p>
             <h2 id="marketplace-title">Loan Marketplace</h2>
-            <p>Requests approved for community funding are shown here.</p>
+            <p>Only administrator-approved borrower loans appear here. Choose Fund Loan to contribute.</p>
           </div>
           {!loading && !error && (
             <div className="marketplace-count-wrap">
-              <span className="marketplace-count">{pagination.total} {pagination.total === 1 ? 'request' : 'requests'}</span>
+              <span className="marketplace-count">{pagination.total} {pagination.total === 1 ? 'loan' : 'loans'}</span>
               <span className="marketplace-balance">Available test balance: ${Number(availableBalance).toFixed(2)}</span>
             </div>
           )}
         </div>
         <div className="marketplace-data-filters">
           <label>
-            <span>Search approved loan requests</span>
+            <span>Search approved loans</span>
             <input value={search} onChange={(event) => { setSearch(event.target.value); setPagination({ ...pagination, page: 1 }) }} placeholder="Search loan purpose or description" />
           </label>
           <label>
-            <span>Sort approved loan requests</span>
+            <span>Sort approved loans</span>
             <select value={filters.sort} onChange={(event) => { setFilters({ ...filters, sort: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
               <option value="newest">Recently submitted</option>
               <option value="highest-interest">Highest interest</option>
@@ -195,6 +193,30 @@ function MarketplacePage() {
           <label><span>Risk grade</span><select value={filters.riskGrade} onChange={(event) => { setFilters({ ...filters, riskGrade: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
             <option value="">All grades</option><option value="A">A · lowest risk</option><option value="B">B</option><option value="C">C</option><option value="D">D · highest risk</option><option value="UNRATED">Unrated</option>
           </select></label>
+        </div>
+        <div className="ui-chip-group" role="group" aria-label="Filter marketplace by risk grade">
+          {[
+            { value: '', label: 'All grades' },
+            { value: 'A', label: 'Grade A' },
+            { value: 'B', label: 'Grade B' },
+            { value: 'C', label: 'Grade C' },
+            { value: 'D', label: 'Grade D' },
+            { value: 'UNRATED', label: 'Unrated' },
+          ].map(({ value, label }) => (
+            <Button
+              active={filters.riskGrade === value}
+              aria-pressed={filters.riskGrade === value}
+              className="ui-risk-filter"
+              key={value || 'all'}
+              onClick={() => {
+                setFilters({ ...filters, riskGrade: value })
+                setPagination({ ...pagination, page: 1 })
+              }}
+              variant="chip"
+            >
+              {label}
+            </Button>
+          ))}
         </div>
 
         {error && <AuthMessage>{error}</AuthMessage>}
@@ -231,8 +253,8 @@ function MarketplacePage() {
         ) : loans.length === 0 ? (
           <div className="marketplace-empty">
             <span className="marketplace-empty-mark" aria-hidden="true">✳</span>
-            <h3>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'No requests match these filters.' : 'No approved requests are available.'}</h3>
-            <p>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'Adjust the filters or clear your search to see more requests.' : 'Approved borrower requests will appear here when available.'}</p>
+            <h3>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'No loans match these filters.' : 'No administrator-approved loans are available.'}</h3>
+            <p>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'Adjust the filters or clear your search to see more loans.' : 'Approved borrower loans will appear here when the administrator approves them.'}</p>
           </div>
         ) : (
           <div className="marketplace-grid">

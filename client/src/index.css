@@ -1,18 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-
 :root {
-  font-family: 'DM Sans', sans-serif;
-  color: #0f172a;
-  background: #fff;
-  --text-primary: #0f172a;
-  --text-secondary: #3f5149;
-  --text-on-dark: #f1f5f9;
-  --accent-on-light: #166534;
-  --accent-on-dark: #4ade80;
-  --error-text: #991b1b;
-  --error-background: #fef2f2;
-  --success-text: #166534;
-  --success-background: #f0fdf4;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  --text-primary: var(--text);
+  --text-secondary: var(--muted);
+  --text-on-dark: var(--button-primary-text);
+  --accent-on-light: var(--primary);
+  --accent-on-dark: var(--accent);
+  --error-text: var(--bad);
+  --error-background: var(--soft);
+  --success-text: var(--ok);
+  --success-background: var(--soft);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -32,7 +30,8 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 button,
@@ -46,14 +45,18 @@ a {
 
 button:focus-visible,
 a:focus-visible,
-summary:focus-visible {
-  outline: 3px solid #56bb91;
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 3px solid var(--primary);
   outline-offset: 4px;
 }
 
 ::selection {
-  color: #102438;
-  background: #c9f2dd;
+  color: var(--text);
+  background: var(--soft);
 }
 
 @media (prefers-reduced-motion: reduce) {

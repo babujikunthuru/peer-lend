@@ -1,15 +1,18 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminApprovalQueue from '../components/AdminApprovalQueue.jsx'
+import { Badge, Card, DataTable, ProgressBar, StatCard } from '../components/DashboardPrimitives.jsx'
+import { BarChart } from '../components/DashboardCharts.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { adminApi, getApiErrorMessage } from '../services/api.js'
 import AdminKycReview from '../components/AdminKycReview.jsx'
+import formatINR from '../utils/formatCurrency.js'
+import createMonthlySeries from '../utils/monthlyChartData.js'
 import './AdminDashboardPage.css'
 
 const sections = ['Overview', 'Lenders', 'Borrowers', 'KYC Review', 'Loans', 'Withdrawals', 'Transactions', 'Disputes', 'Audit log', 'Settings']
-const money = (amount) => new Intl.NumberFormat(undefined, {
-  style: 'currency', currency: 'USD', maximumFractionDigits: 0,
-}).format(Number(amount) || 0)
+const money = formatINR
 
 function AdminDashboardPage() {
   const { user, logout } = useAuth()
@@ -18,6 +21,7 @@ function AdminDashboardPage() {
   const [lenders, setLenders] = useState([])
   const [borrowers, setBorrowers] = useState([])
   const [loans, setLoans] = useState([])
+  const [kycApplications, setKycApplications] = useState([])
   const [transactions, setTransactions] = useState([])
   const [withdrawals, setWithdrawals] = useState([])
   const [disputes, setDisputes] = useState([])
@@ -45,20 +49,24 @@ function AdminDashboardPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [overviewResult, lenderResult, borrowerResult, loanResult, auditResult, withdrawalResult] = await Promise.all([
+      const [overviewResult, lenderResult, borrowerResult, loanResult, kycResult, auditResult, withdrawalResult, settingsResult] = await Promise.all([
         adminApi.getOverview(),
         adminApi.getLenders(),
         adminApi.getBorrowers(),
         adminApi.getLoans(),
+        adminApi.getKycApplications(),
         adminApi.getAuditLogs(),
         adminApi.getWithdrawals(),
+        adminApi.getSettings(),
       ])
       setOverview(overviewResult.data.data)
       setLenders(lenderResult.data.data.lenders)
       setBorrowers(borrowerResult.data.data.borrowers)
       setLoans(loanResult.data.data.loans)
+      setKycApplications(kycResult.data.data.applications)
       setAuditLogs(auditResult.data.data.logs)
       setWithdrawals(withdrawalResult.data.data.withdrawals)
+      setPlatformSettings(settingsResult.data.data)
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, 'Could not load the admin workspace.'))
     } finally {
@@ -73,17 +81,21 @@ function AdminDashboardPage() {
       adminApi.getLenders(),
       adminApi.getBorrowers(),
       adminApi.getLoans(),
+      adminApi.getKycApplications(),
       adminApi.getAuditLogs(),
       adminApi.getWithdrawals(),
+      adminApi.getSettings(),
     ])
-      .then(([overviewResult, lenderResult, borrowerResult, loanResult, auditResult, withdrawalResult]) => {
+      .then(([overviewResult, lenderResult, borrowerResult, loanResult, kycResult, auditResult, withdrawalResult, settingsResult]) => {
         if (!active) return
         setOverview(overviewResult.data.data)
         setLenders(lenderResult.data.data.lenders)
         setBorrowers(borrowerResult.data.data.borrowers)
         setLoans(loanResult.data.data.loans)
+        setKycApplications(kycResult.data.data.applications)
         setAuditLogs(auditResult.data.data.logs)
         setWithdrawals(withdrawalResult.data.data.withdrawals)
+        setPlatformSettings(settingsResult.data.data)
       })
       .catch((requestError) => {
         if (active) setError(getApiErrorMessage(requestError, 'Could not load the admin workspace.'))
@@ -196,6 +208,31 @@ function AdminDashboardPage() {
   ))
   const visibleLoans = loans.filter((loan) => loanStatus === 'ALL' || loan.status === loanStatus)
   const visibleTransactions = transactions
+  const revenueSeries = createMonthlySeries(overview?.revenueByMonth, 6)
+  const platformHealth = overview?.platformHealth || {}
+  const riskAlerts = loans.flatMap((loan) => {
+    const grade = loan.borrowerFinancials?.riskGrade || loan.riskGrade
+    const severity = loan.status === 'DEFAULTED' || grade === 'D'
+      ? 'High'
+      : loan.status === 'OVERDUE' || Number(loan.borrowerFinancials?.debtToIncomePercent) >= 40
+        ? 'Medium'
+        : grade === 'C' ? 'Low' : null
+    return severity ? [{
+      ...loan,
+      severity,
+      signal: loan.status === 'DEFAULTED'
+        ? 'Loan is in default'
+        : loan.status === 'OVERDUE'
+          ? 'Repayment is overdue'
+          : grade === 'D'
+            ? 'High-risk loan grade'
+            : Number(loan.borrowerFinancials?.debtToIncomePercent) >= 40
+              ? 'High debt-to-income ratio'
+              : 'Elevated loan risk grade',
+    }] : []
+  }).slice(0, 8)
+  const roles = overview?.usersByRole || []
+  const totalRoleCount = roles.reduce((total, item) => total + (Number(item.count) || 0), 0)
 
   return (
     <main className="admin-workspace">
@@ -242,95 +279,144 @@ function AdminDashboardPage() {
           )}
           {loading ? <div className="admin-loading">Loading live platform records…</div> : null}
           {!loading && section === 'Overview' && overview && (
-            <>
-              <div className="admin-stat-grid">
-                {[
-                  ['Users', overview.stats.totalUsers],
-                  ['Lenders', overview.stats.lenders],
-                  ['Borrowers', overview.stats.borrowers],
-                  ['Active loans', overview.stats.activeLoans],
-                  ['Funded', money(overview.stats.totalFunded)],
-                  ['Repaid', money(overview.stats.totalRepaid)],
-                  ['Overdue amount', money(overview.stats.overdueAmount)],
-                  ['Pending loan approvals', overview.stats.pendingApprovals],
-                  ['Pending KYC', overview.stats.pendingKyc],
-                  ['Defaulters', overview.stats.defaulters],
-                  ['Platform fees', money(overview.stats.platformRevenue)],
-                  ['Default rate', overview.stats.defaultRate === null ? 'No data' : `${overview.stats.defaultRate}%`],
-                ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
+            <div className="role-dashboard admin-role-dashboard">
+              <div className="role-dashboard-stat-grid">
+                <StatCard label="Total users" value={overview.stats.totalUsers} />
+                <StatCard label="Total disbursed" value={money(overview.stats.totalDisbursed)} />
+                <StatCard
+                  label="Default rate"
+                  value={overview.stats.defaultRate == null ? 'No data' : `${overview.stats.defaultRate}%`}
+                />
+                <StatCard label="Platform revenue" value={money(overview.stats.platformRevenue)} />
               </div>
-              <div className="admin-overview-grid">
-                <article className="admin-panel">
-                  <h2>Loan requests by month</h2>
-                  <div className="admin-bars">
-                    {overview.loansByMonth.map((month) => (
-                      <div key={`${month._id.year}-${month._id.month}`}>
-                        <span style={{ height: `${Math.max(8, month.count * 18)}px` }} title={`${month.count} requests`} />
-                        <small>{month._id.month}/{String(month._id.year).slice(-2)}</small>
-                      </div>
-                    ))}
-                    {!overview.loansByMonth.length && <p>No loan request history yet.</p>}
+              <div className="role-dashboard-two-col admin-dashboard-primary-row">
+                <Card as="section" className="role-dashboard-panel">
+                  <div className="ui-chart-heading">
+                    <h2>Monthly revenue</h2>
+                    <p>Completed platform-fee transactions from the last six months.</p>
                   </div>
-                  <p className="admin-data-note">Bars show persisted loan request counts; no illustrative data.</p>
-                </article>
-                <article className="admin-panel">
-                  <h2>Live activity</h2>
-                  {liveActivity.map((event, index) => (
-                    <p className="admin-activity-row" key={`${event.type}-${event.loanId}-${index}`}>
-                      <strong>{event.type.replaceAll('_', ' ')}</strong>
-                      <span>{event.loanId ? `Loan ${String(event.loanId).slice(-6)}` : ''} · {new Date(event.createdAt).toLocaleString()}</span>
-                    </p>
+                  <BarChart data={revenueSeries} valueFormatter={money} ariaLabel="Monthly platform revenue in Indian rupees" />
+                  {!overview.revenueByMonth?.length && <p className="ui-chart-caption">No completed platform-fee transactions have been recorded.</p>}
+                </Card>
+                <Card as="section" className="role-dashboard-panel admin-health-panel">
+                  <div className="ui-chart-heading">
+                    <h2>Platform health</h2>
+                    <p>Rates calculated from persisted loan, repayment, KYC, and dispute records.</p>
+                  </div>
+                  {[
+                    ['Loan funding rate', platformHealth.loanFundingRate],
+                    ['Collection efficiency', platformHealth.collectionEfficiency],
+                    ['KYC pass rate', platformHealth.kycPassRate],
+                    ['Disputes resolved', platformHealth.disputesResolved],
+                  ].map(([label, value]) => (
+                    <div className="admin-health-row" key={label}>
+                      <div><span>{label}</span><strong>{value == null ? 'No data' : `${value}%`}</strong></div>
+                      <ProgressBar value={value ?? 0} label={`${label} progress`} />
+                    </div>
                   ))}
-                  <h2>Recent admin actions</h2>
-                  {overview.activity.length
-                    ? overview.activity.map((entry) => (
-                      <p className="admin-activity-row" key={entry._id}>
-                        <strong>{entry.action.replaceAll('_', ' ')}</strong>
-                        <span>{entry.actor?.name || 'Admin'} · {new Date(entry.createdAt).toLocaleString()}</span>
-                      </p>
-                    ))
-                    : <p>No audited admin actions yet.</p>}
-                </article>
+                </Card>
               </div>
-              <div className="admin-overview-grid">
-                <article className="admin-panel">
-                  <h2>User growth by month</h2>
-                  <div className="admin-bars">
-                    {overview.usersByMonth.map((month) => (
-                      <div key={`${month._id.year}-${month._id.month}`}>
-                        <span style={{ height: `${Math.max(8, month.count * 18)}px` }} title={`${month.count} new accounts`} />
-                        <small>{month._id.month}/{String(month._id.year).slice(-2)}</small>
-                      </div>
-                    ))}
-                    {!overview.usersByMonth.length && <p>No user growth history yet.</p>}
+              <Card as="section" className="role-dashboard-panel">
+                <div className="role-dashboard-section-heading">
+                  <div><h2>Approval queue</h2><p>Review pending borrower loans, KYC documents, and withdrawals.</p></div>
+                  <span>Live decisions update from your account records</span>
+                </div>
+                <AdminApprovalQueue
+                  kycApplications={kycApplications}
+                  loans={loans}
+                  maximumInterestRate={Number(platformSettings?.maximumInterestRate ?? 30)}
+                  minimumInterestRate={Number(platformSettings?.minimumInterestRate ?? 5)}
+                  onReviewed={loadData}
+                  withdrawals={withdrawals}
+                />
+              </Card>
+              <div className="role-dashboard-two-col admin-dashboard-secondary-row">
+                <Card as="section" className="role-dashboard-panel">
+                  <div className="ui-chart-heading">
+                    <h2>Fraud and risk alerts</h2>
+                    <p>Alerts are derived from recorded loan risk grades and repayment status; no separate fraud feed is connected.</p>
                   </div>
-                </article>
-                <article className="admin-panel">
-                  <h2>Funding vs repayments</h2>
-                  <div className="admin-flow-legend"><span><i className="is-funded" /> Funding</span><span><i className="is-repaid" /> Repayments</span></div>
-                  <div className="admin-flow-chart" role="img" aria-label="Monthly completed funding and repayment transactions">
-                    {(overview.fundingVsRepaymentByMonth || []).map((month) => {
-                      const peak = Math.max(
-                        1,
-                        ...overview.fundingVsRepaymentByMonth.flatMap((item) => [Number(item.funded) || 0, Number(item.repaid) || 0]),
-                      )
-                      return (
-                        <div className="admin-flow-row" key={`${month.year}-${month.month}`}>
-                          <span>{month.month}/{String(month.year).slice(-2)}</span>
-                          <div>
-                            <i className="is-funded" style={{ width: `${Math.max(0, (month.funded / peak) * 100)}%` }} />
-                            <i className="is-repaid" style={{ width: `${Math.max(0, (month.repaid / peak) * 100)}%` }} />
-                          </div>
-                          <small>{money(month.funded)} / {money(month.repaid)}</small>
-                        </div>
-                      )
-                    })}
-                    {!overview.fundingVsRepaymentByMonth?.length && <p>No completed funding or repayment transactions yet.</p>}
+                  <DataTable
+                    ariaLabel="Fraud and risk alerts from loan records"
+                    columns={[
+                      { key: 'severity', header: 'Severity', render: (loan) => <Badge value={loan.severity} /> },
+                      { key: 'signal', header: 'Signal' },
+                      { key: 'borrower', header: 'Borrower', render: (loan) => loan.borrower?.name || 'Borrower' },
+                      { key: 'status', header: 'Loan status', render: (loan) => <Badge value={loan.status} /> },
+                    ]}
+                    emptyMessage="No loan risk or repayment alerts are recorded."
+                    rows={riskAlerts}
+                  />
+                </Card>
+                <Card as="section" className="role-dashboard-panel admin-role-panel">
+                  <div className="ui-chart-heading">
+                    <h2>Users by role</h2>
+                    <p>Role counts from registered account records.</p>
                   </div>
-                  <p className="admin-data-note">Values are aggregated from completed transaction records. Platform fees count recorded fee transactions only.</p>
-                </article>
+                  {roles.length ? roles.map(({ _id: role, count }) => (
+                    <div className="admin-role-row" key={role}>
+                      <div><span>{role === 'BOTH' ? 'Lender & borrower' : String(role).toLowerCase()}</span><strong>{count}</strong></div>
+                      <ProgressBar value={totalRoleCount ? Number(count) / totalRoleCount * 100 : 0} label={`${role} user share`} />
+                    </div>
+                  )) : <p className="role-dashboard-note">No role counts are available.</p>}
+                </Card>
               </div>
-            </>
+              <Card as="section" className="role-dashboard-panel admin-activity-panel">
+                <div className="ui-chart-heading"><h2>Recent platform activity</h2></div>
+                {liveActivity.map((event, index) => (
+                  <p className="admin-activity-row" key={`${event.type}-${event.loanId}-${index}`}>
+                    <strong>{event.type.replaceAll('_', ' ')}</strong>
+                    <span>{event.loanId ? `Loan ${String(event.loanId).slice(-6)}` : ''} · {new Date(event.createdAt).toLocaleString()}</span>
+                  </p>
+                ))}
+                {overview.activity.length
+                  ? overview.activity.map((entry) => (
+                    <p className="admin-activity-row" key={entry._id}>
+                      <strong>{entry.action.replaceAll('_', ' ')}</strong>
+                      <span>{entry.actor?.name || 'Admin'} · {new Date(entry.createdAt).toLocaleString()}</span>
+                    </p>
+                  ))
+                  : <p>No audited admin actions yet.</p>}
+              </Card>
+              <details className="admin-additional-reports">
+                <summary>Additional platform reporting</summary>
+                <div className="role-dashboard-two-col">
+                  <Card as="section" className="role-dashboard-panel">
+                    <div className="ui-chart-heading"><h2>Loan requests by month</h2></div>
+                    <BarChart
+                      data={(overview.loansByMonth || []).map((month) => ({
+                        label: `${month._id.month}/${String(month._id.year).slice(-2)}`,
+                        value: Number(month.count) || 0,
+                      }))}
+                      ariaLabel="Loan requests by month"
+                    />
+                  </Card>
+                  <Card as="section" className="role-dashboard-panel">
+                    <div className="ui-chart-heading"><h2>User growth by month</h2></div>
+                    <BarChart
+                      data={(overview.usersByMonth || []).map((month) => ({
+                        label: `${month._id.month}/${String(month._id.year).slice(-2)}`,
+                        value: Number(month.count) || 0,
+                      }))}
+                      ariaLabel="New users by month"
+                    />
+                  </Card>
+                </div>
+                <Card as="section" className="role-dashboard-panel">
+                  <div className="ui-chart-heading"><h2>Funding vs repayments</h2></div>
+                  <DataTable
+                    ariaLabel="Monthly completed funding and repayment transactions"
+                    columns={[
+                      { key: 'month', header: 'Month', render: (item) => `${item.month}/${item.year}` },
+                      { key: 'funded', header: 'Funding', render: (item) => money(item.funded) },
+                      { key: 'repaid', header: 'Repayments', render: (item) => money(item.repaid) },
+                    ]}
+                    emptyMessage="No completed funding or repayment transactions yet."
+                    rows={overview.fundingVsRepaymentByMonth || []}
+                  />
+                </Card>
+              </details>
+            </div>
           )}
           {!loading && section === 'Lenders' && (
             <>

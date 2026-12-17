@@ -1,8 +1,8 @@
 .loan-app-page {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 88% 18%, rgba(224, 242, 230, 0.42), transparent 33%),
-    #f6f8f7;
+    radial-gradient(ellipse at 88% 18%, color-mix(in srgb, var(--primary) 42%, transparent), transparent 33%),
+    var(--bg);
 }
 
 .loan-nav-links {
@@ -12,7 +12,7 @@
 }
 
 .loan-nav-links > a {
-  color: #63717d;
+  color: var(--text);
   font-size: 11px;
   font-weight: 600;
   text-decoration: none;
@@ -32,7 +32,7 @@
 .loan-back-link {
   display: inline-block;
   margin-bottom: 27px;
-  color: #718078;
+  color: var(--text);
   font-size: 10px;
   font-weight: 600;
   text-decoration: none;
@@ -68,11 +68,11 @@
 }
 
 .loan-form {
-  border: 1px solid #e5ebe7;
+  border: 1px solid var(--primary);
   border-radius: 12px;
   padding: clamp(22px, 4vw, 34px);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 13px 36px rgba(22, 50, 63, 0.045);
+  background: color-mix(in srgb, var(--card) 96%, transparent);
+  box-shadow: 0 13px 36px color-mix(in srgb, var(--shadow-ink) 4.5%, transparent);
 }
 
 .loan-form .auth-error,
@@ -93,7 +93,7 @@
 .loan-address-section {
   min-width: 0;
   margin: 5px 0 0;
-  border: 1px solid #e5ebe7;
+  border: 1px solid var(--primary);
   border-radius: 9px;
   padding: 19px;
 }
@@ -125,7 +125,7 @@
   position: absolute;
   top: 50%;
   left: 13px;
-  color: #809087;
+  color: var(--muted);
   font-size: 12px;
   transform: translateY(-50%);
 }
@@ -138,11 +138,11 @@
   width: 100%;
   min-height: 122px;
   resize: vertical;
-  border: 1px solid #dfe7e3;
+  border: 1px solid var(--primary);
   border-radius: 7px;
   outline: none;
   padding: 12px;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
   color: var(--navy);
   font: inherit;
   font-size: 12px;
@@ -151,20 +151,20 @@
 }
 
 .auth-field textarea::placeholder {
-  color: #a2adaa;
+  color: var(--muted);
 }
 
 .auth-field textarea:focus {
-  border-color: #71b596;
-  box-shadow: 0 0 0 3px rgba(12, 143, 98, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shadow-ink) 10%, transparent);
 }
 
 .auth-field textarea[aria-invalid='true'] {
-  border-color: #cb746c;
+  border-color: var(--bad);
 }
 
 .field-hint {
-  color: #89958f;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -178,14 +178,14 @@
   justify-content: space-between;
   gap: 20px;
   margin-top: 26px;
-  border-top: 1px solid #edf0ee;
+  border-top: 1px solid var(--border);
   padding-top: 22px;
 }
 
 .loan-form-footer p {
   max-width: 360px;
   margin: 0;
-  color: #87928e;
+  color: var(--muted);
   font-size: 9px;
   line-height: 1.7;
 }
@@ -232,11 +232,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 140px;
   gap: 20px;
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 10px;
   padding: 22px 24px;
-  background: white;
-  box-shadow: 0 8px 25px rgba(22, 50, 63, 0.035);
+  background: var(--card);
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .loan-list-title {
@@ -263,8 +263,8 @@
   flex: 0 0 auto;
   border-radius: 999px;
   padding: 6px 10px;
-  background: #f0f2f1;
-  color: #67736d;
+  background: var(--bg);
+  color: var(--text);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -272,39 +272,39 @@
 }
 
 .status-pending {
-  background: #fbf3df;
-  color: #8a6b25;
+  background: color-mix(in srgb, var(--warn) 14%, var(--card));
+  color: var(--warn);
 }
 
 .status-approved,
 .status-funded,
 .status-completed {
-  background: #e9f6ec;
-  color: #27744d;
+  background: color-mix(in srgb, var(--ok) 14%, var(--card));
+  color: var(--ok);
 }
 
 .status-funding,
 .status-active {
-  background: #edf2fa;
-  color: #4f6e93;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .status-rejected {
-  background: #fbeeed;
-  color: #9d5148;
+  background: color-mix(in srgb, var(--bad) 14%, var(--card));
+  color: var(--bad);
 }
 
 .loan-list-description {
   max-width: 570px;
   margin: 12px 0 0;
-  color: #738089;
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.75;
 }
 
 .loan-list-address {
   margin-top: 12px;
-  color: #83908c;
+  color: var(--muted);
   font-size: 9px;
   font-style: normal;
   line-height: 1.7;
@@ -315,7 +315,7 @@
   flex-wrap: wrap;
   gap: 8px 17px;
   margin-top: 14px;
-  color: #83908c;
+  color: var(--muted);
   font-size: 9px;
   text-transform: capitalize;
 }
@@ -325,12 +325,12 @@
   align-items: flex-end;
   flex-direction: column;
   justify-content: center;
-  border-left: 1px solid #edf0ee;
+  border-left: 1px solid var(--border);
   padding-left: 17px;
 }
 
 .loan-list-amount span {
-  color: #83908c;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -357,7 +357,7 @@
 
 .loan-list-note {
   margin: 3px 0 0;
-  color: #89958f;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -368,21 +368,21 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 11px;
   padding: 30px;
-  background: white;
+  background: var(--card);
   text-align: center;
 }
 
 .loan-list-loading {
   gap: 13px;
-  color: #77847f;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .loan-empty-state {
-  box-shadow: 0 9px 27px rgba(22, 50, 63, 0.035);
+  box-shadow: 0 9px 27px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .loan-empty-icon {
@@ -391,7 +391,7 @@
   height: 48px;
   place-items: center;
   border-radius: 15px;
-  background: #eaf6ef;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
   color: var(--green);
   font-size: 24px;
 }
@@ -475,7 +475,7 @@
 
   .loan-list-amount {
     align-items: flex-start;
-    border-top: 1px solid #edf0ee;
+    border-top: 1px solid var(--border);
     border-left: 0;
     padding: 12px 0 0;
   }

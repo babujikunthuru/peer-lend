@@ -1,6 +1,6 @@
 .marketplace-page {
   min-height: 100vh;
-  background: #f7f9f8;
+  background: var(--primary);
 }
 
 .marketplace-shell {
@@ -12,9 +12,9 @@
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 75% 42%, rgba(46, 141, 102, 0.26), transparent 33%),
-    linear-gradient(112deg, #142e47, #10263b);
-  color: white;
+    radial-gradient(ellipse at 75% 42%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 33%),
+    linear-gradient(112deg, var(--primary), var(--primary));
+  color: var(--button-primary-text);
 }
 
 .marketplace-hero-inner {
@@ -28,7 +28,7 @@
 }
 
 .marketplace-hero .section-eyebrow {
-  color: #a3dfb8;
+  color: var(--primary);
 }
 
 .marketplace-hero h1 {
@@ -40,13 +40,13 @@
 }
 
 .marketplace-hero h1 span {
-  color: #a5e1b8;
+  color: var(--primary);
 }
 
 .marketplace-hero-inner > div:first-child > p:last-child {
   max-width: 465px;
   margin: 14px 0 0;
-  color: #c1cdd4;
+  color: var(--accent);
   font-size: 11px;
   line-height: 1.85;
 }
@@ -62,7 +62,7 @@
 .marketplace-art-orbit {
   position: absolute;
   inset: 0;
-  border: 1px solid rgba(178, 225, 190, 0.25);
+  border: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
   border-radius: 50%;
 }
 
@@ -79,10 +79,10 @@
   width: 68px;
   height: 68px;
   place-items: center;
-  border: 1px solid rgba(203, 237, 206, 0.19);
+  border: 1px solid color-mix(in srgb, var(--primary) 19%, transparent);
   border-radius: 21px;
-  background: rgba(163, 220, 178, 0.12);
-  color: #b3e6bf;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
   font-size: 29px;
   transform: translate(-50%, -50%);
 }
@@ -91,7 +91,7 @@
   position: absolute;
   right: -70px;
   bottom: 27px;
-  color: #b9cfc0;
+  color: var(--primary);
   font-family: var(--serif);
   font-size: 10px;
   line-height: 1.5;
@@ -129,11 +129,11 @@
 }
 
 .marketplace-count {
-  border: 1px solid #e2e9e5;
+  border: 1px solid var(--primary);
   border-radius: 999px;
   padding: 8px 12px;
-  background: white;
-  color: #6e7b76;
+  background: var(--card);
+  color: var(--text);
   font-size: 9px;
   font-weight: 700;
 }
@@ -145,18 +145,18 @@
 }
 
 .market-loan-card {
-  border: 1px solid #e4ebe7;
+  border: 1px solid var(--primary);
   border-radius: 11px;
   padding: 21px;
-  background: white;
-  box-shadow: 0 9px 28px rgba(22, 50, 63, 0.04);
+  background: var(--card);
+  box-shadow: 0 9px 28px color-mix(in srgb, var(--shadow-ink) 4%, transparent);
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
 .market-loan-card:hover {
   transform: translateY(-3px);
-  border-color: #d0e5d7;
-  box-shadow: 0 15px 38px rgba(22, 50, 63, 0.08);
+  border-color: var(--primary);
+  box-shadow: 0 15px 38px color-mix(in srgb, var(--shadow-ink) 8%, transparent);
 }
 
 .market-card-top,
@@ -184,10 +184,10 @@
   height: 36px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid #d8eadf;
+  border: 1px solid var(--primary);
   border-radius: 50%;
-  background: #edf7ef;
-  color: #27734e;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
   font-size: 12px;
   font-weight: 700;
 }
@@ -199,7 +199,7 @@
 
 .market-borrower small,
 .market-purpose-label {
-  color: #8a9792;
+  color: var(--muted);
   font-size: 8px;
 }
 
@@ -233,7 +233,7 @@
   overflow: hidden;
   min-height: 37px;
   margin: 8px 0 0;
-  color: #77848a;
+  color: var(--muted);
   font-size: 9px;
   line-height: 1.75;
   -webkit-box-orient: vertical;
@@ -245,8 +245,8 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 9px;
   margin-top: 20px;
-  border-top: 1px solid #edf0ee;
-  border-bottom: 1px solid #edf0ee;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   padding: 13px 0;
 }
 
@@ -258,7 +258,7 @@
 
 .market-amounts span,
 .details-amount-grid span {
-  color: #87938f;
+  color: var(--muted);
   font-size: 8px;
 }
 
@@ -277,7 +277,7 @@
 .market-progress-heading,
 .details-funding-heading {
   justify-content: space-between;
-  color: #788680;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -292,14 +292,14 @@
   overflow: hidden;
   margin-top: 8px;
   border-radius: 999px;
-  background: #edf2ef;
+  background: var(--primary);
 }
 
 .market-progress-track > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #09825e, #52b683);
+  background: linear-gradient(90deg, var(--primary), var(--primary));
   transition: width 350ms ease;
 }
 
@@ -308,7 +308,7 @@
   flex-wrap: wrap;
   gap: 8px 17px;
   margin-top: 14px;
-  color: #82908b;
+  color: var(--muted);
   font-size: 9px;
   text-transform: capitalize;
 }
@@ -326,17 +326,17 @@
 }
 
 .market-fund-button {
-  border-color: #d7e9dc;
-  background: #e9f5ec;
-  color: #226648;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
   cursor: pointer;
   transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
 .market-fund-button:not(:disabled):hover {
   transform: translateY(-1px);
-  border-color: #b7d8c2;
-  background: #d9efdf;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 
 .market-fund-button:disabled {
@@ -351,21 +351,21 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 11px;
   padding: 30px;
-  background: white;
+  background: var(--card);
   text-align: center;
 }
 
 .marketplace-loading {
   gap: 13px;
-  color: #77847f;
+  color: var(--muted);
   font-size: 11px;
 }
 
 .marketplace-empty {
-  box-shadow: 0 9px 27px rgba(22, 50, 63, 0.035);
+  box-shadow: 0 9px 27px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .marketplace-empty-mark {
@@ -374,7 +374,7 @@
   height: 48px;
   place-items: center;
   border-radius: 15px;
-  background: #eaf6ef;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
   color: var(--green);
   font-size: 22px;
 }
@@ -398,7 +398,7 @@
 
 .marketplace-disclaimer {
   margin: 17px 0 0;
-  color: #8b9692;
+  color: var(--muted);
   font-size: 9px;
   line-height: 1.6;
 }
@@ -409,10 +409,10 @@
   align-items: center;
   gap: 18px;
   margin: 0 0 20px;
-  border: 1px solid #dcebe1;
+  border: 1px solid var(--primary);
   border-radius: 10px;
   padding: 17px 20px;
-  background: linear-gradient(110deg, #f1f8f3, #fff);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--primary) 14%, var(--card)), var(--card));
 }
 
 .market-live-activity .section-eyebrow {
@@ -436,13 +436,13 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  color: #66756e;
+  color: var(--text);
   font-size: 9px;
 }
 
 .market-live-activity-list article strong {
   flex: 0 0 auto;
-  color: #218257;
+  color: var(--primary);
   font-size: 10px;
 }
 
@@ -485,23 +485,23 @@
 
 .loan-details-main,
 .loan-details-sidebar {
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 11px;
   padding: clamp(21px, 3vw, 30px);
-  background: white;
-  box-shadow: 0 9px 28px rgba(22, 50, 63, 0.035);
+  background: var(--card);
+  box-shadow: 0 9px 28px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .details-label {
   margin: 0;
-  color: #33495e;
+  color: var(--primary);
   font-size: 11px;
   font-weight: 700;
 }
 
 .loan-details-description {
   margin: 15px 0 0;
-  color: #6c7983;
+  color: var(--text);
   font-size: 11px;
   line-height: 1.9;
   white-space: pre-wrap;
@@ -509,7 +509,7 @@
 
 .details-funding {
   margin-top: 28px;
-  border-top: 1px solid #edf0ee;
+  border-top: 1px solid var(--border);
   padding-top: 21px;
 }
 
@@ -545,18 +545,18 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid #edf0ee;
+  border-bottom: 1px solid var(--border);
   padding: 12px 0;
 }
 
 .details-list dt {
-  color: #85918e;
+  color: var(--muted);
   font-size: 9px;
 }
 
 .details-list dd {
   margin: 0;
-  color: #31485c;
+  color: var(--primary);
   font-size: 9px;
   font-weight: 700;
   text-align: right;
@@ -571,7 +571,7 @@
 
 .details-funding-note {
   margin: 9px 0 0;
-  color: #929d98;
+  color: var(--muted);
   font-size: 8px;
   line-height: 1.6;
   text-align: center;
@@ -585,7 +585,7 @@
   place-items: center;
   overflow-y: auto;
   padding: 24px;
-  background: rgba(12, 29, 43, 0.58);
+  background: color-mix(in srgb, var(--primary) 58%, transparent);
   backdrop-filter: blur(5px);
   animation: funding-backdrop-in 150ms ease-out;
 }
@@ -593,13 +593,13 @@
 .funding-modal {
   position: relative;
   width: min(100%, 465px);
-  border: 1px solid rgba(231, 239, 234, 0.9);
+  border: 1px solid color-mix(in srgb, var(--primary) 90%, transparent);
   border-radius: 15px;
   padding: 31px;
   background:
-    radial-gradient(ellipse at 95% 0%, rgba(226, 244, 232, 0.65), transparent 33%),
-    white;
-  box-shadow: 0 28px 90px rgba(5, 20, 31, 0.28);
+    radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--primary) 65%, transparent), transparent 33%),
+    var(--card);
+  box-shadow: 0 28px 90px color-mix(in srgb, var(--shadow-ink) 28%, transparent);
   animation: funding-dialog-in 180ms ease-out;
 }
 
@@ -611,10 +611,10 @@
   width: 32px;
   height: 32px;
   place-items: center;
-  border: 1px solid #e6ece8;
+  border: 1px solid var(--primary);
   border-radius: 50%;
-  background: white;
-  color: #62736c;
+  background: var(--card);
+  color: var(--text);
   cursor: pointer;
   font-size: 20px;
   line-height: 1;
@@ -622,7 +622,7 @@
 }
 
 .funding-modal-close:hover {
-  background: #f0f7f2;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
   color: var(--green);
 }
 
@@ -637,9 +637,9 @@
   height: 47px;
   place-items: center;
   margin-bottom: 20px;
-  border: 1px solid #d8ebdd;
+  border: 1px solid var(--ok);
   border-radius: 15px;
-  background: #edf7ef;
+  background: color-mix(in srgb, var(--ok) 14%, var(--card));
   color: var(--green);
   font-size: 23px;
   font-weight: 700;
@@ -662,14 +662,14 @@
 .funding-modal-intro,
 .funding-complete > p:not(.section-eyebrow) {
   margin: 10px 0 20px;
-  color: #73818a;
+  color: var(--ok);
   font-size: 11px;
   line-height: 1.8;
 }
 
 .funding-modal-intro strong,
 .funding-complete > p strong {
-  color: #344b5d;
+  color: var(--ok);
 }
 
 .funding-modal > .auth-error {
@@ -679,7 +679,7 @@
 .funding-amount-label {
   display: block;
   margin-bottom: 7px;
-  color: #33495e;
+  color: var(--primary);
   font-size: 10px;
   font-weight: 700;
 }
@@ -692,7 +692,7 @@
   position: absolute;
   top: 50%;
   left: 14px;
-  color: #75877d;
+  color: var(--muted);
   font-size: 14px;
   transform: translateY(-50%);
 }
@@ -700,11 +700,11 @@
 .funding-amount-input input {
   width: 100%;
   height: 51px;
-  border: 1px solid #dce7e0;
+  border: 1px solid var(--primary);
   border-radius: 8px;
   outline: none;
   padding: 0 14px 0 34px;
-  background: white;
+  background: var(--card);
   color: var(--navy);
   font-family: var(--serif);
   font-size: 20px;
@@ -713,14 +713,14 @@
 }
 
 .funding-amount-input input:focus {
-  border-color: #71b596;
-  box-shadow: 0 0 0 3px rgba(12, 143, 98, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shadow-ink) 10%, transparent);
 }
 
 .funding-remaining {
   display: block;
   margin-top: 7px;
-  color: #89958f;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -728,11 +728,11 @@
   display: flex;
   gap: 9px;
   margin-top: 21px;
-  border: 1px solid #e1ebe4;
+  border: 1px solid var(--primary);
   border-radius: 8px;
   padding: 12px;
-  background: #f4f8f5;
-  color: #62806e;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .funding-demo-note > span {
@@ -783,7 +783,7 @@
   min-width: 51px;
   justify-items: center;
   gap: 5px;
-  color: #9bbbab;
+  color: var(--primary);
   font-size: 9px;
   font-weight: 600;
 }
@@ -793,10 +793,10 @@
   width: 39px;
   height: 39px;
   place-items: center;
-  border: 1px solid rgba(129, 213, 161, 0.32);
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
   border-radius: 50%;
-  background: #103c2d;
-  color: #8ff0b4;
+  background: var(--primary);
+  color: var(--primary);
 }
 
 .funding-transfer-borrower {
@@ -825,14 +825,14 @@
   left: 3px;
   height: 2px;
   border-radius: 2px;
-  background: rgba(90, 187, 127, 0.24);
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
 .funding-transfer-line::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, #27bc78, #8bf2ae);
+  background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 14%, var(--card)));
   content: '';
   transform: scaleX(0);
   transform-origin: left;
@@ -847,19 +847,19 @@
   width: 26px;
   height: 26px;
   place-items: center;
-  border: 2px solid #b0f7c3;
+  border: 2px solid var(--primary);
   border-radius: 50%;
-  background: linear-gradient(145deg, #33dc91, #07975d);
-  box-shadow: 0 0 18px rgba(53, 235, 147, 0.5);
-  color: #042d1d;
+  background: linear-gradient(145deg, var(--primary), var(--primary));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--shadow-ink) 50%, transparent);
+  color: var(--primary);
   font-size: 13px;
   font-weight: 800;
   animation: funding-transfer-coin-move 1150ms 150ms cubic-bezier(0.22, 0.75, 0.25, 1) forwards;
 }
 
 .funding-complete-icon {
-  border-color: #d1e9d8;
-  background: #e8f6eb;
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--card));
   font-size: 21px;
 }
 
@@ -869,7 +869,7 @@
 
 .funding-complete .funding-demo-warning {
   margin-top: 12px !important;
-  color: #748c7c !important;
+  color: var(--ok) !important;
   font-size: 9px !important;
 }
 
@@ -889,9 +889,9 @@
 }
 
 @keyframes funding-recipient-arrive {
-  0% { box-shadow: 0 0 0 0 rgba(83, 239, 151, 0.48); transform: scale(0.9); }
-  65% { box-shadow: 0 0 0 9px rgba(83, 239, 151, 0); transform: scale(1.1); }
-  100% { box-shadow: 0 0 0 0 rgba(83, 239, 151, 0); transform: scale(1); }
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--shadow-ink) 48%, transparent); transform: scale(0.9); }
+  65% { box-shadow: 0 0 0 9px transparent; transform: scale(1.1); }
+  100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1033,58 +1033,58 @@
     animation: none;
   }
 }
-.marketplace-hero-inner > div:first-child > p:last-child { color: #e1ece6; font-size: 15px; }
-.marketplace-heading > div > p:last-child { font-size: 14px; color: #435d52; }
+.marketplace-hero-inner > div:first-child > p:last-child { color: var(--primary); font-size: 15px; }
+.marketplace-heading > div > p:last-child { font-size: 14px; color: var(--primary); }
 .marketplace-count-wrap { display: grid; justify-items: end; gap: 7px; }
-.marketplace-count { color: #173a2d; font-size: 14px; }
-.marketplace-balance { color: #075c3c; font-size: 14px; font-weight: 700; }
-.market-borrower small,.market-purpose-label { color: #435d52; font-size: 13px; }
+.marketplace-count { color: var(--primary); font-size: 14px; }
+.marketplace-balance { color: var(--primary); font-size: 14px; font-weight: 700; }
+.market-borrower small,.market-purpose-label { color: var(--primary); font-size: 13px; }
 .market-borrower strong { font-size: 15px; }
-.market-description { color: #435d52; font-size: 14px; }
-.market-amounts span,.details-amount-grid span { color: #435d52; font-size: 13px; }
+.market-description { color: var(--primary); font-size: 14px; }
+.market-amounts span,.details-amount-grid span { color: var(--primary); font-size: 13px; }
 .market-amounts strong,.details-amount-grid strong { font-size: 15px; }
-.market-progress-heading,.details-funding-heading { color: #435d52; font-size: 14px; }
+.market-progress-heading,.details-funding-heading { color: var(--primary); font-size: 14px; }
 .market-progress-heading strong,.details-funding-heading strong { font-size: 14px; }
-.market-card-meta { color: #173a2d; font-size: 14px; }
+.market-card-meta { color: var(--primary); font-size: 14px; }
 .market-card-actions .button { font-size: 14px; }
-.marketplace-loading { color: #173a2d; font-size: 15px; }
-.marketplace-empty > p { color: #435d52; font-size: 14px; }
-.marketplace-disclaimer { color: #435d52; font-size: 13px; }
+.marketplace-loading { color: var(--primary); font-size: 15px; }
+.marketplace-empty > p { color: var(--primary); font-size: 14px; }
+.marketplace-disclaimer { color: var(--primary); font-size: 13px; }
 .market-live-activity .section-eyebrow { font-size: 13px; }
-.market-live-activity-list article { color: #173a2d; font-size: 14px; }
+.market-live-activity-list article { color: var(--primary); font-size: 14px; }
 .market-live-activity-list article strong { font-size: 14px; }
-.details-title-row p:last-child,.loan-details-description { color: #435d52; font-size: 15px; }
-.details-label { color: #173a2d; font-size: 14px; }
-.details-list dt,.details-list dd { color: #173a2d; font-size: 14px; }
-.details-funding-note { color: #435d52; font-size: 13px; }
-.funding-modal-intro,.funding-complete > p:not(.section-eyebrow) { color: #435d52; font-size: 15px; }
-.funding-modal-intro strong,.funding-complete > p strong { color: #102e27; }
-.funding-amount-label { color: #173a2d; font-size: 14px; }
-.funding-remaining { color: #435d52; font-size: 13px; }
-.funding-demo-note { color: #173a2d; }
+.details-title-row p:last-child,.loan-details-description { color: var(--primary); font-size: 15px; }
+.details-label { color: var(--primary); font-size: 14px; }
+.details-list dt,.details-list dd { color: var(--primary); font-size: 14px; }
+.details-funding-note { color: var(--primary); font-size: 13px; }
+.funding-modal-intro,.funding-complete > p:not(.section-eyebrow) { color: var(--ok); font-size: 15px; }
+.funding-modal-intro strong,.funding-complete > p strong { color: var(--ok); }
+.funding-amount-label { color: var(--primary); font-size: 14px; }
+.funding-remaining { color: var(--primary); font-size: 13px; }
+.funding-demo-note { color: var(--primary); }
 .funding-demo-note p { font-size: 14px; }
-.funding-transfer-person { color: #173a2d; font-size: 13px; }
-.funding-complete .funding-demo-warning { color: #435d52 !important; font-size: 13px !important; }
-.funding-forecast { margin: 10px 0 0; color: #173a2d; font-size: 14px; line-height: 1.5; }
-.funding-forecast span { color: #435d52; }
-.funding-wallet-link { display: inline-block; margin-top: 10px; color: #075c3c; font-size: 14px; font-weight: 750; }
-.funding-confirmation { display: grid; gap: 7px; margin-top: 13px; border: 1px solid #9ed5b4; border-radius: 9px; padding: 12px; background: #e4f8ed; color: #075c3c; font-size: 14px; }
+.funding-transfer-person { color: var(--primary); font-size: 13px; }
+.funding-complete .funding-demo-warning { color: var(--ok) !important; font-size: 13px !important; }
+.funding-forecast { margin: 10px 0 0; color: var(--primary); font-size: 14px; line-height: 1.5; }
+.funding-forecast span { color: var(--primary); }
+.funding-wallet-link { display: inline-block; margin-top: 10px; color: var(--primary); font-size: 14px; font-weight: 750; }
+.funding-confirmation { display: grid; gap: 7px; margin-top: 13px; border: 1px solid var(--primary); border-radius: 9px; padding: 12px; background: color-mix(in srgb, var(--primary) 14%, var(--card)); color: var(--primary); font-size: 14px; }
 .funding-modal-actions .button { font-size: 14px; }
-.borrower-review-summary { display: flex; flex-wrap: wrap; gap: 9px 16px; margin-top: 18px; border: 1px solid #d5e7db; border-radius: 9px; padding: 13px; color: #173a2d; font-size: 14px; }
-.borrower-review-summary strong { flex-basis: 100%; color: #103b2d; }
-.market-borrower-income { margin: 8px 0 0; color: #435d52; font-size: 14px; line-height: 1.5; }
+.borrower-review-summary { display: flex; flex-wrap: wrap; gap: 9px 16px; margin-top: 18px; border: 1px solid var(--warn); border-radius: 9px; padding: 13px; color: var(--warn); font-size: 14px; }
+.borrower-review-summary strong { flex-basis: 100%; color: var(--warn); }
+.market-borrower-income { margin: 8px 0 0; color: var(--primary); font-size: 14px; line-height: 1.5; }
 .lender-loan-detail-extra { margin-top: 16px; }
-.lender-loan-detail-extra h2 { margin: 18px 0 12px; color: #103b2d; font-size: 18px; }
-.lender-workflow-table-wrap { overflow-x: auto; border: 1px solid #d5e7db; border-radius: 10px; background: #fff; }
+.lender-loan-detail-extra h2 { margin: 18px 0 12px; color: var(--primary); font-size: 18px; }
+.lender-workflow-table-wrap { overflow-x: auto; border: 1px solid var(--primary); border-radius: 10px; background: var(--card); }
 .lender-workflow-table { width: 100%; border-collapse: collapse; text-align: left; }
-.lender-workflow-table th,.lender-workflow-table td { min-width: 100px; border-bottom: 1px solid #e4ece7; padding: 12px; color: #102e27; font-size: 14px; white-space: nowrap; }
-.lender-workflow-table th { background: #edf7f0; color: #173a2d; font-weight: 750; }
+.lender-workflow-table th,.lender-workflow-table td { min-width: 100px; border-bottom: 1px solid var(--primary); padding: 12px; color: var(--primary); font-size: 14px; white-space: nowrap; }
+.lender-workflow-table th { background: color-mix(in srgb, var(--primary) 14%, var(--card)); color: var(--primary); font-weight: 750; }
 .marketplace-data-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; justify-content: flex-start; margin: -14px 0 20px; }
-.marketplace-data-filters label { display: grid; gap: 5px; color: #173a2d; font-size: 13px; font-weight: 650; }
-.marketplace-data-filters input,.marketplace-data-filters select { min-height: 42px; max-width: 190px; padding: 0 10px; border: 1px solid #9eb9a8; border-radius: 9px; background: #fff; color: #102e27; font: inherit; font-size: 14px; }
+.marketplace-data-filters label { display: grid; gap: 5px; color: var(--primary); font-size: 13px; font-weight: 650; }
+.marketplace-data-filters input,.marketplace-data-filters select { min-height: 42px; max-width: 190px; padding: 0 10px; border: 1px solid var(--primary); border-radius: 9px; background: var(--card); color: var(--primary); font: inherit; font-size: 14px; }
 .marketplace-data-filters label:first-child { flex: 1 1 220px; }
 .marketplace-data-filters label:first-child input { max-width: none; width: 100%; }
-.marketplace-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; color: #173a2d; font-size: 14px; }
+.marketplace-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; color: var(--primary); font-size: 14px; }
 .marketplace-count-wrap { text-align: right; }
 .marketplace-pagination button { font-size: 14px; }
 @media(max-width:600px) {

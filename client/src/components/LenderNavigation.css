@@ -12,7 +12,7 @@
   flex: 0 0 auto;
   border-radius: 8px;
   padding: 9px 10px;
-  color: #e8f7ed;
+  color: var(--primary);
   font-size: 14px;
   font-weight: 650;
   text-decoration: none;
@@ -20,8 +20,8 @@
 
 .lender-workflow-nav > a:hover,
 .lender-workflow-nav > a.is-active {
-  background: #0c553c;
-  color: #7bf0b7;
+  background: var(--primary);
+  color: var(--primary);
 }
 
 .lender-dashboard-nav {
@@ -37,7 +37,7 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 12px;
-  color: #e8f7ed;
+  color: var(--primary);
 }
 
 @media (max-width: 1000px) {

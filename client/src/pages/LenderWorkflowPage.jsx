@@ -329,23 +329,43 @@ function RequestReview({ data, busy, onReview }) {
     { decision: '', remark: '', documentIds: [] },
   ])))
   const [reason, setReason] = useState('')
+  const [validationError, setValidationError] = useState('')
   const canReview = ['PENDING', 'SUBMITTED', 'UNDER_REVIEW'].includes(loan.status)
 
   function updateItem(section, field, value) {
     setItems((current) => ({ ...current, [section]: { ...current[section], [field]: value } }))
+    setValidationError('')
   }
 
   function submit(action) {
-    if (['RETURN', 'REJECT'].includes(action) && reason.trim().length < 10) return
     const checklist = sections.map(([section]) => ({
       section,
       decision: items[section].decision,
       remark: items[section].remark.trim(),
       documentIds: items[section].documentIds,
     })).filter((item) => item.decision)
-    if (action === 'SUBMIT' && (checklist.length !== sections.length || checklist.some((item) => item.decision !== 'VERIFIED'))) return
     const corrections = checklist.filter((item) => item.decision !== 'VERIFIED')
-    if (action === 'RETURN' && (!corrections.length || corrections.some((item) => item.remark.length < 10))) return
+    if (['RETURN', 'REJECT'].includes(action) && reason.trim().length < 10) {
+      setValidationError('Enter overall remarks of at least 10 characters before returning or rejecting this request.')
+      return
+    }
+    if (action === 'SUBMIT' && checklist.length !== sections.length) {
+      setValidationError('Choose a decision for each of the five sections before sending this request to admin.')
+      return
+    }
+    if (action === 'SUBMIT' && corrections.length) {
+      setValidationError('Mark every section Verified before sending this request to admin. Use Return for correction if there is an issue.')
+      return
+    }
+    if (action === 'RETURN' && !corrections.length) {
+      setValidationError('Mark at least one section Not verified or Needs correction before returning this request.')
+      return
+    }
+    if (action === 'RETURN' && corrections.some((item) => item.remark.length < 10)) {
+      setValidationError('Add a correction note of at least 10 characters to each section marked for correction.')
+      return
+    }
+    setValidationError('')
     onReview(action, {
       items: checklist,
       reason: reason.trim(),
@@ -437,6 +457,7 @@ function RequestReview({ data, busy, onReview }) {
               <legend>{label}</legend>
               <label>Decision
                 <select value={items[key].decision} onChange={(event) => updateItem(key, 'decision', event.target.value)}>
+                  <option value="" disabled>Select a decision</option>
                   <option value="VERIFIED">Verified</option>
                   <option value="NOT_VERIFIED">Not verified</option>
                   <option value="NEEDS_CORRECTION">Needs correction</option>
@@ -465,12 +486,13 @@ function RequestReview({ data, busy, onReview }) {
             </fieldset>
           ))}
           <label htmlFor="lender-review-reason">Overall remarks / instructions</label>
-          <textarea id="lender-review-reason" maxLength={1000} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
+          <textarea id="lender-review-reason" maxLength={1000} rows={3} value={reason} onChange={(event) => { setReason(event.target.value); setValidationError('') }} />
           <div className="lender-review-actions">
-            <button type="button" className="button button-primary" disabled={busy || sections.some(([key]) => items[key].decision !== 'VERIFIED')} onClick={() => submit('SUBMIT')}>Complete review & send to Admin</button>
-            <button type="button" className="button button-outline" disabled={busy || reason.trim().length < 10 || !sections.some(([key]) => items[key].decision && items[key].decision !== 'VERIFIED') || sections.some(([key]) => items[key].decision && items[key].decision !== 'VERIFIED' && items[key].remark.trim().length < 10)} onClick={() => submit('RETURN')}>Return for correction</button>
-            <button type="button" className="button button-outline lender-review-reject" disabled={busy || reason.trim().length < 10} onClick={() => submit('REJECT')}>Reject request</button>
+            <button type="button" className="button button-primary" disabled={busy} onClick={() => submit('SUBMIT')}>Complete review & send to Admin</button>
+            <button type="button" className="button button-outline" disabled={busy} onClick={() => submit('RETURN')}>Return for correction</button>
+            <button type="button" className="button button-outline lender-review-reject" disabled={busy} onClick={() => submit('REJECT')}>Reject request</button>
           </div>
+          {validationError && <p className="lender-review-validation" role="alert">{validationError}</p>}
           {busy && <p role="status">Saving lender review…</p>}
         </section>
       ) : (

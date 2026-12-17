@@ -10,6 +10,7 @@ import User from '../models/User.js'
 import { sendEmailOtp, sendPhoneOtp, sendStatusEmail } from '../services/otpDelivery.js'
 import { maskAadhaar, maskAccountNumber, maskPan, encryptSensitiveValue, fingerprintSensitiveValue } from '../services/secureFields.js'
 import { verifyIdentityInSandbox } from '../services/kycVerification.js'
+import { shouldResetKycStatusAfterDocumentUpload } from '../services/kycDocumentStatus.js'
 
 function privateStorageDirectory() {
   return path.resolve(
@@ -421,7 +422,7 @@ export async function saveKycDocument(request, response, next) {
       return response.status(400).json({ success: false, message: 'The file content does not match a valid JPG, PNG, or PDF.' })
     }
     const application = await getOrCreateApplication(request.user._id)
-    if (['VERIFIED', 'SUBMITTED', 'UNDER_REVIEW'].includes(application.status)) {
+    if (['VERIFIED', 'SUBMITTED', 'UNDER_REVIEW'].includes(application.status) && request.params.type !== 'LOAN_SUPPORT') {
       await unlink(file.path)
       return response.status(409).json({ success: false, message: 'Documents cannot be changed while KYC is under review or verified.' })
     }
@@ -446,7 +447,7 @@ export async function saveKycDocument(request, response, next) {
         if (error.code !== 'ENOENT') console.error(`Could not remove replaced KYC file: ${error.message}`)
       })
     }
-    if (!['VERIFIED', 'RESUBMISSION_REQUIRED'].includes(application.status)) {
+    if (shouldResetKycStatusAfterDocumentUpload(request.params.type, application.status)) {
       application.status = 'DRAFT'
       await application.save()
       await User.updateOne({ _id: request.user._id }, { $set: { kycStatus: 'DRAFT' } })

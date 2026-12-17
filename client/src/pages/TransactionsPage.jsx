@@ -24,6 +24,7 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
 const filters = [
   { label: 'All', value: 'ALL' },
   { label: 'Funding', value: 'FUNDING' },
+  { label: 'Loan disbursement', value: 'DISBURSEMENT' },
   { label: 'Repayment', value: 'REPAYMENT' },
   { label: 'Interest', value: 'INTEREST' },
   { label: 'Deposit', value: 'DEPOSIT' },
@@ -38,6 +39,7 @@ function formatDate(value) {
 
 function displayType(type) {
   if (type === 'SIMULATED_FUNDING') return 'Funding'
+  if (type === 'DISBURSEMENT') return 'Loan disbursement'
   return type.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
 }
 

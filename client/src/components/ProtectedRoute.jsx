@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Logo } from '../components/Brand.jsx'
 import useAuth from '../hooks/useAuth.js'
+import { isBorrowerDashboardPath } from '../utils/roleRoutes.js'
 import '../pages/AuthPages.css'
 
 function ProtectedRoute({ allowedRoles }) {
@@ -29,7 +30,10 @@ function ProtectedRoute({ allowedRoles }) {
   const emailVerified = Boolean(user.contactVerification?.emailVerified)
   const mobileVerified = Boolean(user.contactVerification?.mobileVerified || user.contactVerification?.phoneVerified)
   const verificationAllowedPaths = ['/verify-contact', '/borrower/onboarding']
-  if ((!emailVerified || !mobileVerified) && !verificationAllowedPaths.includes(location.pathname)) {
+  const canOpenBorrowerDashboard = isBorrowerDashboardPath(role, location.pathname)
+  if ((!emailVerified || !mobileVerified)
+    && !verificationAllowedPaths.includes(location.pathname)
+    && !canOpenBorrowerDashboard) {
     const destination = role === 'BORROWER' || role === 'BOTH' ? '/borrower/onboarding' : '/verify-contact'
     return <Navigate to={destination} replace state={{ from: location }} />
   }

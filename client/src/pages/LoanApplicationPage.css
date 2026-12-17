@@ -1,41 +1,43 @@
 .loan-wizard-page .loan-page-shell{width:min(920px,calc(100% - 32px))}
-.loan-wizard-page .loan-page-heading>p:last-child{font-size:15px;color:#334d40}
-.loan-wizard-card{border:1px solid #dce8df;border-radius:14px;padding:clamp(18px,4vw,32px);background:#fff;box-shadow:0 12px 32px #123e2910}
-.loan-wizard-progress{display:flex;justify-content:space-between;gap:12px;color:#315b47;font-size:14px}
-.loan-wizard-progress strong{color:#075c37}
-.loan-wizard-track{height:8px;margin:12px 0 20px;border-radius:99px;background:#dce9e0;overflow:hidden}
-.loan-wizard-track span{display:block;height:100%;background:#087247;border-radius:inherit;transition:width .2s ease}
+.loan-wizard-page .loan-page-heading>p:last-child{font-size:15px;color:var(--primary)}
+.loan-wizard-card{border:1px solid var(--primary);border-radius:14px;padding:clamp(18px,4vw,32px);background:var(--card);box-shadow:0 12px 32px color-mix(in srgb, var(--shadow-ink) 6.27%, transparent)}
+.loan-wizard-progress{display:flex;justify-content:space-between;gap:12px;color:var(--primary);font-size:14px}
+.loan-wizard-progress strong{color:var(--primary)}
+.loan-wizard-track{height:8px;margin:12px 0 20px;border-radius:99px;background:color-mix(in srgb, var(--primary) 14%, var(--card));overflow:hidden}
+.loan-wizard-track span{display:block;height:100%;background:var(--primary);border-radius:inherit;transition:width .2s ease}
 .loan-wizard-content{padding:10px 0 20px}
-.loan-wizard-content h2{color:#123c2b;font-size:20px}
+.loan-wizard-content h2{color:var(--primary);font-size:20px}
 .loan-wizard-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.loan-wizard-fields .auth-field{display:flex;flex-direction:column;gap:7px;color:#173c2c;font-size:14px;font-weight:700}
-.loan-wizard-fields input,.loan-wizard-fields select,.loan-wizard-fields textarea,.loan-esign-name input{min-height:44px;border:1px solid #aebfb3;border-radius:8px;padding:10px 12px;background:#fff;color:#102e27;font:inherit;font-size:15px}
+.loan-wizard-fields .auth-field{display:flex;flex-direction:column;gap:7px;color:var(--primary);font-size:14px;font-weight:700}
+.loan-wizard-fields input,.loan-wizard-fields select,.loan-wizard-fields textarea,.loan-esign-name input{min-height:44px;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--card);color:var(--primary);font:inherit;font-size:15px}
 .loan-wizard-fields textarea{resize:vertical}
 .loan-wizard-wide{grid-column:1/-1}
 .loan-calculator-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
-.loan-calculator-card>div{display:grid;gap:6px;padding:14px;border:1px solid #d7e7dc;border-radius:9px;background:#f4faf5}
-.loan-calculator-card span{color:#315b47;font-size:13px;font-weight:700}
-.loan-calculator-card strong{color:#075c37;font-size:19px}
-.loan-eligibility-note,.loan-data-note{color:#315340;font-size:14px;line-height:1.55}
-.loan-eligibility-note.is-warning{padding:11px 13px;border-radius:8px;background:#fff1e7;color:#853c17;font-weight:700}
-.loan-schedule-preview{margin:18px 0;padding:14px;border:1px solid #dbe8df;border-radius:9px;color:#153b2a}
+.loan-calculator-card>div{display:grid;gap:6px;padding:14px;border:1px solid var(--primary);border-radius:9px;background:color-mix(in srgb, var(--primary) 14%, var(--card))}
+.loan-calculator-card span{color:var(--primary);font-size:13px;font-weight:700}
+.loan-calculator-card strong{color:var(--primary);font-size:19px}
+.loan-eligibility-note,.loan-data-note{color:var(--primary);font-size:14px;line-height:1.55}
+.loan-eligibility-note.is-warning{padding:11px 13px;border-radius:8px;background:color-mix(in srgb, var(--warn) 14%, var(--card));color:var(--warn);font-weight:700}
+.loan-schedule-preview{margin:18px 0;padding:14px;border:1px solid var(--warn);border-radius:9px;color:var(--warn)}
 .loan-schedule-preview summary{font-size:14px;font-weight:800;cursor:pointer}
 .loan-schedule-scroll{margin-top:12px;overflow:auto}
 .loan-schedule-scroll table{width:100%;border-collapse:collapse;min-width:620px;font-size:13px}
-.loan-schedule-scroll th,.loan-schedule-scroll td{padding:9px;border-bottom:1px solid #e3ebe5;text-align:left;white-space:nowrap}
-.loan-schedule-scroll th{color:#173e2d;background:#f4f8f4}
-.loan-support-upload{position:relative;display:grid;gap:8px;padding:24px;border:1px dashed #7ba58a;border-radius:10px;background:#f8fcf9;color:#163d2b;cursor:pointer}
+.loan-schedule-scroll th,.loan-schedule-scroll td{padding:9px;border-bottom:1px solid var(--primary);text-align:left;white-space:nowrap}
+.loan-schedule-scroll th{color:var(--primary);background:color-mix(in srgb, var(--primary) 14%, var(--card))}
+.loan-support-upload{position:relative;display:grid;gap:8px;padding:24px;border:1px dashed var(--primary);border-radius:10px;background:color-mix(in srgb, var(--primary) 14%, var(--card));color:var(--primary);cursor:pointer}
 .loan-support-upload strong{font-size:15px}
-.loan-support-upload span{color:#355746;font-size:14px}
+.loan-support-upload span{color:var(--primary);font-size:14px}
 .loan-support-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .loan-review-list{margin:16px 0}
-.loan-review-list>div{display:grid;grid-template-columns:minmax(160px,.7fr) 1.3fr;gap:12px;padding:10px 0;border-bottom:1px solid #e4ece6}
-.loan-review-list dt{color:#345542;font-size:14px;font-weight:700}
-.loan-review-list dd{margin:0;color:#102e27;font-size:14px}
-.loan-esign-name{display:grid;gap:7px;color:#173c2c;font-size:14px;font-weight:700}
-.loan-esign-check{display:flex;align-items:flex-start;gap:10px;margin-top:16px;color:#274737;font-size:14px;line-height:1.5}
-.loan-esign-check input{width:18px;height:18px;margin:1px 0 0;accent-color:#087247}
-.loan-wizard-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:16px;border-top:1px solid #e1ebe4}
+.loan-review-list>div{display:grid;grid-template-columns:minmax(160px,.7fr) 1.3fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--warn)}
+.loan-review-list dt{color:var(--warn);font-size:14px;font-weight:700}
+.loan-review-list dd{margin:0;color:var(--warn);font-size:14px}
+.loan-esign-name{display:grid;gap:7px;color:var(--primary);font-size:14px;font-weight:700}
+.loan-esign-check{display:flex;align-items:flex-start;gap:10px;margin-top:16px;color:var(--primary);font-size:14px;line-height:1.5}
+.loan-esign-check input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--primary)}
+.loan-esign-field-error{color:var(--bad)!important;font-size:13px!important;font-weight:650!important;line-height:1.45}
+.loan-consent-error{margin:8px 0 0 28px}
+.loan-wizard-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:16px;border-top:1px solid var(--primary)}
 .loan-wizard-save{margin-right:auto}
-.loan-wizard-loading{padding:40px;color:#123c2b;font-size:16px}
+.loan-wizard-loading{padding:40px;color:var(--primary);font-size:16px}
 @media(max-width:640px){.loan-wizard-fields,.loan-calculator-card{grid-template-columns:1fr}.loan-wizard-wide{grid-column:auto}.loan-wizard-actions{flex-wrap:wrap}.loan-wizard-actions>*{flex:1}.loan-wizard-save{margin-right:0}.loan-review-list>div{grid-template-columns:1fr;gap:4px}}

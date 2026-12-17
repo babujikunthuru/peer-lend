@@ -1,52 +1,68 @@
 .lender-dashboard-nav{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .lender-live-main{width:min(1180px,calc(100% - 40px));margin:40px auto 110px}
 .lender-live-heading{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:24px}
-.lender-live-heading h1,.lender-live-main>h1{color:#103b2d;margin:6px 0;font-size:clamp(25px,4vw,36px)}
-.lender-live-heading p,.lender-live-main>p{color:#435d52;font-size:15px}
+.lender-live-heading h1,.lender-live-main>h1{color:var(--text);margin:6px 0;font-size:clamp(25px,4vw,36px)}
+.lender-live-heading p,.lender-live-main>p{color:var(--muted);font-size:15px}
 .lender-live-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-.lender-live-stat-grid article,.lender-live-card{border:1px solid #dcebe1;border-radius:14px;padding:20px;background:#fff;box-shadow:0 12px 30px #082c2510}
-.lender-live-stat-grid span{display:block;color:#435d52;font-size:14px}
-.lender-live-stat-grid strong{display:block;color:#075c3c;font-size:24px;margin-top:8px}
-.lender-request-inbox{margin-top:18px;border-color:#9ed5b4;background:linear-gradient(135deg,#fff 0%,#f2fbf5 100%)}
+.lender-live-stat-grid article,.lender-live-card{border:1px solid var(--primary);border-radius:14px;padding:20px;background:var(--card);box-shadow:0 12px 30px color-mix(in srgb, var(--shadow-ink) 6.27%, transparent)}
+.lender-live-stat-grid span{display:block;color:var(--primary);font-size:14px}
+.lender-live-stat-grid strong{display:block;color:var(--primary);font-size:24px;margin-top:8px}
+.lender-request-inbox{margin-top:18px;border-color:var(--primary);background:linear-gradient(135deg,var(--card) 0%,color-mix(in srgb, var(--primary) 14%, var(--card)) 100%)}
 .lender-request-inbox .lender-card-heading{align-items:center}
-.lender-request-inbox .lender-card-heading>div>p{margin:6px 0 0;color:#435d52;font-size:14px}
+.lender-request-inbox .lender-card-heading>div>p{margin:6px 0 0;color:var(--muted);font-size:14px}
 .lender-request-inbox .lender-card-heading h2{display:flex;align-items:center;gap:9px}
-.lender-request-inbox .lender-card-heading h2 span{display:inline-grid;min-width:26px;height:26px;place-items:center;border-radius:20px;padding:0 7px;background:#d9f5e5;color:#075c3c;font-size:13px}
-.lender-request-eyebrow{margin:0 0 5px!important;color:#087147!important;font-size:11px!important;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.lender-request-inbox .lender-card-heading h2 span{display:inline-grid;min-width:26px;height:26px;place-items:center;border-radius:20px;padding:0 7px;background:color-mix(in srgb, var(--primary) 14%, var(--card));color:var(--primary);font-size:13px}
+.lender-request-eyebrow{margin:0 0 5px!important;color:var(--primary)!important;font-size:11px!important;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .lender-request-preview-list{display:grid;margin-top:14px}
-.lender-request-preview{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #dcebe1;padding:13px 2px;color:#102e27;text-decoration:none}
-.lender-request-preview:hover{background:#f4faf6}
+.lender-request-preview{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--warn);padding:13px 2px;color:var(--warn);text-decoration:none}
+.lender-request-preview:hover{background:color-mix(in srgb, var(--warn) 14%, var(--card))}
 .lender-request-preview strong,.lender-request-preview small{display:block}
-.lender-request-preview small{margin-top:5px;color:#435d52;font-size:13px}
-.lender-request-preview b{flex:0 0 auto;color:#075c3c}
-.lender-request-boundary{margin:14px 0 0;color:#435d52;font-size:12px;line-height:1.5}
+.lender-request-preview small{margin-top:5px;color:var(--warn);font-size:13px}
+.lender-request-preview b{flex:0 0 auto;color:var(--warn)}
+.lender-request-boundary{margin:14px 0 0;color:var(--primary);font-size:12px;line-height:1.5}
+.lender-approved-loans{margin-top:18px}
+.lender-approved-loans .lender-card-heading>div>p{margin:6px 0 0;color:var(--ok);font-size:14px}
+.lender-approved-loans .lender-card-heading h2{display:flex;align-items:center;gap:9px}
+.lender-approved-loans .lender-card-heading h2 span{display:inline-grid;min-width:26px;height:26px;place-items:center;border-radius:20px;padding:0 7px;background:color-mix(in srgb, var(--ok) 14%, var(--card));color:var(--ok);font-size:13px}
+.lender-approved-loan-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.lender-approved-loan{min-width:0;border:1px solid var(--ok);border-radius:12px;padding:16px;background:color-mix(in srgb, var(--ok) 14%, var(--card))}
+.lender-approved-loan-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.lender-approved-loan-heading>div>span{color:var(--ok);font-size:11px;font-weight:750}
+.lender-approved-loan-heading h3{margin:5px 0;color:var(--ok);font-size:17px}
+.lender-approved-loan-heading p,.lender-approved-loan-description{margin:5px 0 0;color:var(--ok);font-size:13px;line-height:1.5}
+.lender-approved-loan-description{min-height:38px;margin:12px 0}
+.lender-approved-loan-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border-top:1px solid var(--ok);padding-top:12px}
+.lender-approved-loan-facts span{display:grid;gap:4px;color:var(--ok);font-size:12px}
+.lender-approved-loan-facts strong{color:var(--ok);font-size:14px}
+.lender-approved-loan-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:14px}
+.lender-approved-loan-actions .button{min-height:38px}
 .lender-live-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:16px;margin-top:18px}
-.lender-live-card h2{margin:0;font-size:18px;color:#143a2d}
+.lender-live-card h2{margin:0;font-size:18px;color:var(--primary)}
 .lender-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-.lender-card-heading a{color:#075c3c;font-size:14px;font-weight:750}
-.lender-card-heading p{margin:5px 0 0;color:#435d52;font-size:14px}
+.lender-card-heading a{color:var(--primary);font-size:14px;font-weight:750}
+.lender-card-heading p{margin:5px 0 0;color:var(--muted);font-size:14px}
 .lender-investment-list{display:grid}
-.lender-investment-row{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid #edf2ee;color:#102e27;text-decoration:none}
-.lender-investment-row:hover{background:#f4faf6}
+.lender-investment-row{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-bottom:1px solid var(--primary);color:var(--primary);text-decoration:none}
+.lender-investment-row:hover{background:color-mix(in srgb, var(--primary) 14%, var(--card))}
 .lender-investment-row>div:first-child strong,.lender-investment-row>div:first-child span{display:block}
-.lender-investment-row>div:first-child span,.lender-investment-amounts span{color:#435d52;font-size:13px;margin-top:5px}
+.lender-investment-row>div:first-child span,.lender-investment-amounts span{color:var(--primary);font-size:13px;margin-top:5px}
 .lender-investment-amounts{display:flex;flex-direction:column;text-align:right;font-size:14px;gap:2px}
-.lender-investment-amounts strong{color:#075c3c}
-.lender-live-empty{padding:18px;background:#f4faf6;border-radius:10px}
-.lender-live-empty h3{margin:0 0 6px;color:#103b2d}
-.lender-live-empty p,.lender-live-empty a{font-size:14px;color:#173a2d}
-.lender-live-empty a{color:#075c3c;font-weight:750}
+.lender-investment-amounts strong{color:var(--primary)}
+.lender-live-empty{padding:18px;background:color-mix(in srgb, var(--primary) 14%, var(--card));border-radius:10px}
+.lender-live-empty h3{margin:0 0 6px;color:var(--primary)}
+.lender-live-empty p,.lender-live-empty a{font-size:14px;color:var(--primary)}
+.lender-live-empty a{color:var(--primary);font-weight:750}
 .lender-status-chart{display:grid;gap:14px}
-.lender-status-chart>div{display:grid;grid-template-columns:100px minmax(0,1fr) 24px;align-items:center;gap:9px;font-size:14px;color:#173a2d}
-.lender-status-chart>div>div{height:10px;border-radius:9px;background:#e7f0e9;overflow:hidden}
-.lender-status-chart i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#087147,#35cc8a)}
+.lender-status-chart>div{display:grid;grid-template-columns:100px minmax(0,1fr) 24px;align-items:center;gap:9px;font-size:14px;color:var(--primary)}
+.lender-status-chart>div>div{height:10px;border-radius:9px;background:color-mix(in srgb, var(--primary) 14%, var(--card));overflow:hidden}
+.lender-status-chart i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--primary),var(--primary))}
 .lender-earnings-card{margin-top:18px}
-.lender-earnings-chart{display:flex;align-items:end;gap:14px;min-height:170px;overflow-x:auto;border-bottom:1px solid #cddbd1;padding:20px 4px 0}
+.lender-earnings-chart{display:flex;align-items:end;gap:14px;min-height:170px;overflow-x:auto;border-bottom:1px solid var(--primary);padding:20px 4px 0}
 .lender-earnings-chart>div{display:flex;flex:1 0 58px;flex-direction:column;align-items:center;justify-content:end;gap:7px;min-height:150px}
-.lender-earnings-chart strong{color:#173a2d;font-size:13px}
-.lender-earnings-chart span{width:min(38px,80%);min-height:8px;border-radius:6px 6px 0 0;background:#087147}
-.lender-earnings-chart small{color:#435d52;font-size:13px;padding-bottom:8px}
-.lender-live-skeleton{padding:30px;background:linear-gradient(90deg,#e8f0ea,#f7faf7,#e8f0ea);border-radius:12px;color:#173a2d;font-size:15px}
+.lender-earnings-chart strong{color:var(--primary);font-size:13px}
+.lender-earnings-chart span{width:min(38px,80%);min-height:8px;border-radius:6px 6px 0 0;background:var(--primary)}
+.lender-earnings-chart small{color:var(--primary);font-size:13px;padding-bottom:8px}
+.lender-live-skeleton{padding:30px;background:linear-gradient(90deg,color-mix(in srgb, var(--primary) 14%, var(--card)),color-mix(in srgb, var(--primary) 14%, var(--card)),color-mix(in srgb, var(--primary) 14%, var(--card)));border-radius:12px;color:var(--primary);font-size:15px}
 @media(max-width:1000px){.lender-live-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:850px){.lender-live-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lender-live-grid{grid-template-columns:1fr}}
-@media(max-width:600px){.lender-live-heading{align-items:flex-start;flex-direction:column}.lender-live-main{width:calc(100% - 28px);margin-top:24px}.lender-investment-row{flex-direction:column}.lender-investment-amounts{text-align:left}.lender-dashboard-nav .lender-workflow-nav{order:3;width:100%;justify-content:flex-start}.lender-request-inbox .lender-card-heading{align-items:flex-start;flex-direction:column}.lender-request-preview{align-items:flex-start;flex-direction:column}.lender-request-preview b{align-self:flex-end}}
+@media(max-width:850px){.lender-live-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lender-live-grid{grid-template-columns:1fr}.lender-approved-loan-list{grid-template-columns:1fr}}
+@media(max-width:600px){.lender-live-heading{align-items:flex-start;flex-direction:column}.lender-live-main{width:calc(100% - 28px);margin-top:24px}.lender-investment-row{flex-direction:column}.lender-investment-amounts{text-align:left}.lender-dashboard-nav .lender-workflow-nav{order:3;width:100%;justify-content:flex-start}.lender-request-inbox .lender-card-heading{align-items:flex-start;flex-direction:column}.lender-approved-loans .lender-card-heading{align-items:flex-start;flex-direction:column}.lender-approved-loan-actions{align-items:stretch;flex-direction:column}.lender-request-preview{align-items:flex-start;flex-direction:column}.lender-request-preview b{align-self:flex-end}}

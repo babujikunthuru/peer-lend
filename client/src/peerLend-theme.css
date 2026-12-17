@@ -1,60 +1,59 @@
 :root {
-  --navy: #082c25;
-  --navy-deep: #041d19;
-  --ink: #102e27;
-  --muted: #435d52;
-  --green: #00a978;
-  --green-bright: #19d99a;
-  --green-pale: #e4f8ed;
-  --line: #dcebe3;
-  --paper: #fff;
-  --soft: #f2f8f4;
-  --shadow: 0 18px 48px rgba(2, 28, 21, 0.14);
+  --navy: var(--text);
+  --navy-deep: var(--bg);
+  --ink: var(--text);
+  --muted: var(--text-secondary);
+  --green: var(--primary);
+  --green-bright: var(--accent);
+  --green-pale: var(--soft);
+  --line: var(--border);
+  --paper: var(--card);
+  --soft: var(--bg);
 }
 
 body {
-  background: #f3f8f5;
+  background: var(--bg);
 }
 
 .site-header {
-  border-color: rgba(156, 224, 189, 0.14);
-  background: rgba(4, 29, 25, 0.9);
+  border-color: color-mix(in srgb, var(--primary) 14%, transparent);
+  background: color-mix(in srgb, var(--accent) 90%, transparent);
 }
 
 .site-header .brand,
 .site-header .main-nav > a,
 .site-header .nav-actions > a {
-  color: #e6f7ed;
+  color: var(--primary);
 }
 
 .site-header .nav-actions > .button-quiet {
-  color: #fff !important;
+  color: var(--button-primary-text) !important;
 }
 
 .site-header .brand-word span,
 .site-header .main-nav > .nav-home,
 .site-header .main-nav > a:hover,
 .site-header .nav-actions > a:hover {
-  color: #5aefb2;
+  color: var(--primary);
 }
 
 .site-header .button-quiet:hover {
-  background: rgba(105, 231, 170, 0.1);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
 @media (max-width: 760px) {
   .site-header .mobile-nav-actions > .mobile-login {
-    color: #0b3427 !important;
+    color: var(--primary) !important;
   }
 }
 
 .hero-section {
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 70% 25%, rgba(0, 201, 130, 0.2), transparent 34%),
-    radial-gradient(ellipse at 25% 87%, rgba(32, 116, 70, 0.28), transparent 36%),
-    linear-gradient(135deg, #041c19 0%, #073c2c 52%, #062a22 100%);
-  color: #f4fff8;
+    radial-gradient(ellipse at 70% 25%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 34%),
+    radial-gradient(ellipse at 25% 87%, color-mix(in srgb, var(--primary) 28%, transparent), transparent 36%),
+    linear-gradient(135deg, var(--accent) 0%, var(--primary) 52%, var(--primary) 100%);
+  color: var(--primary);
 }
 
 .hero-section::before {
@@ -65,9 +64,9 @@ body {
   left: -7%;
   height: 31%;
   background:
-    radial-gradient(ellipse at 28% 0%, rgba(30, 126, 74, 0.62), transparent 50%),
-    linear-gradient(165deg, transparent 0 17%, rgba(4, 40, 30, 0.8) 17.2% 48%, transparent 48.2%),
-    linear-gradient(18deg, #031914 10%, #07543a 66%, #0c7048 100%);
+    radial-gradient(ellipse at 28% 0%, color-mix(in srgb, var(--primary) 62%, transparent), transparent 50%),
+    linear-gradient(165deg, transparent 0 17%, color-mix(in srgb, var(--primary) 80%, transparent) 17.2% 48%, transparent 48.2%),
+    linear-gradient(18deg, var(--primary) 10%, var(--primary) 66%, var(--primary) 100%);
   clip-path: polygon(0 39%, 16% 21%, 31% 40%, 48% 8%, 67% 36%, 82% 15%, 100% 43%, 100% 100%, 0 100%);
   content: '';
   opacity: 0.83;
@@ -78,10 +77,10 @@ body {
   z-index: -1;
   inset: 0;
   background:
-    radial-gradient(circle at 12% 23%, rgba(69, 243, 166, 0.62) 0 1px, transparent 3px),
-    radial-gradient(circle at 84% 17%, rgba(92, 255, 189, 0.55) 0 1px, transparent 3px),
-    radial-gradient(circle at 58% 56%, rgba(92, 255, 189, 0.45) 0 1px, transparent 3px),
-    linear-gradient(180deg, rgba(1, 18, 15, 0.12), transparent 43%, rgba(0, 17, 13, 0.3));
+    radial-gradient(circle at 12% 23%, color-mix(in srgb, var(--primary) 62%, transparent) 0 1px, transparent 3px),
+    radial-gradient(circle at 84% 17%, color-mix(in srgb, var(--primary) 55%, transparent) 0 1px, transparent 3px),
+    radial-gradient(circle at 58% 56%, color-mix(in srgb, var(--primary) 45%, transparent) 0 1px, transparent 3px),
+    linear-gradient(180deg, color-mix(in srgb, var(--primary) 12%, transparent), transparent 43%, color-mix(in srgb, var(--primary) 30%, transparent));
   content: '';
   pointer-events: none;
 }
@@ -98,99 +97,99 @@ body {
 
 .hero-copy h1,
 .hero-tagline {
-  color: #f5fff8;
+  color: var(--primary);
 }
 
 .hero-copy h1 span,
 .trust-label {
-  color: #4be8a9;
+  color: var(--primary);
 }
 
 .hero-description,
 .hero-note {
-  color: #c4ddd0;
+  color: var(--primary);
 }
 
 .hero-bottom {
-  border-color: rgba(173, 238, 198, 0.2);
-  color: #b3d2c0;
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--primary);
 }
 
 .hero-bottom-line {
-  background: #4be8a9;
+  background: var(--primary);
 }
 
 .hero-glow {
-  border-color: rgba(71, 238, 165, 0.16);
-  box-shadow: 0 0 80px rgba(5, 219, 133, 0.08);
+  border-color: color-mix(in srgb, var(--primary) 16%, transparent);
+  box-shadow: 0 0 80px color-mix(in srgb, var(--shadow-ink) 8%, transparent);
 }
 
 .orbit {
-  border-color: rgba(105, 240, 176, 0.28);
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
 .orbit-inner {
-  border-color: rgba(105, 240, 176, 0.22);
+  border-color: color-mix(in srgb, var(--primary) 22%, transparent);
 }
 
 .hero-art::before {
-  background: radial-gradient(circle, rgba(18, 185, 120, 0.2), rgba(13, 69, 49, 0.16) 65%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 20%, transparent), color-mix(in srgb, var(--primary) 16%, transparent) 65%, transparent 70%);
 }
 
 .hero-art::after {
-  border-color: rgba(97, 244, 174, 0.35);
-  background: radial-gradient(circle at 35% 27%, #0e6044, #062c23 74%);
-  box-shadow: 0 0 55px rgba(15, 230, 143, 0.2), inset 0 0 30px rgba(35, 206, 136, 0.12);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  background: radial-gradient(circle at 35% 27%, var(--primary), var(--primary) 74%);
+  box-shadow: 0 0 55px color-mix(in srgb, var(--shadow-ink) 20%, transparent), inset 0 0 30px color-mix(in srgb, var(--shadow-ink) 12%, transparent);
 }
 
 .hero-art-center {
-  color: #f1fff6;
+  color: var(--primary);
 }
 
 .hero-art-leaf {
-  background: linear-gradient(145deg, #11bd7b, #056342);
-  color: #c8ffe0;
-  box-shadow: 0 0 26px rgba(39, 250, 158, 0.3);
+  background: linear-gradient(145deg, var(--primary), var(--primary));
+  color: var(--primary);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--shadow-ink) 30%, transparent);
 }
 
 .orbit-dot {
-  border-color: #07392b;
-  background: #3dffae;
-  box-shadow: 0 0 17px rgba(60, 255, 173, 0.85);
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: 0 0 17px color-mix(in srgb, var(--shadow-ink) 85%, transparent);
 }
 
 .orbit-dot-two {
-  background: #6bf1b2;
+  background: var(--primary);
 }
 
 .orbit-dot-three {
-  background: #b7ffd1;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 
 .connect-card {
-  border-color: rgba(134, 231, 177, 0.25);
-  background: rgba(5, 47, 35, 0.92);
-  box-shadow: 0 15px 40px rgba(0, 12, 9, 0.34), 0 0 24px rgba(18, 213, 130, 0.08);
+  border-color: color-mix(in srgb, var(--primary) 25%, transparent);
+  background: color-mix(in srgb, var(--primary) 92%, transparent);
+  box-shadow: 0 15px 40px color-mix(in srgb, var(--shadow-ink) 34%, transparent), 0 0 24px color-mix(in srgb, var(--shadow-ink) 8%, transparent);
 }
 
 .connect-card strong {
-  color: #f2fff6;
+  color: var(--primary);
 }
 
 .connect-card small,
 .art-caption {
-  color: #b1d5c0;
+  color: var(--primary);
 }
 
 .connect-icon-green,
 .connect-icon-blue,
 .connect-heart {
-  background: rgba(34, 206, 132, 0.15);
-  color: #55f1aa;
+  background: color-mix(in srgb, var(--primary) 15%, transparent);
+  color: var(--primary);
 }
 
 .connect-arrow {
-  color: #5deca9;
+  color: var(--primary);
 }
 
 .how-section,
@@ -198,50 +197,50 @@ body {
 .loan-examples-section,
 .benefits-section,
 .faq-section {
-  background: #f2f8f4;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 
 .step-card,
 .loan-example-card,
 .audience-light {
-  border-color: #d9e9df;
-  background: #fff;
-  box-shadow: 0 12px 34px rgba(4, 49, 34, 0.07);
+  border-color: var(--primary);
+  background: var(--card);
+  box-shadow: 0 12px 34px color-mix(in srgb, var(--shadow-ink) 7%, transparent);
 }
 
 .step-icon,
 .audience-icon,
 .benefit-icon {
-  background: #e3f8ed;
-  color: #009967;
-  box-shadow: inset 0 0 0 1px rgba(0, 169, 120, 0.06);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shadow-ink) 6%, transparent);
 }
 
 .button-primary {
-  background: linear-gradient(105deg, #00a873, #09c88a);
-  box-shadow: 0 8px 22px rgba(0, 169, 115, 0.27);
+  background: linear-gradient(105deg, var(--primary), var(--primary));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--shadow-ink) 27%, transparent);
 }
 
 .button-primary:hover {
-  background: linear-gradient(105deg, #008a61, #00b879);
-  box-shadow: 0 10px 28px rgba(0, 190, 123, 0.33);
+  background: linear-gradient(105deg, var(--primary), var(--primary));
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shadow-ink) 33%, transparent);
 }
 
 .button-outline {
-  border-color: #b7d8c5;
-  color: #075e43;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .button-outline:hover {
-  border-color: #57c991;
-  background: #eaf9f0;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 
 .audience-dark {
-  border-color: #11563e;
+  border-color: var(--primary);
   background:
-    radial-gradient(ellipse at 95% 8%, rgba(18, 183, 110, 0.24), transparent 43%),
-    linear-gradient(145deg, #082e24, #041e19);
+    radial-gradient(ellipse at 95% 8%, color-mix(in srgb, var(--primary) 24%, transparent), transparent 43%),
+    linear-gradient(145deg, var(--primary), var(--primary));
 }
 
 .dashboard-page,
@@ -250,56 +249,57 @@ body {
 .marketplace-page {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 82% 10%, rgba(2, 124, 80, 0.15), transparent 35%),
-    #071b17;
-  color: #e6f4eb;
+    radial-gradient(ellipse at 82% 10%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 35%),
+    var(--bg);
+  color: var(--text);
 }
 
 .dashboard-nav {
   position: relative;
   z-index: 10;
-  border-bottom-color: rgba(151, 225, 184, 0.14);
-  background: rgba(4, 29, 24, 0.95);
-  box-shadow: 0 10px 28px rgba(0, 14, 10, 0.17);
+  border-bottom-color: var(--border);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  box-shadow: var(--shadow);
 }
 
 .dashboard-nav .brand,
 .dashboard-user-copy strong,
 .loan-nav-links > a {
-  color: #e8f7ed;
+  color: var(--text);
 }
 
 .dashboard-nav .brand-word span {
-  color: #53e9a8;
+  color: var(--primary);
 }
 
 .dashboard-user-copy span,
 .dashboard-transactions-link,
 .loan-nav-links > a {
-  color: #a6c7b5;
+  color: var(--muted);
 }
 
 .loan-nav-links > a:hover,
 .loan-nav-links > .loan-nav-active,
 .dashboard-transactions-link:hover {
-  color: #55edaa;
+  color: var(--primary);
 }
 
 .dashboard-logout {
-  border-color: rgba(158, 230, 186, 0.24);
-  background: rgba(11, 66, 48, 0.75);
-  color: #d9f8e5;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--text);
 }
 
 .dashboard-logout:hover {
-  border-color: #29ce89;
-  background: #0c553c;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--button-primary-text);
 }
 
 .dashboard-main,
 .loan-page-shell,
 .transaction-shell {
-  color: #e8f5ec;
+  color: var(--text);
 }
 
 .dashboard-greeting h1,
@@ -307,7 +307,7 @@ body {
 .transaction-page-heading h1,
 .repayment-heading h1,
 .details-title-row h1 {
-  color: #f0fff5;
+  color: var(--text);
 }
 
 .dashboard-greeting > p,
@@ -315,34 +315,34 @@ body {
 .loan-page-heading > p:last-child,
 .transaction-page-heading p:last-child,
 .loan-back-link {
-  color: #aac4b5;
+  color: var(--muted);
 }
 
 .section-eyebrow {
-  color: #48dda0;
+  color: var(--muted);
 }
 
 .dashboard-preview-card {
-  border-color: rgba(108, 223, 160, 0.25);
+  border-color: color-mix(in srgb, var(--warn) 25%, transparent);
   background:
-    radial-gradient(ellipse at 87% 25%, rgba(13, 195, 123, 0.33), transparent 38%),
-    linear-gradient(125deg, #0b4b36, #082a23 75%);
-  box-shadow: 0 18px 48px rgba(0, 12, 9, 0.25), inset 0 1px rgba(213, 255, 229, 0.07);
+    radial-gradient(ellipse at 87% 25%, color-mix(in srgb, var(--warn) 33%, transparent), transparent 38%),
+    linear-gradient(125deg, var(--warn), var(--warn) 75%);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--shadow-ink) 25%, transparent), inset 0 1px color-mix(in srgb, var(--shadow-ink) 7%, transparent);
 }
 
 .dashboard-preview-card h2 {
-  color: #f1fff6;
+  color: var(--warn);
 }
 
 .dashboard-preview-card p:last-child {
-  color: #bad8c7;
+  color: var(--warn);
 }
 
 .dashboard-preview-icon {
-  border-color: rgba(84, 244, 166, 0.35);
-  background: rgba(47, 218, 137, 0.15);
-  color: #6af3b0;
-  box-shadow: 0 0 35px rgba(35, 233, 142, 0.13);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+  background: color-mix(in srgb, var(--warn) 15%, transparent);
+  color: var(--warn);
+  box-shadow: 0 0 35px color-mix(in srgb, var(--shadow-ink) 13%, transparent);
 }
 
 .loan-form,
@@ -356,27 +356,27 @@ body {
 .transaction-toolbar,
 .transaction-table-wrap,
 .transaction-state {
-  border-color: rgba(151, 219, 177, 0.17);
-  background: #0d2922;
-  color: #e0f0e6;
-  box-shadow: 0 15px 40px rgba(0, 11, 8, 0.23);
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 15px 40px color-mix(in srgb, var(--shadow-ink) 23%, transparent);
 }
 
 .loan-form {
   background:
-    radial-gradient(ellipse at 100% 0%, rgba(10, 126, 76, 0.12), transparent 32%),
-    #0c2922;
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 32%),
+    var(--card);
 }
 
 .loan-address-section {
-  border-color: rgba(151, 219, 177, 0.2);
-  background: rgba(5, 35, 27, 0.45);
+  border-color: var(--border);
+  background: var(--soft);
 }
 
 .loan-address-section legend,
 .loan-address-section > p,
 .auth-field label {
-  color: #c2dfcd;
+  color: var(--text);
 }
 
 .auth-field input,
@@ -384,22 +384,22 @@ body {
 .auth-field textarea,
 .transaction-search,
 .transaction-sort {
-  border-color: rgba(156, 206, 174, 0.27);
-  background: #071e19;
-  color: #effbf3;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--text);
 }
 
 .auth-field input::placeholder,
 .auth-field textarea::placeholder,
 .transaction-search input::placeholder {
-  color: #759384;
+  color: var(--muted);
 }
 
 .auth-field input:focus,
 .auth-field select:focus,
 .auth-field textarea:focus {
-  border-color: #2ed894;
-  box-shadow: 0 0 0 3px rgba(20, 218, 135, 0.14);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shadow-ink) 14%, transparent);
 }
 
 .field-hint,
@@ -413,7 +413,7 @@ body {
 .repayment-total > span,
 .repayment-history-copy span,
 .transaction-demo-note {
-  color: #9ab9a7;
+  color: var(--muted);
 }
 
 .loan-list-title h2,
@@ -424,7 +424,7 @@ body {
 .repayment-section-heading h2,
 .repayment-form-card h2,
 .transaction-state h2 {
-  color: #effbf3;
+  color: var(--text);
 }
 
 .loan-list-amount,
@@ -434,25 +434,25 @@ body {
 .repayment-history-row,
 .transaction-table th,
 .transaction-table td {
-  border-color: rgba(151, 219, 177, 0.14);
+  border-color: color-mix(in srgb, var(--primary) 14%, transparent);
 }
 
 .loan-empty-icon,
 .repayment-history-empty > span,
 .repayment-history-icon,
 .transaction-state-icon {
-  background: rgba(27, 205, 128, 0.16);
-  color: #55eda9;
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--primary);
 }
 
 .loan-repayment-link {
-  color: #55eda9;
+  color: var(--primary);
 }
 
 .marketplace-hero {
   background:
-    radial-gradient(ellipse at 76% 35%, rgba(17, 208, 125, 0.25), transparent 36%),
-    linear-gradient(120deg, #041c18, #075038 60%, #06291f);
+    radial-gradient(ellipse at 76% 35%, color-mix(in srgb, var(--primary) 25%, transparent), transparent 36%),
+    linear-gradient(120deg, var(--accent), var(--primary) 60%, var(--primary));
 }
 
 .marketplace-hero::after {
@@ -461,7 +461,7 @@ body {
   bottom: 0;
   left: 0;
   height: 40%;
-  background: linear-gradient(160deg, transparent 0 38%, rgba(3, 26, 20, 0.36) 38.2% 68%, transparent 68.2%);
+  background: linear-gradient(160deg, transparent 0 38%, color-mix(in srgb, var(--primary) 36%, transparent) 38.2% 68%, transparent 68.2%);
   content: '';
   pointer-events: none;
 }
@@ -471,24 +471,24 @@ body {
 }
 
 .marketplace-hero h1 span {
-  color: #58edac;
+  color: var(--primary);
 }
 
 .marketplace-content {
-  color: #e9f6ed;
+  color: var(--primary);
 }
 
 .marketplace-heading h2,
 .marketplace-empty h3,
 .marketplace-empty h2,
 .market-live-activity h3 {
-  color: #f1fff6;
+  color: var(--primary);
 }
 
 .marketplace-heading > div > p:last-child,
 .marketplace-hero-inner > div:first-child > p:last-child,
 .marketplace-disclaimer {
-  color: #a8c6b4;
+  color: var(--primary);
 }
 
 .marketplace-count,
@@ -498,14 +498,14 @@ body {
 .market-live-activity,
 .loan-details-main,
 .loan-details-sidebar {
-  border-color: rgba(147, 223, 174, 0.18);
-  background: #0d2a22;
-  color: #e6f5eb;
-  box-shadow: 0 14px 38px rgba(0, 13, 9, 0.22);
+  border-color: color-mix(in srgb, var(--primary) 18%, transparent);
+  background: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 14px 38px color-mix(in srgb, var(--shadow-ink) 22%, transparent);
 }
 
 .marketplace-count {
-  color: #b7d8c4;
+  color: var(--primary);
 }
 
 .market-borrower strong,
@@ -514,7 +514,7 @@ body {
 .details-amount-grid strong,
 .details-title-row h1,
 .details-label {
-  color: #f0fff5;
+  color: var(--primary);
 }
 
 .market-borrower small,
@@ -527,115 +527,115 @@ body {
 .details-list dt,
 .details-funding-note,
 .loan-details-description {
-  color: #a2bfad;
+  color: var(--primary);
 }
 
 .borrower-avatar {
-  border-color: rgba(75, 229, 157, 0.3);
-  background: rgba(15, 175, 106, 0.18);
-  color: #78f0b4;
+  border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--primary);
 }
 
 .market-amounts,
 .details-funding,
 .details-list > div {
-  border-color: rgba(151, 219, 177, 0.16);
+  border-color: color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 .market-progress-track {
-  background: #183e31;
+  background: var(--primary);
 }
 
 .market-progress-track > span {
-  background: linear-gradient(90deg, #00a873, #54f3a8);
-  box-shadow: 0 0 12px rgba(43, 238, 151, 0.4);
+  background: linear-gradient(90deg, var(--primary), var(--primary));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--shadow-ink) 40%, transparent);
 }
 
 .market-fund-button {
-  border-color: rgba(80, 238, 164, 0.4);
-  background: linear-gradient(100deg, #00a873, #0ecb87);
-  color: #03261b;
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  background: linear-gradient(100deg, var(--primary), var(--primary));
+  color: var(--primary);
   font-weight: 800;
-  box-shadow: 0 7px 18px rgba(0, 205, 126, 0.18);
+  box-shadow: 0 7px 18px color-mix(in srgb, var(--shadow-ink) 18%, transparent);
 }
 
 .market-fund-button:not(:disabled):hover {
-  border-color: #68f6b1;
-  background: linear-gradient(100deg, #12c789, #4beaa1);
+  border-color: var(--primary);
+  background: linear-gradient(100deg, var(--primary), var(--primary));
 }
 
 .transaction-total-count {
-  border-color: rgba(151, 219, 177, 0.18);
-  background: #0d2922;
-  color: #b7d9c4;
+  border-color: color-mix(in srgb, var(--primary) 18%, transparent);
+  background: var(--primary);
+  color: var(--primary);
 }
 
 .transaction-toolbar {
-  background: #0d2922;
+  background: var(--primary);
 }
 
 .transaction-filter {
-  color: #a4c2b0;
+  color: var(--primary);
 }
 
 .transaction-filter:hover,
 .transaction-filter-active {
-  border-color: rgba(71, 232, 158, 0.28);
-  background: rgba(15, 183, 109, 0.17);
-  color: #62edac;
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  background: color-mix(in srgb, var(--primary) 17%, transparent);
+  color: var(--primary);
 }
 
 .transaction-search input,
 .transaction-sort select {
-  color: #eaf7ee;
+  color: var(--primary);
 }
 
 .transaction-table th {
-  background: #103128;
-  color: #8daf9b;
+  background: var(--primary);
+  color: var(--primary);
 }
 
 .transaction-table td {
-  color: #b7d0c1;
+  color: var(--primary);
 }
 
 .transaction-table tbody tr:hover {
-  background: rgba(46, 193, 124, 0.08);
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
 .transaction-reference,
 .transaction-loan-title,
 .transaction-amount {
-  color: #edfcf2 !important;
+  color: var(--primary) !important;
 }
 
 .transaction-type-funding,
 .transaction-status-pending {
-  background: rgba(91, 166, 225, 0.16);
-  color: #9dccf2;
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
 }
 
 .transaction-type-repayment,
 .transaction-status-completed {
-  background: rgba(37, 202, 123, 0.16);
-  color: #6ee8a9;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
 }
 
 .transaction-type-refund,
 .transaction-status-failed {
-  background: rgba(255, 193, 90, 0.14);
-  color: #f0c777;
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
 }
 
 .auth-page {
   gap: 0;
-  background: #061d18;
+  background: var(--primary);
 }
 
 .auth-aside {
   background:
-    radial-gradient(ellipse at 60% 50%, rgba(6, 188, 109, 0.28), transparent 36%),
-    linear-gradient(145deg, #041a17, #075137 62%, #04241d);
+    radial-gradient(ellipse at 60% 50%, color-mix(in srgb, var(--primary) 28%, transparent), transparent 36%),
+    linear-gradient(145deg, var(--accent), var(--primary) 62%, var(--primary));
 }
 
 .auth-aside::after {
@@ -644,107 +644,107 @@ body {
   bottom: 0;
   left: -8%;
   height: 34%;
-  background: linear-gradient(155deg, transparent 0 30%, rgba(2, 36, 26, 0.55) 30.2% 60%, transparent 60.2%);
+  background: linear-gradient(155deg, transparent 0 30%, color-mix(in srgb, var(--primary) 55%, transparent) 30.2% 60%, transparent 60.2%);
   clip-path: polygon(0 47%, 20% 17%, 38% 45%, 58% 8%, 80% 36%, 100% 13%, 100% 100%, 0 100%);
   content: '';
   pointer-events: none;
 }
 
 .auth-aside-copy h1 span {
-  color: #61efad;
+  color: var(--primary);
 }
 
 .auth-aside-art {
-  border-color: rgba(83, 244, 164, 0.2);
-  box-shadow: 0 0 70px rgba(0, 218, 132, 0.13);
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  box-shadow: 0 0 70px color-mix(in srgb, var(--shadow-ink) 13%, transparent);
 }
 
 .auth-aside-art::before,
 .auth-aside-art::after {
-  border-color: rgba(83, 244, 164, 0.24);
+  border-color: color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
 .auth-panel {
   background:
-    radial-gradient(ellipse at 88% 12%, rgba(9, 150, 90, 0.15), transparent 32%),
-    #f4f9f5;
+    radial-gradient(ellipse at 88% 12%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 32%),
+    color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 
 .auth-form-wrap {
-  border: 1px solid rgba(8, 69, 46, 0.08);
+  border: 1px solid color-mix(in srgb, var(--primary) 8%, transparent);
   border-radius: 22px;
   padding: clamp(26px, 4vw, 42px);
-  background: #fff;
-  box-shadow: 0 28px 75px rgba(3, 31, 21, 0.13);
+  background: var(--card);
+  box-shadow: 0 28px 75px color-mix(in srgb, var(--shadow-ink) 13%, transparent);
 }
 
 .auth-heading h2 {
-  color: #082c25;
+  color: var(--primary);
 }
 
 .auth-field label {
-  color: #285144;
+  color: var(--primary);
 }
 
 .auth-field input,
 .auth-field select {
   border-radius: 10px;
-  background: #f9fcfa;
-  color: #0b3427;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .auth-field input:focus,
 .auth-field select:focus {
-  border-color: #13b779;
-  box-shadow: 0 0 0 3px rgba(8, 184, 112, 0.12);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shadow-ink) 12%, transparent);
 }
 
 .funding-modal {
-  border-color: rgba(109, 220, 157, 0.27);
+  border-color: color-mix(in srgb, var(--primary) 27%, transparent);
   background:
-    radial-gradient(ellipse at 95% 0%, rgba(14, 171, 101, 0.2), transparent 36%),
-    #0b2a21;
-  color: #e6f6ec;
+    radial-gradient(ellipse at 95% 0%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 36%),
+    var(--primary);
+  color: var(--primary);
 }
 
 .funding-modal h2,
 .funding-modal-intro strong,
 .funding-complete > p strong,
 .funding-amount-label {
-  color: #effff5;
+  color: var(--ok);
 }
 
 .funding-modal-intro,
 .funding-complete > p:not(.section-eyebrow) {
-  color: #b2cdbd;
+  color: var(--ok);
 }
 
 .funding-modal-close {
-  border-color: rgba(150, 218, 174, 0.22);
-  background: #123a2d;
-  color: #dff9e9;
+  border-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  background: var(--primary);
+  color: var(--primary);
 }
 
 .funding-amount-input input {
-  border-color: rgba(156, 206, 174, 0.28);
-  background: #061e18;
-  color: #effbf3;
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+  background: var(--primary);
+  color: var(--primary);
 }
 
 .notification-panel {
-  border-color: rgba(147, 223, 174, 0.2);
-  background: #0d2922;
-  color: #e8f6ed;
-  box-shadow: 0 22px 60px rgba(0, 12, 9, 0.4);
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  background: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 22px 60px color-mix(in srgb, var(--shadow-ink) 40%, transparent);
 }
 
 .notification-panel-heading {
-  border-color: rgba(151, 219, 177, 0.15);
+  border-color: color-mix(in srgb, var(--primary) 15%, transparent);
 }
 
 .notification-panel-heading h2,
 .notification-item-content > strong {
-  color: #f1fff6;
+  color: var(--primary);
 }
 
 .notification-panel-heading div > span,
@@ -752,21 +752,21 @@ body {
 .notification-item-content > time,
 .notification-item-status,
 .notification-panel-empty {
-  color: #a8c4b2;
+  color: var(--primary);
 }
 
 .notification-item {
-  border-color: rgba(151, 219, 177, 0.12);
+  border-color: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 .notification-item:hover,
 .notification-item-read {
-  background: rgba(24, 152, 91, 0.13);
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
 }
 
 .notification-item-indicator {
-  background: #34e396;
-  box-shadow: 0 0 12px rgba(52, 227, 150, 0.5);
+  background: var(--primary);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--shadow-ink) 50%, transparent);
 }
 
 .app-bottom-nav {
@@ -800,7 +800,7 @@ body {
   .auth-page {
     min-height: 100vh;
     gap: 0;
-    background: #f4f9f5;
+    background: color-mix(in srgb, var(--primary) 14%, var(--card));
   }
 
   .auth-aside {
@@ -861,7 +861,7 @@ body {
   }
 
   .hero-art {
-    filter: drop-shadow(0 0 26px rgba(0, 202, 124, 0.12));
+    filter: drop-shadow(0 0 26px color-mix(in srgb, var(--primary) 12%, transparent));
   }
 
   .hero-section::before {
@@ -1038,12 +1038,12 @@ body {
 
   .repayment-total {
     grid-column: 1 / -1;
-    background: linear-gradient(120deg, #0d553a, #0c3025);
+    background: linear-gradient(120deg, var(--primary), var(--primary));
   }
 
   .repayment-summary-item {
     min-height: 78px;
-    border-top: 1px solid rgba(151, 219, 177, 0.14);
+    border-top: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
     border-left: 0;
     padding: 14px;
   }
@@ -1058,10 +1058,10 @@ body {
     min-height: calc(68px + env(safe-area-inset-bottom));
     align-items: stretch;
     justify-content: space-around;
-    border-top: 1px solid rgba(123, 225, 164, 0.2);
+    border-top: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
     padding: 7px 9px calc(7px + env(safe-area-inset-bottom));
-    background: rgba(4, 28, 23, 0.96);
-    box-shadow: 0 -12px 35px rgba(0, 14, 9, 0.32);
+    background: color-mix(in srgb, var(--primary) 96%, transparent);
+    box-shadow: 0 -12px 35px color-mix(in srgb, var(--shadow-ink) 32%, transparent);
     backdrop-filter: blur(18px);
   }
 
@@ -1074,7 +1074,7 @@ body {
     flex-direction: column;
     gap: 3px;
     border-radius: 11px;
-    color: #91b7a1;
+    color: var(--primary);
     font-size: 9px;
     font-weight: 600;
     text-decoration: none;
@@ -1082,8 +1082,8 @@ body {
   }
 
   .app-bottom-nav-link.is-active {
-    background: rgba(34, 204, 126, 0.12);
-    color: #5aefaa;
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    color: var(--primary);
   }
 
   .app-bottom-nav-icon {

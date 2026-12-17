@@ -5,7 +5,7 @@ import AuthMessage from '../components/AuthMessage.jsx'
 import PasswordField from '../components/PasswordField.jsx'
 import useAuth from '../hooks/useAuth.js'
 import { getApiErrorMessage } from '../services/api.js'
-import { getRoleHomePath } from '../utils/roleRoutes.js'
+import { getPostLoginPath, getRoleHomePath } from '../utils/roleRoutes.js'
 import '../components/RoleLoginOptions.css'
 
 const roleOptions = [
@@ -48,15 +48,7 @@ function LoginPage() {
 
     try {
       const currentUser = await login({ ...values, role: selectedRole, rememberMe })
-      const needsContactVerification = !currentUser.contactVerification?.emailVerified
-        || !(currentUser.contactVerification?.mobileVerified || currentUser.contactVerification?.phoneVerified)
-      const destination = currentUser.passwordChangeRequired
-        ? '/change-password'
-        : needsContactVerification && currentUser.role?.toUpperCase() === 'BORROWER'
-          ? '/borrower/onboarding'
-          : needsContactVerification
-            ? '/verify-contact'
-        : getRoleHomePath(currentUser.role, selectedRole)
+      const destination = getPostLoginPath(currentUser, selectedRole)
       navigate(destination, {
         replace: true,
         state: { from: { pathname: getRoleHomePath(currentUser.role, selectedRole) } },

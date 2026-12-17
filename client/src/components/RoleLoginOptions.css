@@ -7,44 +7,44 @@
 
 .role-login-tabs button {
   min-height: 52px;
-  border: 1px solid #cbd5d1;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px;
-  background: #fff;
-  color: #334155;
+  background: var(--card);
+  color: var(--primary);
   cursor: pointer;
   font-weight: 700;
   line-height: 1.25;
 }
 
 .role-login-tabs button:hover {
-  border-color: #166534;
+  border-color: var(--primary);
 }
 
 .role-login-tabs button.is-selected {
-  border-color: #166534;
-  background: #eaf6ed;
-  color: #14532d;
-  box-shadow: inset 0 0 0 1px #166534;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--shadow-ink);
 }
 
 .remember-me {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #334155;
+  color: var(--primary);
   cursor: pointer;
 }
 
 .remember-me input {
   width: 17px;
   height: 17px;
-  accent-color: #166534;
+  accent-color: var(--primary);
 }
 
 .auth-role-note {
   margin: 17px 0 0;
-  color: #3f5149;
+  color: var(--text);
   text-align: center;
 }
 
@@ -55,7 +55,7 @@
 
 .home-role-options p {
   margin: 0 0 9px;
-  color: #f1f5f9;
+  color: var(--primary);
   font-weight: 700;
 }
 
@@ -69,18 +69,18 @@
   display: inline-flex;
   min-height: 42px;
   align-items: center;
-  border: 1px solid rgba(173, 238, 198, 0.68);
+  border: 1px solid color-mix(in srgb, var(--primary) 68%, transparent);
   border-radius: 7px;
   padding: 8px 12px;
-  background: rgba(3, 25, 20, 0.75);
-  color: #f1f5f9;
+  background: color-mix(in srgb, var(--primary) 75%, transparent);
+  color: var(--primary);
   font-weight: 700;
   text-decoration: none;
 }
 
 .home-role-options a:hover {
-  border-color: #4ade80;
-  color: #4ade80;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 @media (max-width: 520px) {

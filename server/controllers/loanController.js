@@ -4,6 +4,7 @@ import KycApplication from '../models/KycApplication.js'
 import KycDocument from '../models/KycDocument.js'
 import Loan from '../models/Loan.js'
 import PlatformSettings from '../models/PlatformSettings.js'
+import Repayment from '../models/Repayment.js'
 import Transaction from '../models/Transaction.js'
 import { assessLoanApplication, calculateMaximumEligibleAmount } from '../services/applicationAssessment.js'
 import { sendStatusEmail } from '../services/otpDelivery.js'
@@ -253,8 +254,24 @@ async function submitLoanApplication(request, response, next) {
         message: `Loan amount must be between ${minimumAmount} and ${maximumAmount}.`,
       })
     }
-    if (body.esignConsent !== true || String(body.typedName || '').trim().toLowerCase() !== request.user.name.trim().toLowerCase()) {
-      return response.status(400).json({ success: false, message: 'Type your full account name and accept the electronic signature consent.' })
+    const signatureErrors = {}
+    const normalizeSignatureName = (value) => String(value || '')
+      .normalize('NFC')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLowerCase()
+    if (normalizeSignatureName(body.typedName) !== normalizeSignatureName(request.user.name)) {
+      signatureErrors.typedName = `Type your full account name as registered: ${request.user.name.trim()}.`
+    }
+    if (body.esignConsent !== true) {
+      signatureErrors.esignConsent = 'Accept the electronic signature declaration before submitting.'
+    }
+    if (Object.keys(signatureErrors).length > 0) {
+      return response.status(400).json({
+        success: false,
+        message: 'Correct the electronic signature and declaration fields before submitting.',
+        errors: signatureErrors,
+      })
     }
     const employment = kyc.employment
     const monthlyIncome = Number(employment.monthlyIncome || 0) + Number(employment.otherMonthlyIncome || 0)
@@ -361,13 +378,41 @@ export async function getMyLoans(request, response, next) {
     const loans = await Loan.find({ borrower: request.user._id })
       .sort({ createdAt: -1 })
       .lean()
+    const repayments = loans.length
+      ? await Repayment.find({ loan: { $in: loans.map((loan) => loan._id) } })
+        .sort({ loan: 1, installmentNumber: 1 })
+        .lean()
+      : []
+    const repaymentsByLoan = new Map()
+    for (const repayment of repayments) {
+      const loanId = repayment.loan.toString()
+      const schedule = repaymentsByLoan.get(loanId) || []
+      schedule.push(repayment)
+      repaymentsByLoan.set(loanId, schedule)
+    }
+    const loansWithRepaymentSummary = loans.map((loan) => {
+      const schedule = repaymentsByLoan.get(loan._id.toString()) || []
+      const nextRepayment = schedule.find((item) => item.status !== 'PAID')
+      return {
+        ...loan,
+        emiAmount: schedule[0]?.amount ?? null,
+        nextEmiAmount: nextRepayment
+          ? Math.max(0, nextRepayment.amount - nextRepayment.paidAmount)
+          : 0,
+        nextEmiDueDate: nextRepayment?.dueDate ?? null,
+        remainingRepaymentAmount: schedule.reduce(
+          (total, item) => total + Math.max(0, item.amount - item.paidAmount),
+          0,
+        ),
+      }
+    })
 
     return response.json({
       success: true,
       message: 'Loan requests retrieved successfully.',
       data: {
-        loans,
-        count: loans.length,
+        loans: loansWithRepaymentSummary,
+        count: loansWithRepaymentSummary.length,
       },
     })
   } catch (error) {
@@ -687,18 +732,23 @@ export async function getRepaymentDetails(request, response, next) {
       })
     }
 
-    const transactions = await Transaction.find({
-      loan: loan._id,
-      user: request.user._id,
-      type: 'REPAYMENT',
-    })
-      .sort({ createdAt: -1 })
-      .lean()
+    const [transactions, schedule] = await Promise.all([
+      Transaction.find({
+        loan: loan._id,
+        user: request.user._id,
+        type: 'REPAYMENT',
+      })
+        .sort({ createdAt: -1 })
+        .lean(),
+      Repayment.find({ loan: loan._id })
+        .sort({ installmentNumber: 1 })
+        .lean(),
+    ])
 
     return response.json({
       success: true,
       message: 'Repayment details retrieved successfully.',
-      data: { loan, transactions },
+      data: { loan, transactions, schedule },
     })
   } catch (error) {
     return next(error)

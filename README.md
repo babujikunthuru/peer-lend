@@ -103,6 +103,10 @@ npm run lint --prefix client
 npm run build --prefix client
 ```
 
+### App theme
+
+PeerLend currently uses one fixed cosmic purple-and-blue palette. To adjust it, edit the shared CSS custom properties at the top of `client/src/royal-purple.css`; components should continue using those tokens instead of defining their own palette. The app has no alternate theme selector or theme preference stored in local storage.
+
 ### End-to-end smoke checklist
 
 - **Admin:** sign in with configured seed credentials; open `/admin`; inspect submitted KYC and private sample files; review KYC and check the audit log. Approve a submitted loan after verifying the borrower's KYC, set final APR/funding deadline, then review the seeded dispute and transactions.

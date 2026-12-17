@@ -3,6 +3,7 @@ import Transaction from '../models/Transaction.js'
 
 const transactionTypes = {
   FUNDING: ['FUNDING', 'SIMULATED_FUNDING'],
+  DISBURSEMENT: ['DISBURSEMENT'],
   REPAYMENT: ['REPAYMENT', 'REPAYMENT_RECEIVED'],
   INTEREST: ['INTEREST'],
   DEPOSIT: ['DEPOSIT'],

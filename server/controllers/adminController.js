@@ -87,6 +87,62 @@ export async function getOverview(request, response, next) {
       AuditLog.find().sort({ createdAt: -1 }).limit(10).populate('actor', 'name email').lean(),
     ])
 
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1)
+    const [
+      loanStatusCounts, repaymentTotals, kycStatusCounts, disputeStatusCounts,
+      usersByRole, revenueByMonth, disbursed,
+    ] = await Promise.all([
+      Loan.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      Repayment.aggregate([{
+        $group: {
+          _id: null,
+          scheduled: { $sum: '$amount' },
+          collected: { $sum: { $ifNull: ['$paidAmount', 0] } },
+        },
+      }]),
+      KycApplication.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      Dispute.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+      User.aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
+      Transaction.aggregate([
+        { $match: { type: 'PLATFORM_FEE', status: 'COMPLETED', createdAt: { $gte: monthStart } } },
+        {
+          $group: {
+            _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
+            amount: { $sum: '$amount' },
+          },
+        },
+        { $sort: { '_id.year': 1, '_id.month': 1 } },
+      ]),
+      Transaction.aggregate([
+        { $match: { type: 'DISBURSEMENT', status: 'COMPLETED' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+    ])
+    const loanCounts = Object.fromEntries(loanStatusCounts.map(({ _id, count }) => [_id, count]))
+    const fundableStatuses = ['APPROVED', 'FUNDING', 'FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED', 'REPAID', 'DEFAULTED']
+    const fundedStatuses = ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED', 'REPAID', 'DEFAULTED']
+    const fundableCount = fundableStatuses.reduce((total, status) => total + (loanCounts[status] || 0), 0)
+    const fundedCount = fundedStatuses.reduce((total, status) => total + (loanCounts[status] || 0), 0)
+    const kycCounts = Object.fromEntries(kycStatusCounts.map(({ _id, count }) => [_id, count]))
+    const reviewedKycCount = ['VERIFIED', 'REJECTED', 'RESUBMISSION_REQUIRED']
+      .reduce((total, status) => total + (kycCounts[status] || 0), 0)
+    const disputeCounts = Object.fromEntries(disputeStatusCounts.map(({ _id, count }) => [_id, count]))
+    const totalDisputes = Object.values(disputeCounts).reduce((total, count) => total + count, 0)
+    const resolvedDisputes = (disputeCounts.RESOLVED || 0) + (disputeCounts.DISMISSED || 0)
+    const repaymentSummary = repaymentTotals[0]
+    const platformHealth = {
+      loanFundingRate: fundableCount ? Math.round((fundedCount / fundableCount) * 10000) / 100 : null,
+      collectionEfficiency: repaymentSummary?.scheduled
+        ? Math.min(100, Math.round((repaymentSummary.collected / repaymentSummary.scheduled) * 10000) / 100)
+        : null,
+      kycPassRate: reviewedKycCount
+        ? Math.round(((kycCounts.VERIFIED || 0) / reviewedKycCount) * 10000) / 100
+        : null,
+      disputesResolved: totalDisputes
+        ? Math.round((resolvedDisputes / totalDisputes) * 10000) / 100
+        : null,
+    }
+
     const usersByMonth = await User.aggregate([
       { $match: { createdAt: { $gte: new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1) } } },
       { $group: {
@@ -135,10 +191,14 @@ export async function getOverview(request, response, next) {
           totalRepaid: repaid[0]?.total ?? 0,
           overdueAmount: overdue[0]?.total ?? 0,
           platformRevenue: platformFees[0]?.total ?? 0,
+          totalDisbursed: disbursed[0]?.total ?? 0,
           defaultRate: closedLoans ? Math.round((defaultedLoans / closedLoans) * 10000) / 100 : null,
         },
         loansByMonth,
         usersByMonth,
+        usersByRole,
+        revenueByMonth,
+        platformHealth,
         fundingVsRepaymentByMonth: [...fundingByMonth.values()],
         recentLoans,
         recentTransactions,

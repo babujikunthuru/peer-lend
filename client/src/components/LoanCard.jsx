@@ -1,10 +1,6 @@
 import { Link } from 'react-router-dom'
-
-const currencyFormatter = new Intl.NumberFormat(undefined, {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 2,
-})
+import { Badge, Button, Card, ProgressBar } from './DashboardPrimitives.jsx'
+import formatINR from '../utils/formatCurrency.js'
 
 function LoanCard({ loan, onFund }) {
   const fundedAmount = Number(loan.fundedAmount) || 0
@@ -16,8 +12,8 @@ function LoanCard({ loan, onFund }) {
   const borrowerInitials = loan.borrower?.initials || 'P.B.'
 
   return (
-    <article className="market-loan-card">
-      <div className="market-card-top">
+    <Card as="article" className="market-loan-card ui-loan-card">
+      <div className="ui-loan-card-top">
         <div className="market-borrower">
           <span className="borrower-avatar" aria-hidden="true">
             {borrowerInitials}
@@ -28,73 +24,53 @@ function LoanCard({ loan, onFund }) {
             <small>{loan.borrower?.kycVerified ? 'KYC verified' : 'KYC verification pending'}</small>
           </span>
         </div>
-        <span className={`loan-status status-${loan.status.toLowerCase()}`}>
-          {loan.status.toLowerCase()}
-        </span>
+        <div className="ui-loan-badges">
+          <Badge kind="grade" value={loan.riskGrade || 'UNRATED'} />
+          <Badge value={loan.status || 'Unknown'} />
+        </div>
       </div>
 
       <p className="market-purpose-label">Loan purpose</p>
-      <h2 className="market-purpose">{loan.purpose}</h2>
-      <p className="market-description">{loan.description}</p>
+      <h2 className="ui-loan-title">{loan.purpose}</h2>
+      <p className="ui-loan-description">{loan.description}</p>
       {loan.borrower?.incomeRange && (
-        <p className="market-borrower-income">Verified income range: {loan.borrower.incomeRange}</p>
+        <p className="ui-loan-income">Verified income range: {loan.borrower.incomeRange}</p>
       )}
 
-      <div className="market-amounts">
-        <div>
-          <span>Requested</span>
-          <strong>{currencyFormatter.format(amount)}</strong>
+      <dl className="ui-loan-terms">
+        <div><dt>Amount</dt><dd>{formatINR(amount)}</dd></div>
+        <div><dt>Interest % p.a.</dt><dd>{Number(loan.interestRate || 0).toFixed(2)}%</dd></div>
+        <div><dt>Tenure</dt><dd>{loan.duration} {loan.duration === 1 ? 'month' : 'months'}</dd></div>
+      </dl>
+
+      <div className="ui-loan-funding">
+        <div className="ui-loan-funding-heading">
+          <strong>{progress}% funded</strong>
+          <span>{formatINR(remainingAmount)} remaining</span>
         </div>
-        <div>
-          <span>Funded</span>
-          <strong>{currencyFormatter.format(fundedAmount)}</strong>
-        </div>
-        <div>
-          <span>Remaining</span>
-          <strong>{currencyFormatter.format(remainingAmount)}</strong>
-        </div>
+        <ProgressBar value={progress} label={`${loan.purpose} funding progress`} />
       </div>
 
-      <div className="market-progress">
-        <div className="market-progress-heading">
-          <span>Funding progress</span>
-          <strong>{progress}%</strong>
-        </div>
-        <div
-          className="market-progress-track"
-          role="progressbar"
-          aria-label={`${loan.purpose} funding progress`}
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow={progress}
-        >
-          <span style={{ width: `${progress}%` }} />
-        </div>
+      <div className="ui-loan-meta">
+        <span>Funded {formatINR(fundedAmount)}</span>
+        <span>EMI {formatINR(loan.emiAmount || 0)}</span>
+        <span>{loan.daysLeft === null || loan.daysLeft === undefined ? 'Funding deadline not set' : `${loan.daysLeft} days left`}</span>
       </div>
 
-      <div className="market-card-meta">
-        <span>{loan.duration} {loan.duration === 1 ? 'month' : 'months'}</span>
-        <span>{Number(loan.interestRate || 0).toFixed(2)}% APR</span>
-        <span>Risk {loan.riskGrade || 'UNRATED'}</span>
-        <span>EMI {currencyFormatter.format(loan.emiAmount || 0)}</span>
-        <span>{loan.daysLeft === null ? 'Funding deadline not set' : `${loan.daysLeft} days left`}</span>
-      </div>
-
-      <div className="market-card-actions">
-        <Link className="button button-outline" to={`/marketplace/${loan._id}`}>
-          View Details <span aria-hidden="true">→</span>
-        </Link>
-        <button
-          className="button market-fund-button"
-          type="button"
+      <div className="ui-loan-actions">
+        <Button as={Link} to={`/marketplace/${loan._id}`} variant="default">
+          View details
+        </Button>
+        <Button
+          variant="primary"
           onClick={() => onFund(loan)}
           disabled={remainingAmount <= 0}
-          aria-label={`Fund Loan for ${loan.purpose}`}
+          aria-label={`Invest in loan for ${loan.purpose}`}
         >
-          Fund Loan
-        </button>
+          Invest
+        </Button>
       </div>
-    </article>
+    </Card>
   )
 }
 

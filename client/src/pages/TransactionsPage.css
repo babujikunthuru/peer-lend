@@ -1,8 +1,8 @@
 .transaction-page {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 88% 18%, rgba(224, 242, 230, 0.42), transparent 33%),
-    #f6f8f7;
+    radial-gradient(ellipse at 88% 18%, color-mix(in srgb, var(--primary) 42%, transparent), transparent 33%),
+    var(--bg);
 }
 
 .transaction-nav .notification-bell {
@@ -45,11 +45,11 @@
 
 .transaction-total-count {
   flex: 0 0 auto;
-  border: 1px solid #e2e9e5;
+  border: 1px solid var(--primary);
   border-radius: 999px;
   padding: 8px 12px;
-  background: white;
-  color: #6e7b76;
+  background: var(--card);
+  color: var(--text);
   font-size: 9px;
   font-weight: 700;
 }
@@ -60,11 +60,11 @@
   justify-content: space-between;
   gap: 18px;
   margin-bottom: 15px;
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 10px;
   padding: 12px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 6px 20px rgba(22, 50, 63, 0.025);
+  background: color-mix(in srgb, var(--card) 95%, transparent);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow-ink) 2.5%, transparent);
 }
 
 .transaction-filters,
@@ -80,7 +80,7 @@
   border-radius: 7px;
   padding: 0 12px;
   background: transparent;
-  color: #718078;
+  color: var(--text);
   cursor: pointer;
   font-size: 9px;
   font-weight: 700;
@@ -88,14 +88,14 @@
 }
 
 .transaction-filter:hover {
-  background: #f2f7f3;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
   color: var(--green);
 }
 
 .transaction-filter-active {
-  border-color: #d7e9dc;
-  background: #eaf5ed;
-  color: #226648;
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .transaction-controls {
@@ -108,9 +108,9 @@
   display: flex;
   min-height: 36px;
   align-items: center;
-  border: 1px solid #dfe7e3;
+  border: 1px solid var(--primary);
   border-radius: 7px;
-  background: #fff;
+  background: var(--card);
 }
 
 .transaction-search {
@@ -122,7 +122,7 @@
   height: 16px;
   flex: 0 0 auto;
   margin-left: 10px;
-  color: #85938d;
+  color: var(--muted);
 }
 
 .transaction-search input,
@@ -142,7 +142,7 @@
 }
 
 .transaction-search input::placeholder {
-  color: #9aa59f;
+  color: var(--muted);
 }
 
 .transaction-sort select {
@@ -153,10 +153,10 @@
 
 .transaction-table-wrap {
   overflow: auto;
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 10px;
-  background: white;
-  box-shadow: 0 8px 25px rgba(22, 50, 63, 0.035);
+  background: var(--card);
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .transaction-table {
@@ -166,10 +166,10 @@
 }
 
 .transaction-table th {
-  border-bottom: 1px solid #e9eeeb;
+  border-bottom: 1px solid var(--border);
   padding: 14px 17px;
-  background: #f9fbfa;
-  color: #89958f;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--muted);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.45px;
@@ -178,9 +178,9 @@
 }
 
 .transaction-table td {
-  border-bottom: 1px solid #edf0ee;
+  border-bottom: 1px solid var(--border);
   padding: 15px 17px;
-  color: #68777b;
+  color: var(--text);
   font-size: 9px;
   white-space: nowrap;
 }
@@ -190,7 +190,7 @@
 }
 
 .transaction-table tbody tr:hover {
-  background: #fbfdfb;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
 }
 
 .transaction-reference {
@@ -218,7 +218,7 @@
 
 .transaction-loan-id {
   margin-top: 4px;
-  color: #97a19c;
+  color: var(--muted);
   font-size: 8px;
 }
 
@@ -234,18 +234,18 @@
 }
 
 .transaction-type-funding {
-  background: #edf2fa;
-  color: #4f6e93;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .transaction-type-repayment {
-  background: #e9f6ec;
-  color: #27744d;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .transaction-type-refund {
-  background: #fbf3df;
-  color: #8a6b25;
+  background: color-mix(in srgb, var(--warn) 14%, var(--card));
+  color: var(--warn);
 }
 
 .transaction-amount {
@@ -255,18 +255,18 @@
 }
 
 .transaction-status-completed {
-  background: #e9f6ec;
-  color: #27744d;
+  background: color-mix(in srgb, var(--ok) 14%, var(--card));
+  color: var(--ok);
 }
 
 .transaction-status-pending {
-  background: #fbf3df;
-  color: #8a6b25;
+  background: color-mix(in srgb, var(--warn) 14%, var(--card));
+  color: var(--warn);
 }
 
 .transaction-status-failed {
-  background: #fbeeed;
-  color: #9d5148;
+  background: color-mix(in srgb, var(--bad) 14%, var(--card));
+  color: var(--bad);
 }
 
 .transaction-state {
@@ -276,13 +276,13 @@
   justify-content: center;
   flex-direction: column;
   gap: 12px;
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 10px;
   padding: 30px;
-  background: #fff;
-  color: #77847f;
+  background: var(--card);
+  color: var(--muted);
   text-align: center;
-  box-shadow: 0 8px 25px rgba(22, 50, 63, 0.035);
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .transaction-state > p {
@@ -305,7 +305,7 @@
   height: 45px;
   place-items: center;
   border-radius: 14px;
-  background: #eaf6ef;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
   color: var(--green);
   font-size: 19px;
 }
@@ -316,8 +316,8 @@
 }
 
 .transaction-error .transaction-state-icon {
-  background: #fff1ef;
-  color: #a8453d;
+  background: color-mix(in srgb, var(--bad) 14%, var(--card));
+  color: var(--bad);
 }
 
 .transaction-pagination {
@@ -326,7 +326,7 @@
   justify-content: space-between;
   gap: 15px;
   margin-top: 15px;
-  color: #77847f;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -348,7 +348,7 @@
 
 .transaction-demo-note {
   margin: 16px 0 0;
-  color: #8b9692;
+  color: var(--muted);
   font-size: 9px;
   line-height: 1.6;
 }

@@ -50,7 +50,28 @@ export async function listKycApplications(request, response, next) {
       .sort({ submittedAt: -1, updatedAt: -1 })
       .populate('borrower', 'name email phone kycStatus')
       .lean()
-    return response.json({ success: true, data: { applications } })
+    const applicationIds = applications.map((application) => application._id)
+    const documents = applicationIds.length
+      ? await KycDocument.find({ application: { $in: applicationIds } })
+        .select('application type status')
+        .lean()
+      : []
+    const documentsByApplication = new Map()
+    for (const document of documents) {
+      const applicationId = document.application.toString()
+      const current = documentsByApplication.get(applicationId) || []
+      current.push({ _id: document._id, type: document.type, status: document.status })
+      documentsByApplication.set(applicationId, current)
+    }
+    return response.json({
+      success: true,
+      data: {
+        applications: applications.map((application) => ({
+          ...application,
+          documents: documentsByApplication.get(application._id.toString()) || [],
+        })),
+      },
+    })
   } catch (error) {
     return next(error)
   }

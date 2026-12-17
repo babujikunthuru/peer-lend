@@ -39,6 +39,7 @@ const transactionSchema = new mongoose.Schema(
       type: String,
       enum: [
         'FUNDING',
+        'DISBURSEMENT',
         'REPAYMENT',
         'REPAYMENT_RECEIVED',
         'INTEREST',

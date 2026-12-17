@@ -114,6 +114,7 @@ function publicInvestment(investment) {
 
 function marketplaceLoan(loan) {
   const data = publicLoan(loan)
+  if (data.borrower && loan.borrower?.name) data.borrower.name = loan.borrower.name
   const schedule = Number.isFinite(loan.interestRate)
     ? buildRepaymentSchedule(
         loan.amount,
@@ -157,7 +158,10 @@ export async function fundLoan(request, response, next) {
   let committed
   try {
     await session.withTransaction(async () => {
-      const loan = await Loan.findById(request.params.loanId).session(session)
+      const loan = await Loan.findOne({
+        _id: request.params.loanId,
+        seedKey: { $exists: false },
+      }).session(session)
       if (!loan) throw Object.assign(new Error('Loan request not found.'), { statusCode: 404 })
       if (loan.borrower.equals(request.user._id)) {
         throw Object.assign(new Error('You cannot fund your own loan request.'), { statusCode: 403 })
@@ -200,6 +204,7 @@ export async function fundLoan(request, response, next) {
       const updatedLoan = await Loan.findOneAndUpdate(
         {
           _id: loan._id,
+          seedKey: { $exists: false },
           status: { $in: ['APPROVED', 'FUNDING'] },
           remainingAmount: { $gte: amount },
           borrower: { $ne: request.user._id },
@@ -271,6 +276,8 @@ export async function fundLoan(request, response, next) {
         simulated: true,
       }], { session })
 
+      let borrowerWalletBalance = null
+      let disbursementTransaction = null
       if (fullyFunded) {
         const expectedInterest = roundCurrency(schedule.reduce((sum, item) => sum + item.interestAmount, 0))
         await Repayment.insertMany(
@@ -291,6 +298,26 @@ export async function fundLoan(request, response, next) {
           }],
           { session, updatePipeline: true },
         )
+        const borrowerAccount = await User.findByIdAndUpdate(
+          loan.borrower,
+          { $inc: { walletBalance: loan.amount } },
+          { returnDocument: 'after', session },
+        )
+        if (!borrowerAccount) {
+          throw Object.assign(new Error('The borrower account could not receive the funded loan.'), { statusCode: 404 })
+        }
+        const [createdDisbursement] = await Transaction.create([{
+          user: loan.borrower,
+          borrower: loan.borrower,
+          loan: loan._id,
+          amount: loan.amount,
+          type: 'DISBURSEMENT',
+          reference: transactionReference(),
+          status: 'COMPLETED',
+          simulated: true,
+        }], { session })
+        borrowerWalletBalance = roundCurrency(borrowerAccount.walletBalance)
+        disbursementTransaction = createdDisbursement.toObject()
       } else {
         investment.status = 'FUNDING'
         await investment.save({ session })
@@ -300,6 +327,8 @@ export async function fundLoan(request, response, next) {
         loanId: loan._id,
         transaction: transaction.toObject(),
         availableBalance: roundCurrency(account.walletBalance),
+        borrowerWalletBalance,
+        disbursementTransaction,
       }
     })
 
@@ -313,6 +342,12 @@ export async function fundLoan(request, response, next) {
         committed.transaction,
         request.user._id.toString(),
       )
+      if (committed.disbursementTransaction) {
+        request.app.get('io')?.to(`user:${loan.borrower._id}`).emit('walletUpdated', {
+          availableBalance: committed.borrowerWalletBalance,
+          transaction: committed.disbursementTransaction,
+        })
+      }
     } catch (error) {
       console.error(`Funding ${committed.transaction._id} committed, but notifications could not be emitted: ${error.message}`)
     }
@@ -338,7 +373,7 @@ async function getInvestmentRecords(lenderId) {
   return Investment.find({ lender: lenderId })
     .populate({
       path: 'loan',
-      select: 'purpose amount duration repaymentFrequency interestRate status dueDate repaymentStartDate',
+      select: 'purpose amount duration repaymentFrequency interestRate riskGrade status dueDate repaymentStartDate',
       populate: { path: 'borrower', select: 'name kycStatus' },
     })
     .sort({ createdAt: -1 })
@@ -385,6 +420,11 @@ export async function getLenderSummary(request, response, next) {
       result[status] = (result[status] || 0) + 1
       return result
     }, {})
+    const riskGradeDistribution = validInvestments.reduce((result, investment) => {
+      const grade = investment.loan.riskGrade
+      if (['A', 'B', 'C', 'D'].includes(grade)) result[grade] += 1
+      return result
+    }, { A: 0, B: 0, C: 0, D: 0 })
     const monthlyEarnings = await Transaction.aggregate([
       { $match: { user: request.user._id, type: 'INTEREST', status: 'COMPLETED' } },
       {
@@ -412,6 +452,7 @@ export async function getLenderSummary(request, response, next) {
           availableBalance: roundCurrency(account?.walletBalance || 0),
         },
         portfolio,
+        riskGradeDistribution,
         monthlyEarnings,
         investments: validInvestments.slice(0, 8).map(publicInvestment),
       },
@@ -427,6 +468,7 @@ export async function getLenderRequests(request, response, next) {
 
   try {
     const filter = {
+      seedKey: { $exists: false },
       status: { $in: lenderReviewStatuses },
       borrower: { $ne: request.user._id },
     }
@@ -465,6 +507,7 @@ export async function getLenderRequestDetails(request, response, next) {
   try {
     const loan = await Loan.findOne({
       _id: request.params.loanId,
+      seedKey: { $exists: false },
       status: { $in: lenderReviewStatuses },
       borrower: { $ne: request.user._id },
     })
@@ -508,6 +551,7 @@ export async function requestLoanCorrections(request, response, next) {
   try {
     const loan = await Loan.findOne({
       _id: request.params.loanId,
+      seedKey: { $exists: false },
       status: { $in: lenderReviewStatuses },
       borrower: { $ne: request.user._id },
     }).populate('borrower', 'name email')
@@ -591,6 +635,7 @@ export async function reviewLenderRequest(request, response, next) {
   try {
     const loan = await Loan.findOne({
       _id: request.params.loanId,
+      seedKey: { $exists: false },
       status: { $in: lenderReviewStatuses },
       borrower: { $ne: request.user._id },
     }).populate('borrower', 'name email')
@@ -714,6 +759,7 @@ export async function downloadLenderRequestDocument(request, response, next) {
   try {
     const loan = await Loan.findOne({
       _id: request.params.loanId,
+      seedKey: { $exists: false },
       status: { $in: lenderReviewStatuses },
       borrower: { $ne: request.user._id },
     }).select('borrower kycApplication')
@@ -774,6 +820,7 @@ export async function getMarketplace(request, response, next) {
 
   try {
     const query = {
+      seedKey: { $exists: false },
       status: { $in: ['APPROVED', 'FUNDING'] },
       remainingAmount: { $gt: 0 },
       borrower: { $ne: request.user._id },
@@ -861,6 +908,7 @@ export async function getMarketplaceLoanDetails(request, response, next) {
   try {
     const loan = await Loan.findOne({
       _id: request.params.loanId,
+      seedKey: { $exists: false },
       status: { $in: ['APPROVED', 'FUNDING'] },
       remainingAmount: { $gt: 0 },
       borrower: { $ne: request.user._id },

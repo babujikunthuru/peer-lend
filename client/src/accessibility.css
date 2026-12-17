@@ -14,37 +14,37 @@
 
 .dashboard-user-copy span,
 .dashboard-transactions-link {
-  color: #d1fae5 !important;
+  color: var(--muted) !important;
   opacity: 1 !important;
 }
 
 .lender-live-heading h1 {
-  color: #f1f5f9 !important;
+  color: var(--text) !important;
 }
 
 .lender-live-page .section-eyebrow {
-  color: #4ade80 !important;
+  color: var(--muted) !important;
 }
 
 .lender-live-heading > div > p:last-child,
 .lender-live-wallet-note {
-  color: #d1d5db !important;
+  color: var(--muted) !important;
 }
 
 .lender-live-stat-grid article > span,
 .lender-investment-list article > div:first-child > span,
 .lender-investment-amounts span {
-  color: #52635c !important;
+  color: var(--text) !important;
 }
 
 .lender-live-card h2,
 .lender-live-empty h3,
 .lender-live-empty p {
-  color: #0f172a;
+  color: var(--text);
 }
 
 .admin-heading > div > p {
-  color: #166534 !important;
+  color: var(--muted) !important;
 }
 
 .admin-stat-grid article span,
@@ -54,45 +54,45 @@
 .admin-transaction-filters label,
 .admin-table-wrap th,
 .admin-loading {
-  color: #465a50 !important;
+  color: var(--text) !important;
 }
 
 .auth-aside-copy > p:last-child,
 .auth-aside-foot {
-  color: #d3e2da !important;
+  color: var(--hero-text) !important;
   opacity: 1 !important;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #52635c !important;
+  color: var(--text) !important;
   opacity: 1 !important;
 }
 
 .admin-table-wrap th {
-  color: #334155 !important;
+  color: var(--muted) !important;
 }
 
 .loan-app-page .auth-field label,
 .marketplace-page .auth-field label,
 .transaction-page .auth-field label {
-  color: #e2eee7 !important;
+  color: var(--text) !important;
 }
 
 .loan-app-page input::placeholder,
 .loan-app-page textarea::placeholder,
 .marketplace-page input::placeholder,
 .transaction-page input::placeholder {
-  color: #b7d0c1 !important;
+  color: var(--muted) !important;
 }
 
 .transaction-table th {
-  color: #d3e2da !important;
+  color: var(--muted) !important;
 }
 
 .auth-notice {
-  background: #eff8f1;
-  color: #14532d;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .auth-error {
@@ -101,7 +101,7 @@ textarea::placeholder {
 }
 
 .auth-success {
-  border: 1px solid #bbf7d0;
+  border: 1px solid var(--ok);
   background: var(--success-background);
   color: var(--success-text);
 }
@@ -126,7 +126,7 @@ textarea::placeholder {
 
 .marketplace-page .marketplace-heading > div > p:last-child,
 .marketplace-page .marketplace-data-filters label {
-  color: var(--text-on-dark) !important;
+  color: var(--text) !important;
   opacity: 1 !important;
 }
 
@@ -136,6 +136,6 @@ textarea::placeholder {
 }
 
 .marketplace-page .marketplace-data-filters input::placeholder {
-  color: #52635c !important;
+  color: var(--text) !important;
   opacity: 1 !important;
 }

@@ -5,6 +5,7 @@ import AuthMessage from '../components/AuthMessage.jsx'
 import NotificationBell from '../components/NotificationBell.jsx'
 import useAuth from '../hooks/useAuth.js'
 import { getApiErrorMessage, kycApi, loanApi } from '../services/api.js'
+import { validateLoanApplicationSignature } from '../utils/loanApplicationSignature.js'
 import './LoanApplicationPage.css'
 
 const categories = [
@@ -47,6 +48,8 @@ function LoanApplicationPage() {
   const [supportFile, setSupportFile] = useState(null)
   const [typedName, setTypedName] = useState('')
   const [esignConsent, setEsignConsent] = useState(false)
+  const [signatureError, setSignatureError] = useState('')
+  const [consentError, setConsentError] = useState('')
   const [scheduleBaseDate] = useState(() => new Date())
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -154,6 +157,18 @@ function LoanApplicationPage() {
     return loan
   }
 
+  async function refreshKycIfRequired(requestError) {
+    if (requestError.response?.data?.code !== 'KYC_REQUIRED') return false
+    try {
+      const { data } = await kycApi.getMine()
+      setKyc(data.data.application)
+      setError('Your KYC application is no longer submitted. Submit it again before continuing with this loan.')
+    } catch (refreshError) {
+      setError(getApiErrorMessage(refreshError, 'Your KYC status could not be refreshed. Please reload and try again.'))
+    }
+    return true
+  }
+
   async function saveAndExit() {
     setBusy(true)
     setError('')
@@ -161,7 +176,9 @@ function LoanApplicationPage() {
       await saveDraft()
       navigate('/borrower/dashboard')
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Could not save your loan application draft.'))
+      if (!await refreshKycIfRequired(requestError)) {
+        setError(getApiErrorMessage(requestError, 'Could not save your loan application draft.'))
+      }
     } finally {
       setBusy(false)
     }
@@ -179,7 +196,9 @@ function LoanApplicationPage() {
       await saveDraft()
       setStep(2)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Could not save your application details.'))
+      if (!await refreshKycIfRequired(requestError)) {
+        setError(getApiErrorMessage(requestError, 'Could not save your application details.'))
+      }
     } finally {
       setBusy(false)
     }
@@ -202,6 +221,7 @@ function LoanApplicationPage() {
   }
 
   async function submitApplication() {
+    setError('')
     const validationMessage = validateDetails()
     if (validationMessage) {
       setError(validationMessage)
@@ -213,19 +233,34 @@ function LoanApplicationPage() {
       setStep(2)
       return
     }
-    if (!esignConsent || typedName.trim().toLowerCase() !== user.name.trim().toLowerCase()) {
-      setError('Type your full account name and accept the electronic signature declaration.')
+    const signatureValidation = validateLoanApplicationSignature({
+      typedName,
+      accountName: user.name,
+      consentAccepted: esignConsent,
+    })
+    setSignatureError(signatureValidation.signatureError)
+    setConsentError(signatureValidation.consentError)
+    if (signatureValidation.signatureError || signatureValidation.consentError) {
       return
     }
     setBusy(true)
-    setError('')
     try {
       const draft = draftId ? { _id: draftId } : await saveDraft()
-      const { data } = await loanApi.submitDraft(draft._id, { ...values, esignConsent, typedName })
+      const { data } = await loanApi.submitDraft(draft._id, {
+        ...values,
+        esignConsent,
+        typedName,
+      })
       setNotice(`Application ${data.data.loan.applicationNumber} submitted for review.`)
       window.setTimeout(() => navigate('/my-loans'), 900)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Could not submit your loan application.'))
+      const fieldErrors = requestError.response?.data?.errors
+      if (fieldErrors?.typedName || fieldErrors?.esignConsent) {
+        setSignatureError(fieldErrors.typedName || '')
+        setConsentError(fieldErrors.esignConsent || '')
+      } else if (!await refreshKycIfRequired(requestError)) {
+        setError(getApiErrorMessage(requestError, 'Could not submit your loan application.'))
+      }
     } finally {
       setBusy(false)
     }
@@ -319,8 +354,37 @@ function LoanApplicationPage() {
                   <div><dt>Repayment account</dt><dd>{kyc?.bank?.accountNumberMasked || 'Verified account on file'}</dd></div>
                   <div><dt>Risk assessment</dt><dd>Calculated by the server on submission</dd></div>
                 </dl>
-                <label className="auth-field loan-esign-name"><span>Type your full account name as electronic signature</span><input value={typedName} onChange={(event) => setTypedName(event.target.value)} autoComplete="name" /></label>
-                <label className="loan-esign-check"><input type="checkbox" checked={esignConsent} onChange={(event) => setEsignConsent(event.target.checked)} /><span>I authorize PeerLend to submit this application for admin review and confirm the details are accurate.</span></label>
+                <label className="auth-field loan-esign-name">
+                  <span>Type your full account name as electronic signature: <strong>{user.name}</strong></span>
+                  <input
+                    value={typedName}
+                    onChange={(event) => {
+                      setTypedName(event.target.value)
+                      setSignatureError('')
+                      setError('')
+                    }}
+                    autoComplete="name"
+                    placeholder={user.name}
+                    aria-invalid={Boolean(signatureError)}
+                    aria-describedby={signatureError ? 'loan-signature-error' : undefined}
+                  />
+                  {signatureError && <span className="loan-esign-field-error" id="loan-signature-error" role="alert">{signatureError}</span>}
+                </label>
+                <label className="loan-esign-check">
+                  <input
+                    type="checkbox"
+                    checked={esignConsent}
+                    onChange={(event) => {
+                      setEsignConsent(event.currentTarget.checked)
+                      setConsentError('')
+                      setError('')
+                    }}
+                    aria-invalid={Boolean(consentError)}
+                    aria-describedby={consentError ? 'loan-consent-error' : undefined}
+                  />
+                  <span>I authorize PeerLend to submit this application for admin review and confirm the details are accurate.</span>
+                </label>
+                {consentError && <p className="loan-esign-field-error loan-consent-error" id="loan-consent-error" role="alert">{consentError}</p>}
               </div>
             )}
             <div className="loan-wizard-actions">

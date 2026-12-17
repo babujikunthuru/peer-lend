@@ -2,19 +2,22 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AppBottomNav from '../components/AppBottomNav.jsx'
 import AuthMessage from '../components/AuthMessage.jsx'
+import { Badge, Card, DataTable, ProgressBar } from '../components/DashboardPrimitives.jsx'
 import { Logo } from '../components/Brand.jsx'
 import NotificationBell from '../components/NotificationBell.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
+import {
+  formatRepaymentFrequency,
+  getRepaymentScheduleError,
+  normalizeLoanStatus,
+  parseBorrowerLoans,
+} from '../utils/borrowerDashboardData.js'
+import { calculateMonthlyPayment } from '../utils/loanCalculations.js'
+import formatINR from '../utils/formatCurrency.js'
 import { getApiErrorMessage, kycApi, loanApi, notificationApi, transactionApi } from '../services/api.js'
 import './BorrowerDashboard.css'
 import './BorrowerKyc.css'
-
-const currencyFormatter = new Intl.NumberFormat(undefined, {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 2,
-})
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
@@ -61,7 +64,7 @@ const translations = {
 }
 
 function formatCurrency(value) {
-  return currencyFormatter.format(Number.isFinite(Number(value)) ? Number(value) : 0)
+  return formatINR(value)
 }
 
 function formatDate(value) {
@@ -70,20 +73,22 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? 'Not scheduled' : dateFormatter.format(date)
 }
 
-function readableFrequency(value = '') {
-  return value.toLowerCase().replace('biweekly', 'every two weeks')
+function LoanStatus({ status }) {
+  const normalized = normalizeLoanStatus(status)?.toLowerCase() || 'unknown'
+  const label = normalized === 'unknown' ? 'Status unavailable' : normalized
+  return <span className={`loan-status status-${normalized}`}>{label}</span>
 }
 
-function LoanStatus({ status = 'PENDING' }) {
-  const normalized = status.toLowerCase()
-  return <span className={`loan-status status-${normalized}`}>{normalized}</span>
-}
-
-function ApplicationTimeline({ status = 'SUBMITTED', history = [] }) {
+function ApplicationTimeline({ status, history = [] }) {
   const stages = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'FUNDING', 'FUNDED', 'ACTIVE', 'REPAID']
-  const normalized = status === 'PENDING' ? 'SUBMITTED'
-    : ['COMPLETED', 'REPAID'].includes(status) ? 'REPAID'
-      : status
+  const loanStatus = normalizeLoanStatus(status)
+  const statusHistory = Array.isArray(history)
+    ? history.filter((entry) => entry && typeof entry === 'object')
+    : []
+  if (!loanStatus) return <p className="borrower-application-notice" role="status">Loan status is not available yet.</p>
+  const normalized = loanStatus === 'PENDING' ? 'SUBMITTED'
+    : ['COMPLETED', 'REPAID'].includes(loanStatus) ? 'REPAID'
+      : loanStatus
   if (normalized === 'DRAFT') return <p className="borrower-application-notice">Draft saved · continue your application to submit it.</p>
   if (['REJECTED', 'MORE_INFO_REQUIRED', 'DEFAULTED'].includes(normalized)) {
     const label = normalized === 'REJECTED'
@@ -92,7 +97,7 @@ function ApplicationTimeline({ status = 'SUBMITTED', history = [] }) {
     return (
       <>
         <p className="borrower-application-notice">{label}</p>
-        {history.length > 0 && <StatusHistory history={history} />}
+        {statusHistory.length > 0 && <StatusHistory history={statusHistory} />}
       </>
     )
   }
@@ -104,7 +109,7 @@ function ApplicationTimeline({ status = 'SUBMITTED', history = [] }) {
           <li className={index === activeIndex ? 'is-current' : 'is-complete'} key={stage}>{stage === 'UNDER_REVIEW' ? 'lender review' : stage.replaceAll('_', ' ').toLowerCase()}</li>
         ))}
       </ol>
-      {history.length > 0 && <StatusHistory history={history} />}
+      {statusHistory.length > 0 && <StatusHistory history={statusHistory} />}
     </>
   )
 }
@@ -160,8 +165,14 @@ function BorrowerDashboardPage() {
   const [loans, setLoans] = useState([])
   const [loansLoading, setLoansLoading] = useState(true)
   const [loansError, setLoansError] = useState('')
+  const [repaymentScheduleData, setRepaymentScheduleData] = useState({ loanId: '', items: [] })
+  const [repaymentScheduleIssue, setRepaymentScheduleIssue] = useState(null)
+  const [calculatorAmount, setCalculatorAmount] = useState(100000)
+  const [calculatorRate, setCalculatorRate] = useState(12)
+  const [calculatorTenure, setCalculatorTenure] = useState(12)
   const [kycSummary, setKycSummary] = useState(null)
   const [kycLoading, setKycLoading] = useState(true)
+  const [kycError, setKycError] = useState('')
   const [contactVerification, setContactVerification] = useState({ emailVerified: false, phoneVerified: false })
   const [documentPreview, setDocumentPreview] = useState(null)
   const [documentError, setDocumentError] = useState('')
@@ -201,6 +212,14 @@ function BorrowerDashboardPage() {
     loanUpdated: applyLoanUpdate,
     loanFunded: applyLoanUpdate,
     repaymentMade: applyLoanUpdate,
+    walletUpdated: ({ transaction }) => {
+      if (activeSection !== 'transactions' || !transaction?._id) return
+      setTransactions((current) => (
+        current.some((item) => item._id === transaction._id)
+          ? current
+          : [transaction, ...current].slice(0, 50)
+      ))
+    },
     kycStatusChanged: (event) => {
       setKycSummary((current) => current ? {
         ...current,
@@ -230,10 +249,26 @@ function BorrowerDashboardPage() {
     kycApi.getMine()
       .then(({ data }) => {
         if (!active) return
-        setKycSummary(data.data.application)
-        setContactVerification(data.data.contactVerification)
+        const verification = data.data?.contactVerification
+        if (!verification || typeof verification !== 'object' || Array.isArray(verification)) {
+          throw new TypeError('The server returned incomplete KYC verification data.')
+        }
+        setKycSummary(data.data.application || null)
+        setContactVerification({
+          emailVerified: Boolean(verification.emailVerified),
+          phoneVerified: Boolean(verification.phoneVerified || verification.mobileVerified),
+        })
+        setKycError('')
       })
-      .catch(() => { if (active) setKycSummary({ status: user.kycStatus || 'NOT_STARTED', loadFailed: true }) })
+      .catch((requestError) => {
+        if (!active) return
+        setKycSummary({ status: user.kycStatus || 'NOT_STARTED', loadFailed: true })
+        setContactVerification({ emailVerified: false, phoneVerified: false })
+        setKycError(getApiErrorMessage(
+          requestError,
+          requestError instanceof TypeError ? requestError.message : 'KYC status is unavailable.',
+        ))
+      })
       .finally(() => { if (active) setKycLoading(false) })
     return () => { active = false }
   }, [user.kycStatus])
@@ -250,11 +285,11 @@ function BorrowerDashboardPage() {
     setLoansLoading(true)
     try {
       const { data } = await loanApi.getMine()
-      setLoans(data.data.loans)
+      setLoans(parseBorrowerLoans(data))
     } catch (requestError) {
       setLoansError(getApiErrorMessage(
         requestError,
-        'We couldn’t load your loan records. Please try again.',
+        requestError instanceof TypeError ? requestError.message : 'We couldn’t load your loan records. Please try again.',
       ))
     } finally {
       setLoansLoading(false)
@@ -266,13 +301,13 @@ function BorrowerDashboardPage() {
 
     loanApi.getMine()
       .then(({ data }) => {
-        if (active) setLoans(data.data.loans)
+        if (active) setLoans(parseBorrowerLoans(data))
       })
       .catch((requestError) => {
         if (active) {
           setLoansError(getApiErrorMessage(
             requestError,
-            'We couldn’t load your loan records. Please try again.',
+            requestError instanceof TypeError ? requestError.message : 'We couldn’t load your loan records. Please try again.',
           ))
         }
       })
@@ -334,11 +369,50 @@ function BorrowerDashboardPage() {
   }, [loans, search, statusFilter])
 
   const activeLoans = loans.filter((loan) => ['FUNDED', 'ACTIVE', 'OVERDUE', 'DEFAULTED'].includes(loan.status))
+  const activeLoan = loans.find((loan) => ['FUNDED', 'ACTIVE', 'OVERDUE'].includes(loan.status))
+    || loans.find((loan) => ['APPROVED', 'FUNDING'].includes(loan.status))
+    || null
   const outstandingPrincipal = activeLoans.reduce(
     (total, loan) => total + Math.max(0, Number(loan.amount) - (Number(loan.paidAmount) || 0)),
     0,
   )
   const completedLoans = loans.filter((loan) => loan.status === 'COMPLETED').length
+  const calculatorEmi = calculateMonthlyPayment(calculatorAmount, calculatorRate, calculatorTenure)
+  const firstName = typeof user.name === 'string' ? user.name.trim().split(/\s+/)[0] : ''
+  const repayableStatus = ['FUNDED', 'ACTIVE', 'OVERDUE'].includes(activeLoan?.status)
+  const hasCurrentSchedule = repayableStatus && repaymentScheduleData.loanId === activeLoan?._id
+  const repaymentSchedule = hasCurrentSchedule ? repaymentScheduleData.items : []
+  const repaymentScheduleError = getRepaymentScheduleError(repaymentScheduleIssue, activeLoan?._id)
+  const repaymentScheduleLoading = Boolean(
+    repayableStatus
+    && activeLoan?._id
+    && !hasCurrentSchedule
+    && !repaymentScheduleError,
+  )
+
+  useEffect(() => {
+    if (!activeLoan?._id || !repayableStatus) return undefined
+
+    let active = true
+    const loanId = activeLoan._id
+    loanApi.getRepayments(loanId)
+      .then(({ data }) => {
+        if (active) {
+          setRepaymentScheduleData({ loanId, items: data.data.schedule || [] })
+          setRepaymentScheduleIssue(null)
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setRepaymentScheduleIssue({
+            loanId,
+            message: getApiErrorMessage(requestError, 'Could not load the repayment schedule.'),
+          })
+        }
+      })
+
+    return () => { active = false }
+  }, [activeLoan?._id, repayableStatus])
 
   function handleLogout() {
     logout()
@@ -389,13 +463,38 @@ function BorrowerDashboardPage() {
     const recentLoans = [...loans]
       .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
       .slice(0, 3)
+    const trackerLoan = activeLoan || recentLoans[0]
+    const trustLoan = activeLoan || loans.find((loan) => loan.riskScore != null) || null
+    const loanStages = ['Applied', 'Verified', 'Funded', 'Repaying']
+    const isKycVerified = kycSummary?.status === 'VERIFIED'
+    const isLoanFunded = ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED', 'REPAID'].includes(trackerLoan?.status)
+    const hasStartedRepayment = repaymentSchedule.some((item) => Number(item.paidAmount) > 0)
+      || ['ACTIVE', 'OVERDUE', 'COMPLETED', 'REPAID'].includes(trackerLoan?.status)
+    const stageIndex = !trackerLoan ? -1
+      : hasStartedRepayment ? 3
+        : isLoanFunded ? 2
+          : isKycVerified ? 1
+            : 0
+    const scheduleTotal = repaymentSchedule.reduce((total, item) => total + Number(item.amount || 0), 0)
+    const repaidTotal = repaymentSchedule.length
+      ? repaymentSchedule.reduce((total, item) => total + Number(item.paidAmount || 0), 0)
+      : Number(activeLoan?.paidAmount || 0)
+    const repaymentTotal = scheduleTotal || Number(activeLoan?.amount || 0)
+    const repaymentProgress = repaymentTotal > 0
+      ? Math.min(100, Math.max(0, repaidTotal / repaymentTotal * 100))
+      : 0
+    const unpaidInstallments = repaymentSchedule.filter((item) => item.status !== 'PAID').length
+    const trustScore = Number.isFinite(Number(trustLoan?.riskScore)) && trustLoan?.riskScore != null
+      ? Number(trustLoan.riskScore)
+      : null
+    const scoreProgress = trustScore == null ? 0 : Math.min(100, Math.max(0, (trustScore - 300) / 6))
 
     return (
       <>
         <section className="borrower-welcome-card">
           <div className="borrower-welcome-copy">
             <p className="section-eyebrow">{t.dashboard}</p>
-            <h1>{user.name.split(' ')[0]}, {language === 'te' ? 'నమస్కారం.' : 'welcome back.'}</h1>
+            <h1>{firstName ? `${firstName}, ` : ''}{language === 'te' ? 'నమస్కారం.' : 'welcome back.'}</h1>
             <p>{t.welcome}</p>
             <div className="borrower-welcome-actions">
               {createRequestLink}
@@ -420,6 +519,7 @@ function BorrowerDashboardPage() {
               : kycSummary?.status === 'SUBMITTED' || kycSummary?.status === 'UNDER_REVIEW'
                 ? 'Your KYC is under review. You can submit a loan request while review continues; administrator approval requires verified KYC.'
                 : kycSummary?.reviewReason || 'Complete identity verification before applying for your first loan.'}</p>
+            {kycError && <p role="alert">{kycError}</p>}
             {kycSummary?.requiredFixes?.length > 0 && <ul>{kycSummary.requiredFixes.map((item) => <li key={item}>{item}</li>)}</ul>}
             <ul className="borrower-kyc-checklist" aria-label="KYC completion checklist">
               {kycChecklist.map(([label, complete]) => (
@@ -442,32 +542,131 @@ function BorrowerDashboardPage() {
           )}
         </section>
 
-        <section className="borrower-stat-grid" aria-label="Your loan account summary">
-          <article className="borrower-stat-card">
-            <span className="borrower-stat-icon">▤</span>
-            <span>Loan applications</span>
-            <strong>{loansLoading ? '—' : loans.length}</strong>
-            <small>Saved loan requests</small>
-          </article>
-          <article className="borrower-stat-card">
-            <span className="borrower-stat-icon">◉</span>
-            <span>Active loan accounts</span>
-            <strong>{loansLoading ? '—' : activeLoans.length}</strong>
-            <small>Funded, active, overdue, or defaulted</small>
-          </article>
-          <article className="borrower-stat-card">
-            <span className="borrower-stat-icon">↻</span>
-            <span>Outstanding principal</span>
-            <strong>{loansLoading ? '—' : formatCurrency(outstandingPrincipal)}</strong>
-            <small>From your active loan records</small>
-          </article>
-          <article className="borrower-stat-card">
-            <span className="borrower-stat-icon">✓</span>
-            <span>Completed loans</span>
-            <strong>{loansLoading ? '—' : completedLoans}</strong>
-            <small>Recorded as fully repaid</small>
-          </article>
-        </section>
+        <div className="role-dashboard-two-col borrower-dashboard-loan-row">
+          <Card as="section" className="role-dashboard-panel borrower-active-loan-card">
+            <div className="role-dashboard-section-heading">
+              <div><p className="section-eyebrow">Loan account</p><h2>Active loan</h2></div>
+              {activeLoan && <Badge value={activeLoan.status} />}
+            </div>
+            {loansLoading ? <p role="status">Loading your loan account…</p> : activeLoan ? (
+              <>
+                <p className="borrower-loan-id">
+                  Loan ID · {activeLoan._id.slice(-8)}
+                  {activeLoan.applicationNumber && ` · ${activeLoan.applicationNumber}`}
+                </p>
+                <strong className="borrower-loan-amount">{formatCurrency(activeLoan.amount)}</strong>
+                <div className="borrower-loan-repaid-line">
+                  <span>Repaid {formatCurrency(repaidTotal)}</span>
+                  <span>of {formatCurrency(repaymentTotal)}</span>
+                </div>
+                <ProgressBar value={repaymentProgress} label="Loan repayment progress" />
+                <div className="borrower-dashboard-loan-facts">
+                  <div><span>Next EMI</span><strong>{activeLoan.nextEmiAmount ? formatCurrency(activeLoan.nextEmiAmount) : 'Not scheduled'}</strong></div>
+                  <div><span>Due date</span><strong>{formatDate(activeLoan.nextEmiDueDate)}</strong></div>
+                  <div><span>Interest rate</span><strong>{Number(activeLoan.interestRate ?? activeLoan.preferredInterestRate ?? 0).toFixed(2)}% p.a.</strong></div>
+                  <div>
+                    <span>Tenure left</span>
+                    <strong>{repaymentSchedule.length ? `${unpaidInstallments} installments` : repayableStatus ? 'Schedule unavailable' : 'Starts after funding'}</strong>
+                  </div>
+                </div>
+                {repaymentScheduleError && <AuthMessage>{repaymentScheduleError}</AuthMessage>}
+                <Link
+                  className="ui-button ui-button--primary borrower-pay-emi"
+                  to={repayableStatus ? `/loans/${activeLoan._id}/repayments` : '/borrower?section=repayments'}
+                >
+                  Pay EMI now
+                </Link>
+              </>
+            ) : (
+              <div className="role-dashboard-empty">
+                <p>No active loan account is available yet.</p>
+                <Link to="/loans/new">Apply for a loan →</Link>
+              </div>
+            )}
+          </Card>
+          <Card as="section" className="role-dashboard-panel borrower-trust-card">
+            <p className="section-eyebrow">Account health</p>
+            <h2>Trust score</h2>
+            <strong className="borrower-trust-score">{trustScore ?? '—'}</strong>
+            <p>{trustScore == null ? 'No loan risk score is available yet.' : 'Based on the saved loan risk assessment.'}</p>
+            <Badge kind="grade" value={trustLoan?.riskGrade || 'UNRATED'} />
+            <ProgressBar value={scoreProgress} label="Risk score progress from 300 to 900" />
+            <span className={`borrower-kyc-trust${isKycVerified ? ' is-verified' : ''}`}>
+              {isKycVerified ? 'KYC Verified ✓' : `KYC ${String(kycSummary?.status || user.kycStatus || 'NOT_STARTED').replaceAll('_', ' ')}`}
+            </span>
+          </Card>
+        </div>
+
+        <Card as="section" className="role-dashboard-panel borrower-status-tracker">
+          <div className="role-dashboard-section-heading">
+          <div><p className="section-eyebrow">Your latest request</p><h2>Loan request status</h2></div>
+          {trackerLoan && <Badge value={trackerLoan.status} />}
+          </div>
+          <div className="borrower-stage-track">
+            {loanStages.map((stage, index) => (
+              <div className={index <= stageIndex ? 'is-complete' : ''} key={stage}>
+                <span aria-hidden="true">{index < stageIndex ? '✓' : index + 1}</span>
+                <strong>{stage}</strong>
+              </div>
+            ))}
+          </div>
+          <ProgressBar value={stageIndex < 0 ? 0 : ((stageIndex + 1) / loanStages.length) * 100} label="Loan request progress" />
+          {trackerLoan?.status === 'REJECTED' && <p className="role-dashboard-note">This request was rejected. See My applications for the administrator’s recorded reason.</p>}
+        </Card>
+
+        <div className="role-dashboard-two-col borrower-dashboard-tools">
+          <Card as="section" className="role-dashboard-panel">
+            <div className="role-dashboard-section-heading">
+              <div><p className="section-eyebrow">Due dates & payment status</p><h2>Repayment schedule</h2></div>
+              {activeLoan && <Link to={`/loans/${activeLoan._id}/repayments`}>Full schedule →</Link>}
+            </div>
+            {repaymentScheduleError && <AuthMessage>{repaymentScheduleError}</AuthMessage>}
+            {repaymentScheduleLoading ? <p role="status">Loading repayment schedule…</p> : (
+              <DataTable
+                ariaLabel="Borrower repayment schedule"
+                columns={[
+                  { key: 'dueDate', header: 'Due date', render: (item) => formatDate(item.dueDate) },
+                  { key: 'amount', header: 'EMI', render: (item) => formatCurrency(item.amount) },
+                  {
+                    key: 'status',
+                    header: 'Status',
+                    render: (item) => <Badge value={item.status === 'PAID' ? 'Paid' : item.status === 'OVERDUE' ? 'Overdue' : 'Upcoming'} />,
+                  },
+                ]}
+                rows={repaymentSchedule}
+                emptyMessage="No repayment schedule is available for this account yet."
+              />
+            )}
+          </Card>
+          <Card as="section" className="role-dashboard-panel borrower-emi-calculator">
+            <div className="role-dashboard-section-heading">
+              <div><p className="section-eyebrow">Plan your monthly payment</p><h2>EMI calculator</h2></div>
+            </div>
+            <label>
+              <span>Loan amount <strong>{formatCurrency(calculatorAmount)}</strong></span>
+              <input type="range" min="10000" max="500000" step="10000" value={calculatorAmount} onChange={(event) => setCalculatorAmount(Number(event.target.value))} />
+            </label>
+            <label>
+              <span>Annual interest rate <strong>{calculatorRate}%</strong></span>
+              <input type="range" min="8" max="24" step="0.25" value={calculatorRate} onChange={(event) => setCalculatorRate(Number(event.target.value))} />
+            </label>
+            <label>
+              <span>Tenure <strong>{calculatorTenure} months</strong></span>
+              <input type="range" min="3" max="36" step="1" value={calculatorTenure} onChange={(event) => setCalculatorTenure(Number(event.target.value))} />
+            </label>
+            <div className="borrower-emi-result">
+              <span>Estimated monthly EMI</span>
+              <strong>{calculatorEmi == null ? '—' : formatCurrency(calculatorEmi)}</strong>
+              <small>Estimate uses the standard reducing-balance EMI formula.</small>
+            </div>
+          </Card>
+        </div>
+        <div className="borrower-summary-metrics" aria-label="Loan account summary">
+          <span>{loansLoading ? 'Loading applications…' : `${loans.length} loan applications`}</span>
+          <span>{loansLoading ? '—' : `${activeLoans.length} active accounts`}</span>
+          <span>{loansLoading ? '—' : `Outstanding principal ${formatCurrency(outstandingPrincipal)}`}</span>
+          <span>{loansLoading ? '—' : `${completedLoans} completed loans`}</span>
+        </div>
 
         {loansError && (
           <div className="borrower-panel borrower-load-error">
@@ -606,10 +805,12 @@ function BorrowerDashboardPage() {
                   <div className="borrower-application-meta">
                     <span>Requested <strong>{formatCurrency(loan.amount)}</strong></span>
                     <span>{loan.duration} months</span>
-                    <span>{readableFrequency(loan.repaymentFrequency)}</span>
+                    <span>{formatRepaymentFrequency(loan.repaymentFrequency)}</span>
                     <span>APR {Number(loan.interestRate ?? loan.preferredInterestRate ?? 0).toFixed(2)}%</span>
                     <span>{loan.status === 'DRAFT' ? 'Created' : 'Submitted'} {formatDate(
-                      loan.statusHistory?.find((item) => item.toStatus === 'SUBMITTED')?.createdAt || loan.createdAt,
+                      (Array.isArray(loan.statusHistory)
+                        ? loan.statusHistory.find((item) => item.toStatus === 'SUBMITTED')?.createdAt
+                        : null) || loan.createdAt,
                     )}</span>
                   </div>
                   {loan.status === 'MORE_INFO_REQUIRED' && (
@@ -628,7 +829,7 @@ function BorrowerDashboardPage() {
                     <div className="borrower-application-details-grid">
                       <section>
                         <h3>Request</h3>
-                        <p>{loan.purposeCategory?.replaceAll('_', ' ') || 'Purpose not specified'} · {loan.duration} months · {loan.repaymentFrequency?.toLowerCase()}</p>
+                        <p>{loan.purposeCategory?.replaceAll('_', ' ') || 'Purpose not specified'} · {loan.duration} months · {formatRepaymentFrequency(loan.repaymentFrequency)}</p>
                         <p>Requested APR {Number(loan.preferredInterestRate || 0).toFixed(2)}%{loan.interestRate != null ? ` · Approved APR ${Number(loan.interestRate).toFixed(2)}%` : ''}</p>
                       </section>
                       <section>
@@ -714,22 +915,26 @@ function BorrowerDashboardPage() {
   }
 
   function renderAccount() {
-    const accounts = loans.filter((loan) => ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED', 'DEFAULTED'].includes(loan.status))
+    const accounts = loans.filter((loan) => ['APPROVED', 'FUNDING', 'FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED', 'REPAID', 'DEFAULTED'].includes(loan.status))
     return (
       <>
-        <PageHeading eyebrow="Saved loan records" title={t.account} description="Your funded loan accounts and principal repayment progress." />
+        <PageHeading eyebrow="Saved loan records" title={t.account} description="Track approved loan funding, your EMI schedule, and repayment progress." />
         <section className="borrower-panel">
           {loansLoading ? <div className="borrower-skeleton-list" role="status" aria-label="Loading loan accounts"><span /><span /><span /></div> : accounts.length === 0 ? (
-            <EmptyState title="No funded loan accounts yet">
-              When a loan is fully funded, its account and repayment progress will be shown here. Requests that are not funded remain in My applications.
+            <EmptyState title="No approved loan accounts yet">
+              Approved loans will appear here while they are being funded. EMI and repayment controls become available after a loan is fully funded.
             </EmptyState>
           ) : (
             <div className="borrower-account-list">
               {accounts.map((loan) => {
+                const awaitingFunding = ['APPROVED', 'FUNDING'].includes(loan.status)
                 const paid = Number(loan.paidAmount) || 0
                 const amount = Number(loan.amount) || 0
                 const remaining = Math.max(0, amount - paid)
                 const progress = amount > 0 ? Math.min(100, Math.round((paid / amount) * 100)) : 0
+                const fundingProgress = amount > 0
+                  ? Math.min(100, Math.round((Number(loan.fundedAmount || 0) / amount) * 100))
+                  : 0
                 return (
                   <article className="borrower-account-card" key={loan._id}>
                     <div className="borrower-account-top">
@@ -738,15 +943,35 @@ function BorrowerDashboardPage() {
                     </div>
                     <div className="borrower-account-values">
                       <div><span>Original principal</span><strong>{formatCurrency(amount)}</strong></div>
-                      <div><span>Recorded paid</span><strong>{formatCurrency(paid)}</strong></div>
-                      <div><span>Remaining principal</span><strong>{formatCurrency(remaining)}</strong></div>
+                      {awaitingFunding ? (
+                        <>
+                          <div><span>Funded so far</span><strong>{formatCurrency(loan.fundedAmount || 0)}</strong></div>
+                          <div><span>Funding remaining</span><strong>{formatCurrency(loan.remainingAmount ?? amount)}</strong></div>
+                        </>
+                      ) : (
+                        <>
+                          <div><span>Principal repaid</span><strong>{formatCurrency(paid)}</strong></div>
+                          <div><span>Remaining principal</span><strong>{formatCurrency(remaining)}</strong></div>
+                          <div><span>Scheduled EMI</span><strong>{loan.emiAmount ? formatCurrency(loan.emiAmount) : 'Schedule pending'}</strong></div>
+                          <div><span>Next EMI due</span><strong>{formatDate(loan.nextEmiDueDate)}</strong></div>
+                        </>
+                      )}
                     </div>
-                    <div className="borrower-progress-track" role="progressbar" aria-label={`${loan.purpose} repayment progress`} aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100">
-                      <span style={{ width: `${progress}%` }} />
+                    <div className="borrower-progress-track" role="progressbar" aria-label={`${loan.purpose} ${awaitingFunding ? 'funding' : 'repayment'} progress`} aria-valuenow={awaitingFunding ? fundingProgress : progress} aria-valuemin="0" aria-valuemax="100">
+                      <span style={{ width: `${awaitingFunding ? fundingProgress : progress}%` }} />
                     </div>
                     <div className="borrower-account-bottom">
-                      <span>{progress}% of principal recorded as repaid · {loan.duration} months · {readableFrequency(loan.repaymentFrequency)}</span>
-                      <Link className="borrower-inline-link" to={`/loans/${loan._id}/repayments`}>View account →</Link>
+                      {awaitingFunding ? (
+                        <>
+                          <span>{fundingProgress}% funded · EMI schedule starts when funding is complete.</span>
+                          <Link className="borrower-inline-link" to="/dashboard?section=applications">View application →</Link>
+                        </>
+                      ) : (
+                        <>
+                          <span>{progress}% of principal repaid · {loan.duration} months · {formatRepaymentFrequency(loan.repaymentFrequency)}</span>
+                          <Link className="borrower-inline-link" to={`/loans/${loan._id}/repayments`}>View account →</Link>
+                        </>
+                      )}
                     </div>
                   </article>
                 )
@@ -759,26 +984,33 @@ function BorrowerDashboardPage() {
   }
 
   function renderRepayments() {
-    const repayableLoans = loans.filter((loan) => ['FUNDED', 'ACTIVE', 'OVERDUE'].includes(loan.status))
+    const repayableLoans = loans.filter((loan) => ['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED', 'REPAID', 'DEFAULTED'].includes(loan.status))
+    const fundingLoans = loans.filter((loan) => ['APPROVED', 'FUNDING'].includes(loan.status))
     return (
       <>
-        <PageHeading eyebrow="Borrower repayment center" title={t.repayments} description="Review scheduled EMIs and open an account to make a test-mode payment." />
+        <PageHeading eyebrow="Borrower repayment center" title={t.repayments} description="See your monthly EMI, upcoming due date, and payment history." />
         <section className="borrower-panel">
-          {loansLoading ? <div className="borrower-skeleton-list" role="status" aria-label="Loading repayment accounts"><span /><span /></div> : repayableLoans.length === 0 ? (
+          {loansLoading ? <div className="borrower-skeleton-list" role="status" aria-label="Loading repayment accounts"><span /><span /></div> : repayableLoans.length === 0 && fundingLoans.length === 0 ? (
             <EmptyState title="No repayment accounts are ready">
-              Repayment management becomes available for a loan after it is fully funded. No repayment schedule is stored for pending requests.
+              Approved loans will appear here while they are being funded. Monthly EMI payments are available after funding is complete.
             </EmptyState>
           ) : (
-            <div className="borrower-repayment-list">
-              {repayableLoans.map((loan) => (
-                <article className="borrower-repayment-card" key={loan._id}>
-                  <div><LoanStatus status={loan.status} /><h2>{loan.purpose}</h2><p>{loan.duration} months · {readableFrequency(loan.repaymentFrequency)}</p></div>
-                  <div><span>Remaining principal</span><strong>{formatCurrency(Math.max(0, Number(loan.amount) - (Number(loan.paidAmount) || 0)))}</strong></div>
-                  <div><span>Recorded due date</span><strong>{formatDate(loan.dueDate)}</strong></div>
-                  <Link className="button button-primary" to={`/loans/${loan._id}/repayments`}>Open repayment details →</Link>
-                </article>
-              ))}
-            </div>
+            <>
+              {repayableLoans.length > 0 && <div className="borrower-repayment-list">
+                {repayableLoans.map((loan) => (
+                  <article className="borrower-repayment-card" key={loan._id}>
+                    <div><LoanStatus status={loan.status} /><h2>{loan.purpose}</h2><p>{loan.duration} months · {formatRepaymentFrequency(loan.repaymentFrequency)}</p></div>
+                    <div><span>Scheduled EMI</span><strong>{loan.emiAmount ? formatCurrency(loan.emiAmount) : 'Schedule pending'}</strong></div>
+                    <div><span>Next EMI due</span><strong>{formatDate(loan.nextEmiDueDate)}</strong></div>
+                    <Link className="button button-primary" to={`/loans/${loan._id}/repayments`}>{['COMPLETED', 'REPAID', 'DEFAULTED'].includes(loan.status) ? 'View repayment history →' : 'Open repayment details →'}</Link>
+                  </article>
+                ))}
+              </div>}
+              {fundingLoans.length > 0 && <div className="borrower-notice-card">
+                <span aria-hidden="true">ⓘ</span>
+                <p>{fundingLoans.length === 1 ? 'An approved loan is waiting for full funding.' : `${fundingLoans.length} approved loans are waiting for full funding.`} The exact EMI schedule and payment button will appear here once funding is complete.</p>
+              </div>}
+            </>
           )}
         </section>
         <section className="borrower-notice-card">

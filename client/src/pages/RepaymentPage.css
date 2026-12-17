@@ -21,10 +21,10 @@
 .repayment-summary {
   display: grid;
   grid-template-columns: 1.35fr repeat(4, 1fr);
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 8px 25px rgba(22, 50, 63, 0.035);
+  background: var(--card);
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .repayment-total,
@@ -37,12 +37,12 @@
   display: flex;
   justify-content: center;
   flex-direction: column;
-  border-left: 1px solid #edf0ee;
+  border-left: 1px solid var(--border);
 }
 
 .repayment-total > span,
 .repayment-summary-item > span {
-  color: #83908c;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -67,21 +67,21 @@
   overflow: hidden;
   margin-top: 12px;
   border-radius: 99px;
-  background: #eaf0ec;
+  background: var(--primary);
 }
 
 .repayment-progress > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #169368, #44ba80);
+  background: linear-gradient(90deg, var(--primary), var(--primary));
   transition: width 220ms ease;
 }
 
 .repayment-total > small {
   display: block;
   margin-top: 6px;
-  color: #829088;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -95,11 +95,11 @@
 
 .repayment-history-card,
 .repayment-form-card {
-  border: 1px solid #e3eae6;
+  border: 1px solid var(--primary);
   border-radius: 11px;
   padding: 23px;
-  background: #fff;
-  box-shadow: 0 8px 25px rgba(22, 50, 63, 0.035);
+  background: var(--card);
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--shadow-ink) 3.5%, transparent);
 }
 
 .repayment-section-heading {
@@ -107,7 +107,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid #edf0ee;
+  border-bottom: 1px solid var(--border);
   padding-bottom: 16px;
 }
 
@@ -127,7 +127,7 @@
 }
 
 .repayment-section-heading > span {
-  color: #84918b;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -137,7 +137,7 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  color: #84918b;
+  color: var(--muted);
   text-align: center;
 }
 
@@ -147,7 +147,7 @@
   height: 37px;
   place-items: center;
   border-radius: 12px;
-  background: #eaf6ef;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
   color: var(--green);
   font-size: 18px;
 }
@@ -163,7 +163,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  border-bottom: 1px solid #edf0ee;
+  border-bottom: 1px solid var(--border);
   padding: 15px 0;
 }
 
@@ -179,8 +179,8 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: 10px;
-  background: #eaf6ef;
-  color: #218257;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
   font-size: 12px;
 }
 
@@ -204,7 +204,7 @@
 
 .repayment-history-copy span,
 .repayment-transaction-status {
-  color: #84918b;
+  color: var(--muted);
   font-size: 8px;
   overflow-wrap: anywhere;
 }
@@ -214,12 +214,12 @@
 }
 
 .repayment-transaction-status {
-  color: #218257;
+  color: var(--primary);
   text-transform: capitalize;
 }
 
 .transaction-failed {
-  color: #9d5148;
+  color: var(--bad);
 }
 
 .repayment-form-card h2 {
@@ -234,7 +234,7 @@
 .repayment-form-card .auth-field {
   display: grid;
   gap: 8px;
-  color: #33444d;
+  color: var(--accent);
   font-size: 10px;
   font-weight: 600;
 }
@@ -242,11 +242,11 @@
 .repayment-amount-wrap input {
   width: 100%;
   min-height: 42px;
-  border: 1px solid #dfe7e3;
+  border: 1px solid var(--primary);
   border-radius: 7px;
   outline: none;
   padding: 10px 12px 10px 28px;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
   color: var(--navy);
   font: inherit;
   font-size: 12px;
@@ -254,12 +254,12 @@
 }
 
 .repayment-amount-wrap input:focus {
-  border-color: #71b596;
-  box-shadow: 0 0 0 3px rgba(12, 143, 98, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shadow-ink) 10%, transparent);
 }
 
 .repayment-form-card .auth-field > small {
-  color: #89958f;
+  color: var(--muted);
   font-size: 9px;
   font-weight: 400;
 }
@@ -277,7 +277,7 @@
 .repayment-demo-note,
 .repayment-complete-copy {
   margin: 16px 0 0;
-  color: #84918b;
+  color: var(--ok);
   font-size: 9px;
   line-height: 1.7;
 }
@@ -294,7 +294,7 @@
 
   .repayment-total {
     grid-column: 1 / -1;
-    border-bottom: 1px solid #edf0ee;
+    border-bottom: 1px solid var(--border);
   }
 
   .repayment-summary-item:nth-child(2) {
@@ -329,7 +329,7 @@
   .repayment-summary-item:nth-child(2),
   .repayment-summary-item:nth-child(3),
   .repayment-summary-item:nth-child(4) {
-    border-bottom: 1px solid #edf0ee;
+    border-bottom: 1px solid var(--border);
   }
 
   .repayment-content-grid {
@@ -342,10 +342,10 @@
   }
 }
 .repayment-schedule-card{margin-top:18px}
-.repayment-schedule-card .lender-workflow-table-wrap{overflow-x:auto;border:1px solid #d5e7db;border-radius:10px;background:#fff}
+.repayment-schedule-card .lender-workflow-table-wrap{overflow-x:auto;border:1px solid var(--primary);border-radius:10px;background:var(--card)}
 .repayment-schedule-card .lender-workflow-table{width:100%;border-collapse:collapse;text-align:left}
-.repayment-schedule-card .lender-workflow-table th,.repayment-schedule-card .lender-workflow-table td{min-width:100px;border-bottom:1px solid #e4ece7;padding:12px;color:#102e27;font-size:14px;white-space:nowrap}
-.repayment-schedule-card .lender-workflow-table th{background:#edf7f0;color:#173a2d;font-weight:750}
+.repayment-schedule-card .lender-workflow-table th,.repayment-schedule-card .lender-workflow-table td{min-width:100px;border-bottom:1px solid var(--primary);padding:12px;color:var(--primary);font-size:14px;white-space:nowrap}
+.repayment-schedule-card .lender-workflow-table th{background:color-mix(in srgb, var(--primary) 14%, var(--card));color:var(--primary);font-weight:750}
 
 .repayment-wallet-balance {
   display: flex;
@@ -353,15 +353,15 @@
   justify-content: space-between;
   gap: 12px;
   margin: 14px 0;
-  border: 1px solid #cfe8d8;
+  border: 1px solid var(--primary);
   border-radius: 9px;
   padding: 13px;
-  background: #f0faf3;
-  color: #173c30;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--primary);
 }
 
 .repayment-wallet-balance strong {
-  color: #087443;
+  color: var(--primary);
   font-size: 19px;
 }
 
@@ -369,7 +369,7 @@
   display: grid;
   gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 1px solid #e2ece5;
+  border-bottom: 1px solid var(--primary);
   padding-bottom: 18px;
 }
 
