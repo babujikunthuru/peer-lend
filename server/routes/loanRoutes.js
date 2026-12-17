@@ -19,20 +19,21 @@ import {
 import authMiddleware from '../middleware/authMiddleware.js'
 import requireBorrower from '../middleware/requireBorrower.js'
 import requireLender from '../middleware/requireLender.js'
+import requireContactVerification from '../middleware/requireContactVerification.js'
 
 const router = Router()
 
-router.post('/:loanId/fund', authMiddleware, requireLender, fundLoan)
-router.get('/wallet', authMiddleware, requireBorrower, getBorrowerWallet)
-router.post('/wallet/deposit', authMiddleware, requireBorrower, addBorrowerWalletFunds)
-router.get('/:loanId/repayments', authMiddleware, requireBorrower, getRepaymentDetails)
-router.post('/:loanId/repay', authMiddleware, requireBorrower, repayLoan)
-router.post('/draft', authMiddleware, requireBorrower, saveLoanDraft)
-router.patch('/:loanId/draft', authMiddleware, requireBorrower, saveLoanDraft)
-router.patch('/:loanId/submit', authMiddleware, requireBorrower, submitLoanDraft)
-router.get('/marketplace', authMiddleware, requireLender, getMarketplace)
-router.get('/marketplace/:loanId', authMiddleware, requireLender, getMarketplaceLoanDetails)
-router.post('/', authMiddleware, requireBorrower, createLoan)
-router.get('/', authMiddleware, requireBorrower, getMyLoans)
+router.post('/:loanId/fund', authMiddleware, requireLender, requireContactVerification, fundLoan)
+router.get('/wallet', authMiddleware, requireBorrower, requireContactVerification, getBorrowerWallet)
+router.post('/wallet/deposit', authMiddleware, requireBorrower, requireContactVerification, addBorrowerWalletFunds)
+router.get('/:loanId/repayments', authMiddleware, requireBorrower, requireContactVerification, getRepaymentDetails)
+router.post('/:loanId/repay', authMiddleware, requireBorrower, requireContactVerification, repayLoan)
+router.post('/draft', authMiddleware, requireBorrower, requireContactVerification, saveLoanDraft)
+router.patch('/:loanId/draft', authMiddleware, requireBorrower, requireContactVerification, saveLoanDraft)
+router.patch('/:loanId/submit', authMiddleware, requireBorrower, requireContactVerification, submitLoanDraft)
+router.get('/marketplace', authMiddleware, requireLender, requireContactVerification, getMarketplace)
+router.get('/marketplace/:loanId', authMiddleware, requireLender, requireContactVerification, getMarketplaceLoanDetails)
+router.post('/', authMiddleware, requireBorrower, requireContactVerification, createLoan)
+router.get('/', authMiddleware, requireBorrower, requireContactVerification, getMyLoans)
 
 export default router

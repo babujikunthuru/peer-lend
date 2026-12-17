@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { changePassword, getCurrentUser, login, refresh, register } from '../controllers/authController.js'
+import { sendContactOtp, verifyContactOtp } from '../controllers/kycController.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 
 const router = Router()
@@ -12,10 +13,33 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
   message: { success: false, message: 'Too many sign-in attempts. Try again in 15 minutes.' },
 })
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many registration attempts. Try again later.' },
+})
+const otpSendLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true' ? 100 : 6,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many verification code requests. Try again later.' },
+})
+const otpVerifyLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true' ? 100 : 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many code verification attempts. Try again later.' },
+})
 
-router.post('/register', register)
+router.post('/register', registerLimiter, register)
 router.post('/login', loginLimiter, login)
 router.post('/refresh', refresh)
+router.post('/otp/:channel/send', authMiddleware, otpSendLimiter, sendContactOtp)
+router.post('/otp/:channel/verify', authMiddleware, otpVerifyLimiter, verifyContactOtp)
 router.post('/change-password', authMiddleware, changePassword)
 router.get('/me', authMiddleware, getCurrentUser)
 

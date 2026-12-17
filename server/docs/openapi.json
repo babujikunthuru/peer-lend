@@ -26,14 +26,41 @@
     },
     "/auth/register": {
       "post": {
-        "summary": "Create a borrower account",
-        "responses": { "201": { "description": "Borrower account created" } }
+        "summary": "Create a borrower or lender account",
+        "responses": { "201": { "description": "Account created with contact verification required" } }
       }
     },
     "/auth/login": {
       "post": {
-        "summary": "Sign in with email or Lender ID",
+        "summary": "Sign in by role with email, mobile number, or Lender ID",
         "responses": { "200": { "description": "Access and refresh tokens returned" } }
+      }
+    },
+    "/auth/otp/{channel}/send": {
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Send an email or mobile verification code",
+        "parameters": [
+          { "name": "channel", "in": "path", "required": true, "schema": { "type": "string", "enum": ["email", "phone"] } }
+        ],
+        "responses": {
+          "200": { "description": "Code sent, or demo code returned while demo OTP mode is enabled" },
+          "429": { "description": "Rate limit or resend cooldown reached" }
+        }
+      }
+    },
+    "/auth/otp/{channel}/verify": {
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Verify an email or mobile code",
+        "parameters": [
+          { "name": "channel", "in": "path", "required": true, "schema": { "type": "string", "enum": ["email", "phone"] } }
+        ],
+        "responses": {
+          "200": { "description": "Contact verified" },
+          "400": { "description": "Invalid, expired, or incorrect code" },
+          "429": { "description": "Verification attempt limit reached" }
+        }
       }
     },
     "/auth/refresh": {
@@ -103,12 +130,15 @@
     "/admin/loans/{loanId}/{decision}": {
       "patch": {
         "security": [{ "bearerAuth": [] }],
-        "summary": "Approve or reject pending loan",
+        "summary": "Approve, reject, or return an admin-queue loan",
         "parameters": [
           { "name": "loanId", "in": "path", "required": true, "schema": { "type": "string" } },
-          { "name": "decision", "in": "path", "required": true, "schema": { "type": "string", "enum": ["approve", "reject"] } }
+          { "name": "decision", "in": "path", "required": true, "schema": { "type": "string", "enum": ["approve", "reject", "more-info"] } }
         ],
-        "responses": { "200": { "description": "Loan status updated" } }
+        "responses": {
+          "200": { "description": "Loan status updated and borrower notified" },
+          "409": { "description": "Loan is not in the admin review queue or KYC is not verified for approval" }
+        }
       }
     },
     "/admin/transactions": {
@@ -133,8 +163,11 @@
       },
       "post": {
         "security": [{ "bearerAuth": [] }],
-        "summary": "Submit loan request",
-        "responses": { "201": { "description": "Loan submitted for admin review" } }
+        "summary": "Submit a loan request after KYC has been submitted",
+        "responses": {
+          "201": { "description": "Loan submitted for lender review; borrower, lenders, and admin receive status events" },
+          "403": { "description": "KYC must be complete and submitted before applying" }
+        }
       }
     },
     "/loans/marketplace": {
@@ -191,6 +224,98 @@
         "security": [{ "bearerAuth": [] }],
         "summary": "Read lender portfolio",
         "responses": { "200": { "description": "Lender's real investment and repayment records" } }
+      }
+    },
+    "/lender/requests": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "List submitted borrower loan requests for lender review",
+        "responses": {
+          "200": { "description": "Paginated borrower requests awaiting review" },
+          "403": { "description": "Lender role required" }
+        }
+      }
+    },
+    "/lender/requests/{loanId}": {
+      "get": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Read an active lender-review request, borrower KYC, and private documents",
+        "parameters": [
+          { "name": "loanId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Request details, masked KYC data, and authorized document metadata" },
+          "404": { "description": "Request is no longer awaiting lender review" }
+        }
+      }
+    },
+    "/lender/requests/{loanId}/more-info": {
+      "post": {
+        "security": [{ "bearerAuth": [] }],
+        "summary": "Return a submitted request to the borrower for corrections",
+        "parameters": [
+          { "name": "loanId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["reason"],
+                "properties": {
+                  "reason": { "type": "string", "minLength": 10, "maxLength": 1000 }
+                }
+              }
+            }
+          }
+        },
+        "/lender/requests/{loanId}/review": {
+          "post": {
+            "security": [{ "bearerAuth": [] }],
+            "summary": "Submit a lender checklist, return for correction, or reject",
+            "parameters": [
+              { "name": "loanId", "in": "path", "required": true, "schema": { "type": "string" } }
+            ],
+            "requestBody": {
+              "required": true,
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["action"],
+                    "properties": {
+                      "action": { "type": "string", "enum": ["SUBMIT", "RETURN", "REJECT"] },
+                      "reason": { "type": "string", "maxLength": 1000 },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["section", "decision"],
+                          "properties": {
+                            "section": { "type": "string", "enum": ["IDENTITY", "ADDRESS", "INCOME", "BANK", "REFERENCES"] },
+                            "decision": { "type": "string", "enum": ["VERIFIED", "NOT_VERIFIED", "NEEDS_CORRECTION"] },
+                            "remark": { "type": "string", "maxLength": 1000 },
+                            "documentIds": { "type": "array", "items": { "type": "string" } }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "responses": {
+              "200": { "description": "Review saved, request returned, or request rejected; borrower status and notifications updated" },
+              "400": { "description": "Invalid checklist or correction instructions" },
+              "409": { "description": "Request is no longer waiting for lender review" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Request moved to MORE_INFO_REQUIRED and borrower notified" },
+          "409": { "description": "Request is no longer waiting for lender review" }
+        }
       }
     },
     "/transactions": {

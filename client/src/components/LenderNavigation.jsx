@@ -4,6 +4,7 @@ import './LenderNavigation.css'
 
 const links = [
   { to: '/lender/dashboard', label: 'Dashboard', end: true },
+  { to: '/lender/requests', label: 'Requests' },
   { to: '/marketplace', label: 'Marketplace', end: true },
   { to: '/lender/investments', label: 'My Investments' },
   { to: '/lender/repayments', label: 'Repayments' },

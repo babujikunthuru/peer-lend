@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AppBottomNav from '../components/AppBottomNav.jsx'
 import AuthMessage from '../components/AuthMessage.jsx'
 import { Logo } from '../components/Brand.jsx'
 import NotificationBell from '../components/NotificationBell.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
-import { getApiErrorMessage, kycApi, loanApi, notificationApi } from '../services/api.js'
+import { getApiErrorMessage, kycApi, loanApi, notificationApi, transactionApi } from '../services/api.js'
 import './BorrowerDashboard.css'
 import './BorrowerKyc.css'
 
@@ -29,6 +29,7 @@ const sections = [
   { id: 'repayments', icon: '↻', en: 'EMI & repayments', te: 'EMI & చెల్లింపులు' },
   { id: 'documents', icon: '▧', en: 'Documents', te: 'పత్రాలు' },
   { id: 'notifications', icon: '♧', en: 'Notifications', te: 'నోటిఫికేషన్లు' },
+  { id: 'transactions', icon: '↗', en: 'Transactions', te: 'లావాదేవీలు' },
   { id: 'profile', icon: '◎', en: 'Profile & KYC', te: 'ప్రొఫైల్ & KYC' },
 ]
 
@@ -78,24 +79,50 @@ function LoanStatus({ status = 'PENDING' }) {
   return <span className={`loan-status status-${normalized}`}>{normalized}</span>
 }
 
-function ApplicationTimeline({ status = 'SUBMITTED' }) {
-  const stages = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'FUNDING', 'ACTIVE', 'OVERDUE', 'COMPLETED']
+function ApplicationTimeline({ status = 'SUBMITTED', history = [] }) {
+  const stages = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'FUNDING', 'FUNDED', 'ACTIVE', 'REPAID']
   const normalized = status === 'PENDING' ? 'SUBMITTED'
-    : status === 'FUNDED' ? 'ACTIVE'
-      : status === 'REPAID' ? 'COMPLETED'
-        : status
+    : ['COMPLETED', 'REPAID'].includes(status) ? 'REPAID'
+      : status
   if (normalized === 'DRAFT') return <p className="borrower-application-notice">Draft saved · continue your application to submit it.</p>
-  if (normalized === 'DEFAULTED') return <p className="borrower-application-notice">Loan defaulted · contact the administrator for assistance.</p>
-  if (['REJECTED', 'MORE_INFO_REQUIRED'].includes(normalized)) {
-    return <p className="borrower-application-notice">{normalized === 'REJECTED' ? 'Application declined' : 'More information requested'}</p>
+  if (['REJECTED', 'MORE_INFO_REQUIRED', 'DEFAULTED'].includes(normalized)) {
+    const label = normalized === 'REJECTED'
+      ? 'Application rejected'
+      : normalized === 'MORE_INFO_REQUIRED' ? 'Action required · returned for correction' : 'Loan defaulted'
+    return (
+      <>
+        <p className="borrower-application-notice">{label}</p>
+        {history.length > 0 && <StatusHistory history={history} />}
+      </>
+    )
   }
   const activeIndex = stages.indexOf(normalized)
   return (
-    <ol className="borrower-application-timeline" aria-label={`Application status: ${normalized.toLowerCase().replaceAll('_', ' ')}`}>
-      {stages.slice(0, Math.max(activeIndex + 1, 1)).map((stage, index) => (
-        <li className={index === activeIndex ? 'is-current' : 'is-complete'} key={stage}>{stage.replaceAll('_', ' ').toLowerCase()}</li>
-      ))}
-    </ol>
+    <>
+      <ol className="borrower-application-timeline" aria-label={`Application status: ${normalized.toLowerCase().replaceAll('_', ' ')}`}>
+        {stages.slice(0, Math.max(activeIndex + 1, 1)).map((stage, index) => (
+          <li className={index === activeIndex ? 'is-current' : 'is-complete'} key={stage}>{stage === 'UNDER_REVIEW' ? 'lender review' : stage.replaceAll('_', ' ').toLowerCase()}</li>
+        ))}
+      </ol>
+      {history.length > 0 && <StatusHistory history={history} />}
+    </>
+  )
+}
+
+function StatusHistory({ history }) {
+  return (
+    <details className="borrower-application-history">
+      <summary>Application history ({history.length} updates)</summary>
+      <ol>
+        {[...history].reverse().map((entry, index) => (
+          <li key={`${entry.createdAt || entry.toStatus}-${index}`}>
+            <strong>{String(entry.toStatus || 'Updated').replaceAll('_', ' ')}</strong>
+            <time dateTime={entry.createdAt}>{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time unavailable'}</time>
+            {entry.remark && <p>{entry.remark}</p>}
+          </li>
+        ))}
+      </ol>
+    </details>
   )
 }
 
@@ -126,8 +153,10 @@ function EmptyState({ title, children, action }) {
 function BorrowerDashboardPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [language, setLanguage] = useState('en')
-  const [activeSection, setActiveSection] = useState('overview')
+  const requestedSection = searchParams.get('section')
+  const activeSection = sections.some(({ id }) => id === requestedSection) ? requestedSection : 'overview'
   const [loans, setLoans] = useState([])
   const [loansLoading, setLoansLoading] = useState(true)
   const [loansError, setLoansError] = useState('')
@@ -142,7 +171,19 @@ function BorrowerDashboardPage() {
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [notificationsError, setNotificationsError] = useState('')
   const [notificationRefresh, setNotificationRefresh] = useState(0)
+  const [transactions, setTransactions] = useState([])
+  const [transactionsLoading, setTransactionsLoading] = useState(requestedSection === 'transactions')
+  const [transactionsError, setTransactionsError] = useState('')
+  const [transactionRefresh, setTransactionRefresh] = useState(0)
   const t = translations[language]
+
+  function navigateSection(section) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('section', section)
+      return next
+    })
+  }
 
   function applyLoanUpdate(event) {
     const loan = event?.loan
@@ -269,6 +310,18 @@ function BorrowerDashboardPage() {
     }
   }, [activeSection, notificationRefresh])
 
+  useEffect(() => {
+    if (activeSection !== 'transactions') return undefined
+    let active = true
+    transactionApi.getAll({ page: 1, limit: 50 })
+      .then(({ data }) => { if (active) setTransactions(data.data.transactions || []) })
+      .catch((requestError) => {
+        if (active) setTransactionsError(getApiErrorMessage(requestError, 'Transactions are temporarily unavailable.'))
+      })
+      .finally(() => { if (active) setTransactionsLoading(false) })
+    return () => { active = false }
+  }, [activeSection, transactionRefresh])
+
   const filteredLoans = useMemo(() => {
     const query = search.trim().toLowerCase()
     return loans.filter((loan) => {
@@ -346,7 +399,7 @@ function BorrowerDashboardPage() {
             <p>{t.welcome}</p>
             <div className="borrower-welcome-actions">
               {createRequestLink}
-              <button className="button button-outline borrower-button-light" type="button" onClick={() => setActiveSection('applications')}>
+              <button className="button button-outline borrower-button-light" type="button" onClick={() => navigateSection('applications')}>
                 View my applications
               </button>
             </div>
@@ -365,7 +418,7 @@ function BorrowerDashboardPage() {
             <p>{kycSummary?.status === 'VERIFIED'
               ? 'Your verified profile is ready for a loan application.'
               : kycSummary?.status === 'SUBMITTED' || kycSummary?.status === 'UNDER_REVIEW'
-                ? 'Your documents are with the PeerLend admin for review.'
+                ? 'Your KYC is under review. You can submit a loan request while review continues; administrator approval requires verified KYC.'
                 : kycSummary?.reviewReason || 'Complete identity verification before applying for your first loan.'}</p>
             {kycSummary?.requiredFixes?.length > 0 && <ul>{kycSummary.requiredFixes.map((item) => <li key={item}>{item}</li>)}</ul>}
             <ul className="borrower-kyc-checklist" aria-label="KYC completion checklist">
@@ -377,9 +430,16 @@ function BorrowerDashboardPage() {
               ))}
             </ul>
           </div>
-          <Link className="button button-primary" to={kycSummary?.status === 'VERIFIED' ? '/loans/new' : '/borrower/onboarding'}>
-            {kycSummary?.status === 'VERIFIED' ? 'Apply for a loan' : 'Complete KYC'}
-          </Link>
+          {kycSummary?.status === 'VERIFIED' ? (
+            <Link className="button button-primary" to="/loans/new">Apply for a loan</Link>
+          ) : ['SUBMITTED', 'UNDER_REVIEW'].includes(kycSummary?.status) ? (
+            <div className="borrower-welcome-actions">
+              <Link className="button button-outline" to="/borrower/onboarding">KYC under review · View KYC</Link>
+              <Link className="button button-primary" to="/loans/new">Apply for a loan</Link>
+            </div>
+          ) : (
+            <Link className="button button-primary" to="/borrower/onboarding">Complete KYC</Link>
+          )}
         </section>
 
         <section className="borrower-stat-grid" aria-label="Your loan account summary">
@@ -420,7 +480,7 @@ function BorrowerDashboardPage() {
           <section className="borrower-panel borrower-overview-activity">
             <div className="borrower-panel-heading">
               <div><p className="section-eyebrow">From your account</p><h2>Recent applications</h2></div>
-              <button className="borrower-text-button" type="button" onClick={() => setActiveSection('applications')}>View all →</button>
+              <button className="borrower-text-button" type="button" onClick={() => navigateSection('applications')}>View all →</button>
             </div>
             {loansLoading ? (
               <div className="borrower-skeleton-list" role="status" aria-label="Loading loan applications">
@@ -521,9 +581,9 @@ function BorrowerDashboardPage() {
                     <LoanStatus status={loan.status} />
                   </div>
                   <p>{loan.description}</p>
-                  <ApplicationTimeline status={loan.status} />
+                  <ApplicationTimeline status={loan.status} history={loan.statusHistory || []} />
                   {loan.rejectionReason && <p className="borrower-application-notice">{loan.rejectionReason}</p>}
-                  {['APPROVED', 'FUNDING'].includes(loan.status) && (
+                  {['APPROVED', 'FUNDING', 'FUNDED'].includes(loan.status) && (
                     <div className="borrower-funding-progress">
                       <div>
                         <span>Funding progress</span>
@@ -547,8 +607,44 @@ function BorrowerDashboardPage() {
                     <span>Requested <strong>{formatCurrency(loan.amount)}</strong></span>
                     <span>{loan.duration} months</span>
                     <span>{readableFrequency(loan.repaymentFrequency)}</span>
-                    <span>Submitted {formatDate(loan.createdAt)}</span>
+                    <span>APR {Number(loan.interestRate ?? loan.preferredInterestRate ?? 0).toFixed(2)}%</span>
+                    <span>{loan.status === 'DRAFT' ? 'Created' : 'Submitted'} {formatDate(
+                      loan.statusHistory?.find((item) => item.toStatus === 'SUBMITTED')?.createdAt || loan.createdAt,
+                    )}</span>
                   </div>
+                  {loan.status === 'MORE_INFO_REQUIRED' && (
+                    <div className="borrower-correction-banner" role="status">
+                      <strong>Action required before review can continue</strong>
+                      <p>{loan.rejectionReason || 'Review the lender or administrator notes above and update your request.'}</p>
+                      {kycSummary?.status === 'RESUBMISSION_REQUIRED' ? (
+                        <Link className="button button-primary" to="/borrower/onboarding">Edit returned KYC sections / re-upload documents</Link>
+                      ) : (
+                        <Link className="button button-primary" to="/loans/new">Edit & resubmit</Link>
+                      )}
+                    </div>
+                  )}
+                  <details className="borrower-application-details">
+                    <summary>Application & KYC details</summary>
+                    <div className="borrower-application-details-grid">
+                      <section>
+                        <h3>Request</h3>
+                        <p>{loan.purposeCategory?.replaceAll('_', ' ') || 'Purpose not specified'} · {loan.duration} months · {loan.repaymentFrequency?.toLowerCase()}</p>
+                        <p>Requested APR {Number(loan.preferredInterestRate || 0).toFixed(2)}%{loan.interestRate != null ? ` · Approved APR ${Number(loan.interestRate).toFixed(2)}%` : ''}</p>
+                      </section>
+                      <section>
+                        <h3>KYC profile</h3>
+                        <p>Status: {kycSummary?.status?.replaceAll('_', ' ') || user.kycStatus || 'Not started'}</p>
+                        <p>{kycSummary?.personal?.currentAddress?.city || 'Address not saved'} · {kycSummary?.employment?.type?.replaceAll('_', ' ') || 'Employment not saved'}</p>
+                        <p>Monthly income {formatCurrency(Number(kycSummary?.employment?.monthlyIncome || 0) + Number(kycSummary?.employment?.otherMonthlyIncome || 0))}</p>
+                      </section>
+                      <section>
+                        <h3>Uploaded KYC documents</h3>
+                        {kycSummary?.documents?.length
+                          ? <ul>{kycSummary.documents.map((document) => <li key={document._id}>{document.type.replaceAll('_', ' ')} · {document.status}</li>)}</ul>
+                          : <p>No KYC document metadata is available.</p>}
+                      </section>
+                    </div>
+                  </details>
                   {['FUNDED', 'ACTIVE', 'OVERDUE', 'COMPLETED', 'DEFAULTED'].includes(loan.status) && (
                     <Link className="borrower-inline-link" to={`/loans/${loan._id}/repayments`}>
                       {['COMPLETED', 'DEFAULTED'].includes(loan.status) ? 'View repayment history →' : 'Manage repayments →'}
@@ -558,6 +654,60 @@ function BorrowerDashboardPage() {
               ))}
             </div>
           )}
+        </section>
+      </>
+    )
+  }
+
+  function renderTransactions() {
+    return (
+      <>
+        <PageHeading
+          eyebrow="Your account activity"
+          title="Transactions"
+          description="Review the funding, repayments, and refunds linked to your PeerLend account."
+        />
+        <section className="borrower-panel">
+          {transactionsError && <AuthMessage>{transactionsError}</AuthMessage>}
+          {transactionsLoading ? (
+            <div className="borrower-loading-inline" role="status">Loading your transactions…</div>
+          ) : transactionsError ? (
+            <EmptyState title="Transactions are unavailable" action={(
+              <button
+                className="button button-outline"
+                type="button"
+                onClick={() => {
+                  setTransactionsLoading(true)
+                  setTransactionsError('')
+                  setTransactionRefresh((current) => current + 1)
+                }}
+              >
+                Try again
+              </button>
+            )}>
+              Your transaction history has not been changed.
+            </EmptyState>
+          ) : transactions.length === 0 ? (
+            <EmptyState title="No transactions yet">
+              Your funding and repayment activity will appear here when available.
+            </EmptyState>
+          ) : (
+            <div className="borrower-recent-list">
+              {transactions.map((transaction) => (
+                <article className="borrower-recent-row" key={transaction._id}>
+                  <span className="borrower-row-mark" aria-hidden="true">↗</span>
+                  <div>
+                    <strong>{transaction.type.replaceAll('_', ' ').toLowerCase()}</strong>
+                    <span>{formatDate(transaction.createdAt)} · {transaction.loan?.purpose || 'Loan request'}</span>
+                    <span>{transaction.reference || `Transaction ${transaction._id.slice(-8)}`}</span>
+                  </div>
+                  <span className={`loan-status status-${transaction.status.toLowerCase()}`}>{transaction.status.toLowerCase()}</span>
+                  <strong>{formatCurrency(transaction.amount)}</strong>
+                </article>
+              ))}
+            </div>
+          )}
+          <p className="borrower-muted-copy">Transaction history is provided for PeerLend demo activity. No real payments are processed.</p>
         </section>
       </>
     )
@@ -702,10 +852,10 @@ function BorrowerDashboardPage() {
   function renderNotifications() {
     return (
       <>
-        <PageHeading eyebrow="Account activity" title={t.notifications} description="Persisted notifications for this signed-in account." action={<button className="button button-outline" type="button" onClick={() => setActiveSection('overview')}>Back to overview</button>} />
+        <PageHeading eyebrow="Account activity" title={t.notifications} description="Persisted notifications for this signed-in account." action={<button className="button button-outline" type="button" onClick={() => navigateSection('overview')}>Back to overview</button>} />
         <section className="borrower-panel borrower-notifications-panel">
           {notificationsLoading ? <div className="borrower-skeleton-list" role="status" aria-label="Loading notifications"><span /><span /><span /></div> : notificationsError ? (
-            <EmptyState title="Notifications are unavailable" action={<button className="button button-outline" type="button" onClick={() => setActiveSection('overview')}>Return to overview</button>}>{notificationsError}</EmptyState>
+            <EmptyState title="Notifications are unavailable" action={<button className="button button-outline" type="button" onClick={() => navigateSection('overview')}>Return to overview</button>}>{notificationsError}</EmptyState>
           ) : notifications.length === 0 ? (
             <EmptyState title="You’re all caught up">New saved loan and account notifications will appear here when available.</EmptyState>
           ) : (
@@ -752,6 +902,7 @@ function BorrowerDashboardPage() {
     repayments: renderRepayments,
     documents: renderDocuments,
     notifications: renderNotifications,
+    transactions: renderTransactions,
     profile: renderProfile,
   }
 
@@ -784,17 +935,17 @@ function BorrowerDashboardPage() {
                     setNotificationsError('')
                     setNotificationRefresh((current) => current + 1)
                   }
-                  setActiveSection(section.id)
+                  if (section.id === 'transactions') {
+                    setTransactionsLoading(true)
+                    setTransactionsError('')
+                  }
+                  navigateSection(section.id)
                 }}
               >
                 <span className="borrower-sidebar-icon" aria-hidden="true">{section.icon}</span>
                 <span>{language === 'te' ? section.te : section.en}</span>
               </button>
             ))}
-            <Link className="borrower-sidebar-link" to="/transactions">
-              <span className="borrower-sidebar-icon" aria-hidden="true">↗</span>
-              <span>{language === 'te' ? 'లావాదేవీలు' : 'Transactions'}</span>
-            </Link>
             <Link className="borrower-sidebar-link borrower-apply-link" to="/loans/new"><span className="borrower-sidebar-icon" aria-hidden="true">＋</span><span>{language === 'te' ? 'రుణం కోసం దరఖాస్తు' : 'Apply for a loan'}</span></Link>
           </nav>
           <div className="borrower-sidebar-safety"><span aria-hidden="true">⌑</span><p>Never share your password or one-time codes. PeerLend won’t ask for them in a message.</p></div>

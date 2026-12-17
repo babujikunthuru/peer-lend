@@ -181,6 +181,20 @@
   font-size: 8px;
 }
 
+.notification-review-link {
+  display: block;
+  padding: 0 15px 12px 33px;
+  background: #f6faf7;
+  color: #075c3c;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.notification-review-link:hover {
+  text-decoration: underline;
+}
+
 .notification-panel-empty {
   padding: 27px 22px;
   color: #7f8d87;

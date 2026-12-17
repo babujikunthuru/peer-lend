@@ -7,6 +7,19 @@
 .lender-live-stat-grid article,.lender-live-card{border:1px solid #dcebe1;border-radius:14px;padding:20px;background:#fff;box-shadow:0 12px 30px #082c2510}
 .lender-live-stat-grid span{display:block;color:#435d52;font-size:14px}
 .lender-live-stat-grid strong{display:block;color:#075c3c;font-size:24px;margin-top:8px}
+.lender-request-inbox{margin-top:18px;border-color:#9ed5b4;background:linear-gradient(135deg,#fff 0%,#f2fbf5 100%)}
+.lender-request-inbox .lender-card-heading{align-items:center}
+.lender-request-inbox .lender-card-heading>div>p{margin:6px 0 0;color:#435d52;font-size:14px}
+.lender-request-inbox .lender-card-heading h2{display:flex;align-items:center;gap:9px}
+.lender-request-inbox .lender-card-heading h2 span{display:inline-grid;min-width:26px;height:26px;place-items:center;border-radius:20px;padding:0 7px;background:#d9f5e5;color:#075c3c;font-size:13px}
+.lender-request-eyebrow{margin:0 0 5px!important;color:#087147!important;font-size:11px!important;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.lender-request-preview-list{display:grid;margin-top:14px}
+.lender-request-preview{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid #dcebe1;padding:13px 2px;color:#102e27;text-decoration:none}
+.lender-request-preview:hover{background:#f4faf6}
+.lender-request-preview strong,.lender-request-preview small{display:block}
+.lender-request-preview small{margin-top:5px;color:#435d52;font-size:13px}
+.lender-request-preview b{flex:0 0 auto;color:#075c3c}
+.lender-request-boundary{margin:14px 0 0;color:#435d52;font-size:12px;line-height:1.5}
 .lender-live-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:16px;margin-top:18px}
 .lender-live-card h2{margin:0;font-size:18px;color:#143a2d}
 .lender-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -36,4 +49,4 @@
 .lender-live-skeleton{padding:30px;background:linear-gradient(90deg,#e8f0ea,#f7faf7,#e8f0ea);border-radius:12px;color:#173a2d;font-size:15px}
 @media(max-width:1000px){.lender-live-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.lender-live-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lender-live-grid{grid-template-columns:1fr}}
-@media(max-width:600px){.lender-live-heading{align-items:flex-start;flex-direction:column}.lender-live-main{width:calc(100% - 28px);margin-top:24px}.lender-investment-row{flex-direction:column}.lender-investment-amounts{text-align:left}.lender-dashboard-nav .lender-workflow-nav{order:3;width:100%;justify-content:flex-start}}
+@media(max-width:600px){.lender-live-heading{align-items:flex-start;flex-direction:column}.lender-live-main{width:calc(100% - 28px);margin-top:24px}.lender-investment-row{flex-direction:column}.lender-investment-amounts{text-align:left}.lender-dashboard-nav .lender-workflow-nav{order:3;width:100%;justify-content:flex-start}.lender-request-inbox .lender-card-heading{align-items:flex-start;flex-direction:column}.lender-request-preview{align-items:flex-start;flex-direction:column}.lender-request-preview b{align-self:flex-end}}

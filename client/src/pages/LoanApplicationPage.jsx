@@ -116,7 +116,7 @@ function LoanApplicationPage() {
   }, [amount, rate, duration, scheduleBaseDate])
 
   const supportRequired = ['MEDICAL', 'BUSINESS'].includes(values.purposeCategory)
-  const verified = kyc?.status === 'VERIFIED'
+  const kycSubmitted = ['SUBMITTED', 'UNDER_REVIEW', 'VERIFIED'].includes(kyc?.status)
 
   function update(event) {
     const { name, value } = event.target
@@ -231,7 +231,7 @@ function LoanApplicationPage() {
     }
   }
 
-  if (loading) return <main className="loan-wizard-loading">Loading your verified profile…</main>
+  if (loading) return <main className="loan-wizard-loading">Loading your KYC profile…</main>
 
   return (
     <main className="loan-app-page loan-wizard-page">
@@ -246,16 +246,16 @@ function LoanApplicationPage() {
       <div className="loan-page-shell">
         <Link className="loan-back-link" to="/borrower/dashboard">← Back to dashboard</Link>
         <div className="loan-page-heading">
-          <p className="section-eyebrow">Verified borrower application</p>
+          <p className="section-eyebrow">Borrower application</p>
           <h1>Apply for a loan</h1>
-          <p>Loan applications use your verified KYC profile and are reviewed by the PeerLend admin before appearing in the marketplace.</p>
+          <p>Loan requests use your submitted KYC profile, receive lender review, and require verified KYC before administrator approval.</p>
         </div>
         {error && <AuthMessage>{error}</AuthMessage>}
         {notice && <AuthMessage type="notice">{notice}</AuthMessage>}
-        {!verified ? (
+        {!kycSubmitted ? (
           <section className="loan-wizard-card">
-            <h2>KYC verification required</h2>
-            <p>Your KYC must be verified before you can apply. Current status: <strong>{kyc?.status || 'NOT STARTED'}</strong></p>
+            <h2>Submit your KYC first</h2>
+            <p>Complete and submit your KYC application before you can apply for a loan. Current status: <strong>{kyc?.status || 'NOT STARTED'}</strong></p>
             <Link className="button button-primary" to="/borrower/onboarding">Complete KYC</Link>
           </section>
         ) : (

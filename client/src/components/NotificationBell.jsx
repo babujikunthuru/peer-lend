@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getApiErrorMessage, notificationApi } from '../services/api.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import './NotificationBell.css'
@@ -168,22 +169,36 @@ function NotificationBell() {
             <ul className="notification-list">
               {notifications.map((notification) => (
                 <li key={notification._id}>
-                  <button
-                    className={`notification-item${notification.isRead ? ' notification-item-read' : ''}`}
-                    type="button"
-                    onClick={() => toggleRead(notification)}
-                    aria-label={`${notification.isRead ? 'Read' : 'Unread'} notification: ${notification.title}. Mark as ${notification.isRead ? 'unread' : 'read'}`}
-                  >
-                    <span className="notification-item-indicator" aria-hidden="true" />
-                    <span className="notification-item-content">
-                      <strong>{notification.title}</strong>
-                      <span>{notification.message}</span>
-                      <time dateTime={notification.createdAt}>{formatTimestamp(notification.createdAt)}</time>
-                    </span>
-                    <span className="notification-item-status">
-                      {notification.isRead ? 'Read · mark unread' : 'Unread · mark read'}
-                    </span>
-                  </button>
+                  <>
+                    <button
+                      className={`notification-item${notification.isRead ? ' notification-item-read' : ''}`}
+                      type="button"
+                      onClick={() => toggleRead(notification)}
+                      aria-label={`${notification.isRead ? 'Read' : 'Unread'} notification: ${notification.title}. Mark as ${notification.isRead ? 'unread' : 'read'}`}
+                    >
+                      <span className="notification-item-indicator" aria-hidden="true" />
+                      <span className="notification-item-content">
+                        <strong>{notification.title}</strong>
+                        <span>{notification.message}</span>
+                        <time dateTime={notification.createdAt}>{formatTimestamp(notification.createdAt)}</time>
+                      </span>
+                      <span className="notification-item-status">
+                        {notification.isRead ? 'Read · mark unread' : 'Unread · mark read'}
+                      </span>
+                    </button>
+                    {notification.type === 'LOAN_SUBMITTED' && (notification.loanId || notification.loan) && (
+                      <Link
+                        className="notification-review-link"
+                        to={`/lender/requests/${notification.loanId || notification.loan}`}
+                        onClick={() => {
+                          if (!notification.isRead) toggleRead(notification)
+                          setOpen(false)
+                        }}
+                      >
+                        Review borrower request →
+                      </Link>
+                    )}
+                  </>
                 </li>
               ))}
             </ul>

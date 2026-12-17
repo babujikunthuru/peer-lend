@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
@@ -28,6 +28,8 @@ function AdminDashboardPage() {
   const [transactionUserSearch, setTransactionUserSearch] = useState('')
   const [transactionPagination, setTransactionPagination] = useState({ page: 1, total: 0, totalPages: 0 })
   const [interestRates, setInterestRates] = useState({})
+  const [loanReviewReasons, setLoanReviewReasons] = useState({})
+  const [kycApplicationToReview, setKycApplicationToReview] = useState('')
   const [search, setSearch] = useState('')
   const [lenderStatus, setLenderStatus] = useState('ALL')
   const [loanStatus, setLoanStatus] = useState('ALL')
@@ -399,7 +401,7 @@ function AdminDashboardPage() {
               {!borrowers.length && <tr><td colSpan="5">No borrower accounts found.</td></tr>}
             </tbody></table></div>
           )}
-          {!loading && section === 'KYC Review' && <AdminKycReview onReviewed={loadData} />}
+          {!loading && section === 'KYC Review' && <AdminKycReview applicationIdToOpen={kycApplicationToReview} onReviewed={loadData} />}
           {!loading && section === 'Loans' && (
             <>
             <div className="admin-list-filters">
@@ -421,7 +423,7 @@ function AdminDashboardPage() {
               <p>Funding window for approved requests: {platformSettings?.fundingWindowDays ?? 30} days.</p>
             </div>
             <div className="admin-table-wrap"><table><thead><tr><th>Borrower</th><th>Purpose</th><th>Amount</th><th>Status</th><th>Income / month</th><th>EMIs / month</th><th>DTI</th><th>Risk</th><th>KYC</th><th>Submitted</th><th>Funding deadline</th><th>Review</th></tr></thead><tbody>
-              {visibleLoans.map((loan) => <tr key={loan._id}>
+              {visibleLoans.map((loan) => <Fragment key={loan._id}><tr>
                 <td>{loan.borrower?.name || '—'}</td><td>{loan.purpose}</td><td>{money(loan.amount)}</td><td>{loan.status}</td>
                 <td>{loan.borrowerFinancials?.monthlyIncome == null ? '—' : money(loan.borrowerFinancials.monthlyIncome)}</td>
                 <td>{loan.borrowerFinancials?.monthlyObligations == null ? '—' : money(loan.borrowerFinancials.monthlyObligations)}</td>
@@ -430,7 +432,7 @@ function AdminDashboardPage() {
                 <td>{loan.borrowerFinancials?.kycStatus || 'NOT_STARTED'}</td>
                 <td>{new Date(loan.createdAt).toLocaleDateString()}</td>
                 <td>{loan.fundingDeadline ? new Date(loan.fundingDeadline).toLocaleDateString() : '—'}</td>
-                <td className="admin-row-actions">{['PENDING', 'SUBMITTED', 'UNDER_REVIEW'].includes(loan.status) ? <>
+                <td className="admin-row-actions">{['PENDING', 'UNDER_REVIEW'].includes(loan.status) ? <>
                   <label className="admin-interest-rate">APR %
                     <input
                       type="number"
@@ -442,20 +444,55 @@ function AdminDashboardPage() {
                       aria-label={`Approved annual interest rate for ${loan.purpose}`}
                     />
                   </label>
+                  <label className="admin-loan-review-reason">Decision reason / borrower instructions
+                    <textarea
+                      rows="2"
+                      maxLength="1000"
+                      value={loanReviewReasons[loan._id] || ''}
+                      onChange={(event) => setLoanReviewReasons((current) => ({ ...current, [loan._id]: event.target.value }))}
+                      aria-label={`Decision reason for ${loan.purpose}`}
+                    />
+                  </label>
                   <button
                     disabled={interestRates[loan._id] === undefined || interestRates[loan._id] === '' || !Number.isFinite(Number(interestRates[loan._id])) || Number(interestRates[loan._id]) < (platformSettings?.minimumInterestRate ?? 5) || Number(interestRates[loan._id]) > (platformSettings?.maximumInterestRate ?? 30)}
                     onClick={() => runAction(() => adminApi.reviewLoan(loan._id, 'approve', { interestRate: Number(interestRates[loan._id]) }), 'Loan approved.')}
                   >Approve</button>
-                  <button onClick={() => {
-                    const reason = window.prompt('Reason for rejecting this loan application:')
-                    if (reason?.trim()) runAction(() => adminApi.reviewLoan(loan._id, 'reject', { reason }), 'Loan rejected.')
-                  }}>Reject</button>
-                  <button onClick={() => {
-                    const reason = window.prompt('What additional information is required?')
-                    if (reason?.trim()) runAction(() => adminApi.reviewLoan(loan._id, 'more-info', { reason }), 'More information requested.')
-                  }}>More info</button>
-                </> : '—'}</td>
-              </tr>)}
+                  <button disabled={(loanReviewReasons[loan._id] || '').trim().length < 10} onClick={() => runAction(() => adminApi.reviewLoan(loan._id, 'reject', { reason: loanReviewReasons[loan._id].trim() }), 'Loan rejected.')}>Reject</button>
+                  <button disabled={(loanReviewReasons[loan._id] || '').trim().length < 10} onClick={() => runAction(() => adminApi.reviewLoan(loan._id, 'more-info', { reason: loanReviewReasons[loan._id].trim() }), 'More information requested.')}>Return for correction</button>
+                </> : loan.status === 'SUBMITTED' ? <span>Awaiting lender review</span> : '—'}</td>
+              </tr><tr><td colSpan="12" className="admin-loan-details-cell">
+                  <details>
+                    <summary>Review details · {loan.lenderReview?.items?.length || 0} lender checklist items · {loan.statusHistory?.length || 0} history entries</summary>
+                    <div className="admin-loan-review-details">
+                      <section>
+                        <h3>Lender verification</h3>
+                        {loan.lenderReview?.reviewedBy && <p>Reviewed by {loan.lenderReview.reviewedBy.name || loan.lenderReview.reviewedBy.email || 'Lender'} on {loan.lenderReview.reviewedAt ? new Date(loan.lenderReview.reviewedAt).toLocaleString() : '—'}</p>}
+                        {loan.lenderReview?.remark && <p>{loan.lenderReview.remark}</p>}
+                        {loan.lenderReview?.items?.length ? <ul>{loan.lenderReview.items.map((item, index) => (
+                          <li key={`${loan._id}-${item.section}-${index}`}>
+                            <strong>{item.section.replaceAll('_', ' ')}: {item.decision.replaceAll('_', ' ')}</strong>
+                            {item.remark && <span> — {item.remark}</span>}
+                            {item.documentIds?.length > 0 && <small> · Documents: {item.documentIds.map((document) => document.type || document.originalName || 'KYC document').join(', ')}</small>}
+                          </li>
+                        ))}</ul> : <p>No lender checklist has been submitted.</p>}
+                      </section>
+                      <section>
+                        <h3>Status history</h3>
+                        {loan.statusHistory?.length ? <ol>{[...loan.statusHistory].reverse().map((entry, index) => (
+                          <li key={`${loan._id}-history-${index}`}>
+                            <strong>{entry.fromStatus || 'Created'} → {entry.toStatus}</strong>
+                            <span> · {entry.actor?.name || entry.actor?.email || entry.actorRole || 'SYSTEM'} · {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : '—'}</span>
+                            {entry.remark && <p>{entry.remark}</p>}
+                          </li>
+                        ))}</ol> : <p>No status changes recorded.</p>}
+                      </section>
+                      <button type="button" disabled={!loan.kycApplication} onClick={() => {
+                        setKycApplicationToReview(String(loan.kycApplication))
+                        setSection('KYC Review')
+                      }}>Open linked KYC application</button>
+                    </div>
+                  </details>
+                </td></tr></Fragment>)}
               {!visibleLoans.length && <tr><td colSpan="12">No loan requests match this status.</td></tr>}
             </tbody></table></div>
             </>

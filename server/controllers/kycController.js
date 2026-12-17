@@ -19,6 +19,7 @@ function privateStorageDirectory() {
 const resendCooldownMs = 60 * 1000
 const otpLifetimeMs = 5 * 60 * 1000
 const maxOtpAttempts = 3
+const isDemoOtpMode = () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true'
 const requiredDocumentTypes = [
   'PAN_CARD',
   'AADHAAR_FRONT',
@@ -76,6 +77,10 @@ function safeHashEquals(expected, actual) {
   return left.length === right.length && timingSafeEqual(left, right)
 }
 
+function isMobileVerified(user) {
+  return Boolean(user.contactVerification?.mobileVerified || user.contactVerification?.phoneVerified)
+}
+
 function validateDocumentType(request, response, next) {
   if (!kycDocumentTypes.includes(request.params.type)) {
     return response.status(400).json({ success: false, message: 'Unsupported KYC document type.' })
@@ -88,16 +93,17 @@ export async function getMyKyc(request, response, next) {
     const application = await getOrCreateApplication(request.user._id)
     const [documents, user] = await Promise.all([
       KycDocument.find({ application: application._id }).select('-storageName -originalName').sort({ type: 1 }).lean(),
-      User.findById(request.user._id).select('contactVerification.emailVerified contactVerification.phoneVerified'),
+      User.findById(request.user._id).select('contactVerification.emailVerified contactVerification.phoneVerified contactVerification.mobileVerified'),
     ])
+    const emailVerified = Boolean(user?.contactVerification?.emailVerified)
+    const mobileVerified = Boolean(user && isMobileVerified(user))
     return response.json({
       success: true,
       data: {
         application: safeApplication(application, documents),
-        contactVerification: {
-          emailVerified: Boolean(user?.contactVerification?.emailVerified),
-          phoneVerified: Boolean(user?.contactVerification?.phoneVerified),
-        },
+        demoOtpMode: isDemoOtpMode(),
+        ...(isDemoOtpMode() ? { demoOtpCode: process.env.DEMO_OTP_CODE } : {}),
+        contactVerification: { emailVerified, phoneVerified: mobileVerified, mobileVerified },
       },
     })
   } catch (error) {
@@ -112,6 +118,15 @@ export async function saveKycDraft(request, response, next) {
     return response.status(400).json({ success: false, message: 'Choose a valid KYC step and provide its fields.' })
   }
   try {
+    const user = await User.findById(request.user._id)
+      .select('contactVerification.emailVerified contactVerification.phoneVerified contactVerification.mobileVerified')
+    if (!user || !user.contactVerification?.emailVerified || !isMobileVerified(user)) {
+      return response.status(403).json({
+        success: false,
+        code: 'CONTACT_VERIFICATION_REQUIRED',
+        message: 'Verify both your email address and mobile number before saving KYC details.',
+      })
+    }
     const application = await getOrCreateApplication(request.user._id)
     if (['VERIFIED', 'SUBMITTED', 'UNDER_REVIEW'].includes(application.status) && request.params.type !== 'LOAN_SUPPORT') {
       return response.status(409).json({ success: false, message: 'Your KYC is under review or verified and cannot be edited.' })
@@ -270,11 +285,9 @@ export async function saveKycDraft(request, response, next) {
       application.currentStep = 7
     }
 
-    application.status = application.status === 'REJECTED' || application.status === 'RESUBMISSION_REQUIRED'
-      ? 'DRAFT'
-      : application.status
+    application.status = application.status === 'REJECTED' ? 'DRAFT' : application.status
     await application.save()
-    await User.updateOne({ _id: request.user._id }, { $set: { kycStatus: 'DRAFT' } })
+    await User.updateOne({ _id: request.user._id }, { $set: { kycStatus: application.status } })
     const documents = await KycDocument.find({ application: application._id }).select('-storageName -originalName').lean()
     return response.json({ success: true, message: 'KYC draft saved.', data: { application: safeApplication(application, documents) } })
   } catch (error) {
@@ -290,26 +303,43 @@ export async function sendContactOtp(request, response, next) {
   const prefix = channel === 'email' ? 'email' : 'phone'
   try {
     const user = await User.findById(request.user._id)
-      .select(`+contactVerification.${prefix}CodeHash +contactVerification.${prefix}CodeExpiresAt +contactVerification.${prefix}CodeSentAt +contactVerification.${prefix}CodeAttempts contactVerification.emailVerified contactVerification.phoneVerified email phone`)
+      .select(`+contactVerification.${prefix}CodeHash +contactVerification.${prefix}CodeExpiresAt +contactVerification.${prefix}CodeSentAt +contactVerification.${prefix}CodeAttempts contactVerification.emailVerified contactVerification.phoneVerified contactVerification.mobileVerified email phone`)
     if (!user) return response.status(404).json({ success: false, message: 'Account not found.' })
     if (user.contactVerification?.[`${prefix}Verified`]) {
-      return response.json({ success: true, message: `${channel === 'email' ? 'Email' : 'Mobile'} is already verified.` })
+      return response.json({ success: true, demoMode: isDemoOtpMode(), message: `${channel === 'email' ? 'Email' : 'Mobile'} is already verified.` })
+    }
+    if (channel === 'phone' && isMobileVerified(user)) {
+      return response.json({ success: true, demoMode: isDemoOtpMode(), message: 'Mobile is already verified.' })
     }
     const sentAt = user.contactVerification?.[`${prefix}CodeSentAt`]
-    if (sentAt && Date.now() - sentAt.getTime() < resendCooldownMs) {
+    if (!isDemoOtpMode() && sentAt && Date.now() - sentAt.getTime() < resendCooldownMs) {
       const secondsLeft = Math.ceil((resendCooldownMs - (Date.now() - sentAt.getTime())) / 1000)
       return response.status(429).json({ success: false, message: `Wait ${secondsLeft} seconds before requesting another code.` })
     }
-    const code = String(randomInt(100000, 1000000))
+    const code = isDemoOtpMode()
+      ? process.env.DEMO_OTP_CODE
+      : String(randomInt(100000, 1000000))
+    if (!code || !/^\d{6}$/.test(code)) {
+      return next(new Error('DEMO_OTP_CODE must be configured as a six-digit code when DEMO_OTP_MODE=true.'))
+    }
     user.contactVerification ||= {}
     user.contactVerification[`${prefix}CodeHash`] = otpHash(code)
     user.contactVerification[`${prefix}CodeExpiresAt`] = new Date(Date.now() + otpLifetimeMs)
     user.contactVerification[`${prefix}CodeSentAt`] = new Date()
     user.contactVerification[`${prefix}CodeAttempts`] = 0
     await user.save()
-    if (channel === 'email') await sendEmailOtp(user.email, code)
-    else await sendPhoneOtp(user.phone, code)
-    return response.json({ success: true, message: `Verification code sent to your ${channel === 'email' ? 'email' : 'mobile'}. It expires in five minutes.` })
+    if (!isDemoOtpMode()) {
+      if (channel === 'email') await sendEmailOtp(user.email, code)
+      else await sendPhoneOtp(user.phone, code)
+    }
+    return response.json({
+      success: true,
+      demoMode: isDemoOtpMode(),
+      ...(isDemoOtpMode() ? { demoCode: code } : {}),
+      message: isDemoOtpMode()
+        ? `Demo verification code ready for your ${channel === 'email' ? 'email' : 'mobile'}.`
+        : `Verification code sent to your ${channel === 'email' ? 'email' : 'mobile'}. It expires in five minutes.`,
+    })
   } catch (error) {
     return next(error)
   }
@@ -324,10 +354,13 @@ export async function verifyContactOtp(request, response, next) {
   const prefix = channel === 'email' ? 'email' : 'phone'
   try {
     const user = await User.findById(request.user._id)
-      .select(`+contactVerification.${prefix}CodeHash +contactVerification.${prefix}CodeExpiresAt +contactVerification.${prefix}CodeAttempts contactVerification.emailVerified contactVerification.phoneVerified`)
+      .select(`+contactVerification.${prefix}CodeHash +contactVerification.${prefix}CodeExpiresAt +contactVerification.${prefix}CodeAttempts contactVerification.emailVerified contactVerification.phoneVerified contactVerification.mobileVerified`)
     if (!user) return response.status(404).json({ success: false, message: 'Account not found.' })
     if (user.contactVerification?.[`${prefix}Verified`]) {
       return response.json({ success: true, message: `${channel === 'email' ? 'Email' : 'Mobile'} is already verified.` })
+    }
+    if (channel === 'phone' && isMobileVerified(user)) {
+      return response.json({ success: true, message: 'Mobile is already verified.' })
     }
     const hash = user.contactVerification?.[`${prefix}CodeHash`]
     const expiresAt = user.contactVerification?.[`${prefix}CodeExpiresAt`]
@@ -335,21 +368,27 @@ export async function verifyContactOtp(request, response, next) {
     if (!hash || !expiresAt || expiresAt <= new Date()) {
       return response.status(400).json({ success: false, message: 'That code has expired. Request a new verification code.' })
     }
-    if (user.contactVerification[attemptsField] >= maxOtpAttempts) {
+    if (!isDemoOtpMode() && user.contactVerification[attemptsField] >= maxOtpAttempts) {
       return response.status(429).json({ success: false, message: 'Maximum verification attempts reached. Request a new code.' })
     }
     if (!safeHashEquals(hash, otpHash(code))) {
-      user.contactVerification[attemptsField] += 1
-      await user.save()
+      if (!isDemoOtpMode()) {
+        user.contactVerification[attemptsField] += 1
+        await user.save()
+      }
       const remaining = Math.max(0, maxOtpAttempts - user.contactVerification[attemptsField])
       return response.status(400).json({
         success: false,
-        message: remaining ? `The code is incorrect. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.` : 'Maximum verification attempts reached. Request a new code.',
+        message: isDemoOtpMode()
+          ? 'The code is incorrect. Enter the demo verification code and try again.'
+          : remaining ? `The code is incorrect. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.` : 'Maximum verification attempts reached. Request a new code.',
       })
     }
     user.contactVerification[`${prefix}Verified`] = true
+    if (channel === 'phone') user.contactVerification.mobileVerified = true
     user.contactVerification[`${prefix}CodeHash`] = ''
     user.contactVerification[`${prefix}CodeExpiresAt`] = null
+    user.contactVerification[`${prefix}CodeSentAt`] = null
     user.contactVerification[attemptsField] = 0
     await user.save()
     return response.json({ success: true, message: `${channel === 'email' ? 'Email' : 'Mobile'} verified successfully.` })
@@ -407,7 +446,7 @@ export async function saveKycDocument(request, response, next) {
         if (error.code !== 'ENOENT') console.error(`Could not remove replaced KYC file: ${error.message}`)
       })
     }
-    if (application.status !== 'VERIFIED') {
+    if (!['VERIFIED', 'RESUBMISSION_REQUIRED'].includes(application.status)) {
       application.status = 'DRAFT'
       await application.save()
       await User.updateOne({ _id: request.user._id }, { $set: { kycStatus: 'DRAFT' } })
@@ -461,7 +500,7 @@ export async function submitKyc(request, response, next) {
   try {
     const user = await User.findById(request.user._id)
     if (!user) return response.status(404).json({ success: false, message: 'Account not found.' })
-    if (!user.contactVerification?.emailVerified || !user.contactVerification?.phoneVerified) {
+    if (!user.contactVerification?.emailVerified || !isMobileVerified(user)) {
       return response.status(400).json({ success: false, message: 'Verify both your email and mobile number before submitting KYC.' })
     }
     const application = await getOrCreateApplication(user._id)

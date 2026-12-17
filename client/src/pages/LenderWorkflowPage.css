@@ -389,6 +389,313 @@
   line-height: 1.55;
 }
 
+.lender-request-back {
+  display: inline-block;
+  margin: 0 0 14px;
+  color: #075c3c;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.lender-request-guidance {
+  margin-bottom: 16px;
+  border: 1px solid #9ed5b4;
+  border-left: 5px solid #087147;
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: #eaf8ef;
+  color: #173a2d;
+  line-height: 1.55;
+}
+
+.lender-request-guidance strong {
+  color: #075c3c;
+}
+
+.lender-request-guidance p {
+  margin: 6px 0 0;
+  color: #435d52;
+  font-size: 14px;
+}
+
+.lender-request-list {
+  display: grid;
+  gap: 14px;
+}
+
+.lender-request-card {
+  border: 1px solid #d5e7db;
+  border-radius: 14px;
+  padding: 20px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgb(8 44 37 / 7%);
+}
+
+.lender-request-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lender-request-card-heading h2 {
+  margin: 10px 0 5px;
+  color: #103b2d;
+  font-size: 20px;
+}
+
+.lender-request-card-heading p,
+.lender-request-card-heading > strong {
+  margin: 0;
+  color: #435d52;
+  font-size: 14px;
+}
+
+.lender-request-card-heading > strong {
+  color: #075c3c;
+  font-size: 22px;
+  white-space: nowrap;
+}
+
+.lender-status-submitted,
+.lender-status-under_review {
+  background: #fff7db;
+  color: #704900;
+}
+
+.lender-request-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.lender-request-facts > span {
+  display: grid;
+  gap: 5px;
+  color: #173a2d;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.lender-request-facts small {
+  color: #65796e;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.lender-request-summary,
+.lender-request-description {
+  color: #435d52;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.lender-request-summary-grid {
+  margin-top: 16px;
+}
+
+.lender-request-summary-grid strong {
+  font-size: 19px;
+}
+
+.lender-request-review-panel h3 {
+  margin: 22px 0 8px;
+  color: #173a2d;
+  font-size: 16px;
+}
+
+.lender-request-description {
+  margin: 0;
+}
+
+.lender-borrower-contact > strong {
+  display: block;
+  margin: 14px 0 8px;
+  color: #103b2d;
+}
+
+.lender-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.lender-correction-form {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.lender-correction-form > p {
+  margin: -5px 0 0;
+}
+
+.lender-correction-form label {
+  color: #173a2d;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lender-correction-form textarea {
+  width: 100%;
+  min-height: 110px;
+  border: 1px solid #9eb9a8;
+  border-radius: 8px;
+  padding: 11px;
+  color: #102e27;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.lender-correction-form textarea:focus {
+  outline: 3px solid rgb(8 113 71 / 18%);
+  border-color: #087147;
+}
+
+.lender-kyc-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.lender-kyc-review-grid article,
+.lender-review-checklist fieldset {
+  border: 1px solid #d5e7db;
+  border-radius: 10px;
+  padding: 14px;
+  background: #f8fbf9;
+}
+
+.lender-kyc-review-grid h3 {
+  margin: 0 0 8px;
+}
+
+.lender-kyc-review-grid p {
+  margin: 6px 0;
+  color: #435d52;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.lender-request-documents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.lender-request-document {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid #d5e7db;
+  border-radius: 10px;
+  padding: 12px;
+  color: #173a2d;
+}
+
+.lender-request-document span,
+.lender-request-document p {
+  color: #435d52;
+  font-size: 13px;
+}
+
+.lender-request-document iframe,
+.lender-request-document img {
+  width: 100%;
+  height: 220px;
+  border: 0;
+  border-radius: 6px;
+  background: #edf3ef;
+  object-fit: contain;
+}
+
+.lender-request-document a {
+  color: #075c3c;
+  font-weight: 700;
+}
+
+.lender-review-checklist {
+  display: grid;
+  gap: 14px;
+}
+
+.lender-review-checklist > p {
+  margin: -8px 0 0;
+}
+
+.lender-review-checklist fieldset {
+  display: grid;
+  grid-template-columns: minmax(160px, .7fr) minmax(220px, 1.3fr);
+  gap: 12px;
+}
+
+.lender-review-checklist legend {
+  padding: 0 6px;
+  color: #075c3c;
+  font-weight: 750;
+}
+
+.lender-review-checklist fieldset > label,
+.lender-review-checklist > label {
+  display: grid;
+  gap: 6px;
+  color: #173a2d;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.lender-review-checklist select,
+.lender-review-checklist textarea {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #9eb9a8;
+  border-radius: 8px;
+  padding: 9px 11px;
+  background: #fff;
+  color: #102e27;
+  font: inherit;
+}
+
+.lender-document-checklist {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: #435d52;
+  font-size: 13px;
+}
+
+.lender-document-checklist > span {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.lender-document-checklist label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lender-document-checklist input {
+  accent-color: #087147;
+}
+
+.lender-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lender-review-reject {
+  color: #9e251b;
+}
+
 @media (max-width: 1000px) {
   .lender-workflow-header {
     flex-wrap: wrap;
@@ -411,6 +718,14 @@
     flex-direction: column;
   }
 
+  .lender-request-card-heading {
+    flex-direction: column;
+  }
+
+  .lender-request-card-heading > strong {
+    align-self: flex-end;
+  }
+
   .lender-detail-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -418,6 +733,10 @@
   .lender-repayment-columns,
   .lender-wallet-actions,
   .lender-profile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lender-review-checklist fieldset {
     grid-template-columns: 1fr;
   }
 

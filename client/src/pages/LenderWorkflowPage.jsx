@@ -56,20 +56,25 @@ function LenderWorkflowPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const { investmentId } = useParams()
+  const { investmentId, loanId } = useParams()
   const [data, setData] = useState(null)
   const [loadedKey, setLoadedKey] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [actionBusy, setActionBusy] = useState(false)
   const [amount, setAmount] = useState('')
   const [page, setPage] = useState(1)
-  const requestKey = `${location.pathname}:${investmentId || ''}:${page}`
+  const requestKey = `${location.pathname}:${investmentId || loanId || ''}:${page}`
   const loading = loadedKey !== requestKey
 
   const loadData = useCallback(async () => {
     try {
       let response
       if (investmentId) response = await lenderApi.getInvestment(investmentId)
+      else if (loanId) response = await lenderApi.getRequest(loanId)
+      else if (location.pathname === '/lender/requests') {
+        response = await lenderApi.getRequests({ page, limit: 10 })
+      }
       else if (location.pathname === '/lender/investments') {
         response = await lenderApi.getInvestments({ page, limit: 10 })
       } else if (location.pathname === '/lender/repayments') response = await lenderApi.getRepayments()
@@ -83,7 +88,7 @@ function LenderWorkflowPage() {
     } finally {
       setLoadedKey(requestKey)
     }
-  }, [investmentId, location.pathname, page, requestKey])
+  }, [investmentId, loanId, location.pathname, page, requestKey])
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect
@@ -95,7 +100,23 @@ function LenderWorkflowPage() {
     paymentReceived: loadData,
     walletUpdated: loadData,
     notificationCreated: loadData,
+    loanUpdated: loadData,
   })
+
+  async function submitReview(action, review) {
+    setActionBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { data: result } = await lenderApi.reviewRequest(loanId, { action, ...review })
+      setNotice(result.message)
+      navigate('/lender/requests', { replace: true, state: { notice: result.message } })
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'The lender review could not be saved.'))
+    } finally {
+      setActionBusy(false)
+    }
+  }
 
   async function submitWalletAction(event, action) {
     event.preventDefault()
@@ -134,7 +155,11 @@ function LenderWorkflowPage() {
 
   const title = investmentId
     ? 'Investment details'
-    : location.pathname.split('/').pop().replace(/^\w/, (letter) => letter.toUpperCase())
+    : loanId
+      ? 'Review borrower request'
+      : location.pathname === '/lender/requests'
+        ? 'Requests to review'
+        : location.pathname.split('/').pop().replace(/^\w/, (letter) => letter.toUpperCase())
 
   return (
     <main className="lender-workflow-page">
@@ -158,6 +183,16 @@ function LenderWorkflowPage() {
         {notice && <AuthMessage type="notice">{notice}</AuthMessage>}
         {loading ? (
           <div className="lender-workflow-loading" role="status">Loading your account records…</div>
+        ) : loanId && data?.request ? (
+          <RequestReview data={data} busy={actionBusy} onReview={submitReview} />
+        ) : loanId ? (
+          <div className="lender-workflow-empty">
+            <h2>Request unavailable</h2>
+            <p>This request may have been updated or is no longer waiting for lender review.</p>
+            <Link className="button button-outline" to="/lender/requests">Return to request inbox</Link>
+          </div>
+        ) : location.pathname === '/lender/requests' ? (
+          <RequestInbox data={data} page={page} setPage={setPage} onRetry={loadData} />
         ) : investmentId && data?.investment ? (
           <InvestmentDetails data={data} />
         ) : location.pathname === '/lender/investments' ? (
@@ -176,6 +211,276 @@ function LenderWorkflowPage() {
         )}
       </section>
     </main>
+  )
+}
+
+function RequestInbox({ data, page, setPage, onRetry }) {
+  const requests = data?.requests || []
+  const pagination = data?.pagination || { total: 0, totalPages: 0 }
+
+  return (
+    <>
+      <section className="lender-request-guidance">
+        <strong>Review each request before it reaches the funding marketplace.</strong>
+        <p>Check the amount, purpose, repayment term and borrower profile. Contact the borrower if details need clarification. Lenders can request corrections; only an administrator can approve a loan for funding.</p>
+      </section>
+      {data === null ? (
+        <div className="lender-workflow-empty">
+          <h2>Requests unavailable</h2>
+          <p>We couldn’t load the request inbox. Try again to check for new borrower applications.</p>
+          <button className="button button-outline" type="button" onClick={onRetry}>Try again</button>
+        </div>
+      ) : requests.length ? (
+        <div className="lender-request-list">
+          {requests.map((request) => (
+            <article className="lender-request-card" key={request._id}>
+              <div className="lender-request-card-heading">
+                <div>
+                  <span className="lender-status-pill lender-status-submitted">{request.status.replaceAll('_', ' ')}</span>
+                  <h2>{request.purpose}</h2>
+                  <p>{request.applicationNumber} · Submitted {date(request.createdAt)}</p>
+                </div>
+                <strong>{money(request.amount)}</strong>
+              </div>
+              <div className="lender-request-facts">
+                <span><small>Borrower</small>{request.borrower?.name || 'Borrower'}</span>
+                <span><small>KYC</small>{request.borrower?.kycStatus || 'Unknown'}</span>
+                <span><small>Category</small>{request.purposeCategory?.replaceAll('_', ' ') || 'Not specified'}</span>
+                <span><small>Term</small>{request.duration} months · {request.repaymentFrequency?.toLowerCase()}</span>
+                <span><small>Preferred rate</small>{Number(request.preferredInterestRate || 0).toFixed(2)}% APR</span>
+                <span><small>Risk / credit score</small>{request.riskGrade || 'Unrated'}{request.riskScore ? ` · ${request.riskScore}` : ''}</span>
+              </div>
+              <p className="lender-request-summary">{request.description}</p>
+              <Link className="button button-primary" to={`/lender/requests/${request._id}`}>Open and review request →</Link>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="lender-workflow-empty">
+          <h2>No requests waiting for review</h2>
+          <p>New borrower applications will appear here and trigger an in-app notification.</p>
+        </div>
+      )}
+      {pagination.totalPages > 1 && <div className="lender-workflow-pagination">
+        <span>{pagination.total} requests · Page {page} of {pagination.totalPages}</span>
+        <button className="button button-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+        <button className="button button-outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Next</button>
+      </div>}
+    </>
+  )
+}
+
+function LenderRequestDocument({ loanId, document }) {
+  const [source, setSource] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    let objectUrl = ''
+    lenderApi.getRequestDocument(loanId, document._id)
+      .then(({ data }) => {
+        if (!active) return
+        objectUrl = URL.createObjectURL(data)
+        setSource(objectUrl)
+      })
+      .catch((requestError) => {
+        if (active) setError(getApiErrorMessage(requestError, 'Could not load this private document.'))
+      })
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [loanId, document._id])
+
+  return (
+    <article className="lender-request-document">
+      <strong>{document.type.replaceAll('_', ' ')}</strong>
+      <span>{document.status} · {Math.ceil(document.size / 1024)} KB</span>
+      {error ? <p role="alert">{error}</p> : source ? (
+        document.mimeType === 'application/pdf'
+          ? <iframe title={`${document.type} KYC document`} src={source} />
+          : <img src={source} alt={`${document.type} supplied for KYC`} />
+      ) : <p role="status">Loading private document…</p>}
+      {source && <a href={source} target="_blank" rel="noreferrer">Open document</a>}
+      {document.reviewReason && <p>{document.reviewReason}</p>}
+    </article>
+  )
+}
+
+function RequestReview({ data, busy, onReview }) {
+  const { request: loan, kycApplication, documents = [] } = data
+  const borrower = loan.borrower || {}
+  const sections = [
+    ['IDENTITY', 'Identity'],
+    ['ADDRESS', 'Address'],
+    ['INCOME', 'Income'],
+    ['BANK', 'Bank'],
+    ['REFERENCES', 'References'],
+  ]
+  const sectionDocumentTypes = {
+    IDENTITY: ['PAN_CARD', 'AADHAAR_FRONT', 'AADHAAR_BACK', 'SELFIE', 'SIGNATURE'],
+    ADDRESS: ['ADDRESS_PROOF'],
+    INCOME: ['INCOME_PROOF', 'LOAN_SUPPORT'],
+    BANK: ['CANCELLED_CHEQUE'],
+    REFERENCES: [],
+  }
+  const [items, setItems] = useState(() => Object.fromEntries(sections.map(([key]) => [
+    key,
+    { decision: '', remark: '', documentIds: [] },
+  ])))
+  const [reason, setReason] = useState('')
+  const canReview = ['PENDING', 'SUBMITTED', 'UNDER_REVIEW'].includes(loan.status)
+
+  function updateItem(section, field, value) {
+    setItems((current) => ({ ...current, [section]: { ...current[section], [field]: value } }))
+  }
+
+  function submit(action) {
+    if (['RETURN', 'REJECT'].includes(action) && reason.trim().length < 10) return
+    const checklist = sections.map(([section]) => ({
+      section,
+      decision: items[section].decision,
+      remark: items[section].remark.trim(),
+      documentIds: items[section].documentIds,
+    })).filter((item) => item.decision)
+    if (action === 'SUBMIT' && (checklist.length !== sections.length || checklist.some((item) => item.decision !== 'VERIFIED'))) return
+    const corrections = checklist.filter((item) => item.decision !== 'VERIFIED')
+    if (action === 'RETURN' && (!corrections.length || corrections.some((item) => item.remark.length < 10))) return
+    onReview(action, {
+      items: checklist,
+      reason: reason.trim(),
+    })
+  }
+
+  return (
+    <>
+      <Link className="lender-request-back" to="/lender/requests">← Back to request inbox</Link>
+      <section className="lender-request-guidance">
+        <strong>Review this application and the borrower’s verified KYC information.</strong>
+        <p>Complete each checklist section before forwarding the request. Lender review does not approve the request for funding; final approval remains with the PeerLend administrator.</p>
+      </section>
+      <div className="lender-detail-summary lender-request-summary-grid">
+        <article><span>Requested amount</span><strong>{money(loan.amount)}</strong></article>
+        <article><span>Borrower KYC</span><strong>{borrower.kycStatus || 'Unknown'}</strong></article>
+        <article><span>Requested term</span><strong>{loan.duration} months</strong></article>
+        <article><span>Preferred APR</span><strong>{Number(loan.preferredInterestRate || 0).toFixed(2)}%</strong></article>
+      </div>
+      <section className="lender-workflow-panel lender-request-review-panel">
+        <div className="lender-panel-heading">
+          <div>
+            <p className="section-eyebrow">{loan.applicationNumber}</p>
+            <h2>{loan.purpose}</h2>
+            <p>{loan.purposeCategory?.replaceAll('_', ' ') || 'Purpose category not specified'} · Submitted {date(loan.createdAt)}</p>
+          </div>
+          <span className="lender-status-pill lender-status-submitted">{loan.status.replaceAll('_', ' ')}</span>
+        </div>
+        <h3>Borrower’s explanation</h3>
+        <p className="lender-request-description">{loan.description}</p>
+        <div className="lender-request-facts">
+          <span><small>Repayment schedule</small>{loan.repaymentFrequency?.toLowerCase() || 'Not specified'}</span>
+          <span><small>Risk grade</small>{loan.riskGrade || 'Not rated'}</span>
+        </div>
+      </section>
+      <section className="lender-workflow-panel lender-kyc-review">
+        <div className="lender-panel-heading">
+          <div><h2>Borrower KYC application</h2><p>{kycApplication?.status || 'KYC record unavailable'} · Submitted {date(kycApplication?.submittedAt)}</p></div>
+          <strong>{kycApplication?.identity?.verificationMode || 'SANDBOX'} MODE</strong>
+        </div>
+        {kycApplication ? (
+          <>
+            <div className="lender-kyc-review-grid">
+              <article><h3>Personal & address</h3>
+                <p>{borrower.name} · {kycApplication.personal?.dateOfBirth ? date(kycApplication.personal.dateOfBirth) : 'DOB unavailable'} · {kycApplication.personal?.gender?.replaceAll('_', ' ')}</p>
+                <p>{kycApplication.personal?.currentAddress?.line1}, {kycApplication.personal?.currentAddress?.city}, {kycApplication.personal?.currentAddress?.state} {kycApplication.personal?.currentAddress?.pincode}</p>
+                <p>Permanent: {kycApplication.personal?.permanentSameAsCurrent ? 'same as current address' : `${kycApplication.personal?.permanentAddress?.line1 || ''}, ${kycApplication.personal?.permanentAddress?.city || ''}, ${kycApplication.personal?.permanentAddress?.state || ''}`}</p>
+              </article>
+              <article><h3>Identity & bank</h3>
+                <p>PAN: {kycApplication.identity?.panMasked || '—'} · Aadhaar: {kycApplication.identity?.aadhaarMasked || '—'}</p>
+                <p>{kycApplication.bank?.accountHolderName} · {kycApplication.bank?.bankName}</p>
+                <p>Account: {kycApplication.bank?.accountNumberMasked || '—'} · IFSC {kycApplication.bank?.ifsc || '—'} · {kycApplication.bank?.branchName || ''}</p>
+              </article>
+              <article><h3>Employment & income</h3>
+                <p>{kycApplication.employment?.type?.replaceAll('_', ' ')} · {kycApplication.employment?.employerName} · {kycApplication.employment?.designation}</p>
+                <p>Monthly income {money(Number(kycApplication.employment?.monthlyIncome || 0) + Number(kycApplication.employment?.otherMonthlyIncome || 0))}</p>
+                <p>Monthly obligations {money(kycApplication.employment?.monthlyObligations)} · Work: {kycApplication.employment?.workAddress}</p>
+              </article>
+              <article><h3>References & declarations</h3>
+                {(kycApplication.references || []).map((reference, index) => <p key={`ref-${index}`}>{reference.name} · {reference.relationship} · {reference.phone}</p>)}
+                <p>Consent recorded: {kycApplication.declarations?.declaredAt ? date(kycApplication.declarations.declaredAt) : 'No'}</p>
+                <p>Accuracy, credit check, terms and privacy accepted: {['informationAccurate', 'creditCheckConsent', 'termsAccepted', 'privacyAccepted'].every((key) => kycApplication.declarations?.[key]) ? 'Yes' : 'Incomplete'}</p>
+              </article>
+            </div>
+            <h3>KYC documents</h3>
+            <div className="lender-request-documents">
+              {documents.length
+                ? documents.map((document) => <LenderRequestDocument key={document._id} loanId={loan._id} document={document} />)
+                : <p>No KYC documents are available for this application.</p>}
+            </div>
+          </>
+        ) : <p>The borrower’s KYC application could not be loaded.</p>}
+      </section>
+      <section className="lender-workflow-panel lender-borrower-contact">
+        <h2>Borrower contact</h2>
+        <strong>{borrower.name || 'Borrower'}</strong>
+        <div className="lender-contact-actions">
+          {borrower.email && <a className="button button-outline" href={`mailto:${borrower.email}`}>Email {borrower.email}</a>}
+          {borrower.phone && <a className="button button-outline" href={`tel:${borrower.phone}`}>Call {borrower.phone}</a>}
+          {!borrower.email && !borrower.phone && <span>Borrower contact details are unavailable.</span>}
+        </div>
+      </section>
+      {canReview ? (
+        <section className="lender-workflow-panel lender-review-checklist">
+          <h2>Verification checklist</h2>
+          <p>Mark each section and include a note for any issue. A correction or rejection requires an explanation.</p>
+          {sections.map(([key, label]) => (
+            <fieldset key={key}>
+              <legend>{label}</legend>
+              <label>Decision
+                <select value={items[key].decision} onChange={(event) => updateItem(key, 'decision', event.target.value)}>
+                  <option value="VERIFIED">Verified</option>
+                  <option value="NOT_VERIFIED">Not verified</option>
+                  <option value="NEEDS_CORRECTION">Needs correction</option>
+                </select>
+              </label>
+              <label>Remarks
+                <textarea maxLength={1000} rows={2} value={items[key].remark} onChange={(event) => updateItem(key, 'remark', event.target.value)} />
+              </label>
+              {documents.filter((document) => sectionDocumentTypes[key].includes(document.type)).length > 0 && (
+                <div className="lender-document-checklist">
+                  <span>Documents to return for correction (optional)</span>
+                  {documents.filter((document) => sectionDocumentTypes[key].includes(document.type)).map((document) => (
+                    <label key={document._id}>
+                      <input
+                        type="checkbox"
+                        checked={items[key].documentIds.includes(document._id)}
+                        onChange={(event) => updateItem(key, 'documentIds', event.target.checked
+                          ? [...items[key].documentIds, document._id]
+                          : items[key].documentIds.filter((id) => id !== document._id))}
+                      />
+                      {document.type.replaceAll('_', ' ')}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </fieldset>
+          ))}
+          <label htmlFor="lender-review-reason">Overall remarks / instructions</label>
+          <textarea id="lender-review-reason" maxLength={1000} rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
+          <div className="lender-review-actions">
+            <button type="button" className="button button-primary" disabled={busy || sections.some(([key]) => items[key].decision !== 'VERIFIED')} onClick={() => submit('SUBMIT')}>Complete review & send to Admin</button>
+            <button type="button" className="button button-outline" disabled={busy || reason.trim().length < 10 || !sections.some(([key]) => items[key].decision && items[key].decision !== 'VERIFIED') || sections.some(([key]) => items[key].decision && items[key].decision !== 'VERIFIED' && items[key].remark.trim().length < 10)} onClick={() => submit('RETURN')}>Return for correction</button>
+            <button type="button" className="button button-outline lender-review-reject" disabled={busy || reason.trim().length < 10} onClick={() => submit('REJECT')}>Reject request</button>
+          </div>
+          {busy && <p role="status">Saving lender review…</p>}
+        </section>
+      ) : (
+        <section className="lender-workflow-panel">
+          <h2>Review status</h2>
+          <p>This request is {loan.status.replaceAll('_', ' ').toLowerCase()} and is no longer waiting for lender review.</p>
+          {loan.rejectionReason && <p>{loan.rejectionReason}</p>}
+        </section>
+      )}
+    </>
   )
 }
 

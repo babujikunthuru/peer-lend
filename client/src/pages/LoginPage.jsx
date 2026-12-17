@@ -48,8 +48,14 @@ function LoginPage() {
 
     try {
       const currentUser = await login({ ...values, role: selectedRole, rememberMe })
+      const needsContactVerification = !currentUser.contactVerification?.emailVerified
+        || !(currentUser.contactVerification?.mobileVerified || currentUser.contactVerification?.phoneVerified)
       const destination = currentUser.passwordChangeRequired
         ? '/change-password'
+        : needsContactVerification && currentUser.role?.toUpperCase() === 'BORROWER'
+          ? '/borrower/onboarding'
+          : needsContactVerification
+            ? '/verify-contact'
         : getRoleHomePath(currentUser.role, selectedRole)
       navigate(destination, {
         replace: true,
@@ -70,10 +76,10 @@ function LoginPage() {
       eyebrow="PeerLend member access"
       title={selectedOption.label}
       description={selectedRole === 'BORROWER'
-        ? 'Sign in to manage your borrower account and loan requests.'
+        ? 'Sign in using the email address or mobile number registered to your borrower account.'
         : selectedRole === 'LENDER'
-          ? 'Sign in with your Lender ID or registered email.'
-          : 'Sign in with your administrator email.'}
+          ? 'Sign in using your registered email address or mobile number. Existing Lender IDs also work.'
+          : 'Sign in using the email address or mobile number registered to your administrator account.'}
     >
       <AuthMessage type="notice">{notice}</AuthMessage>
       <AuthMessage>{error}</AuthMessage>
@@ -100,15 +106,13 @@ function LoginPage() {
       <section id="role-login-panel" role="tabpanel" aria-labelledby={`login-tab-${selectedRole.toLowerCase()}`}>
         <form className="auth-form" onSubmit={handleSubmit}>
           <div className="auth-field">
-            <label htmlFor="login-identifier">
-              {selectedRole === 'LENDER' ? 'Email address or Lender ID' : 'Email address'}
-            </label>
+            <label htmlFor="login-identifier">{selectedRole === 'LENDER' ? 'Email, mobile number or Lender ID' : 'Email address or mobile number'}</label>
             <input
               id="login-identifier"
               name="identifier"
               type="text"
               autoComplete="username"
-              placeholder={selectedRole === 'LENDER' ? 'you@example.com or LND-0001' : 'you@example.com'}
+              placeholder={selectedRole === 'LENDER' ? 'Email, 10-digit mobile or LND-0001' : 'Email or 10-digit mobile number'}
               value={values.identifier}
               onChange={(event) => setValues({ ...values, identifier: event.target.value })}
               required
@@ -137,7 +141,7 @@ function LoginPage() {
       {selectedRole === 'BORROWER'
         ? <p className="auth-switch">New to PeerLend? <Link to="/register">Create an account</Link></p>
         : <p className="auth-role-note">{selectedRole === 'LENDER'
-          ? 'Lender accounts are created by the PeerLend admin.'
+          ? 'Lender accounts can be created during registration or provisioned by the PeerLend admin.'
           : 'Admin accounts are provisioned securely; public signup is disabled.'}</p>}
       <p className="auth-disclaimer">
         Passwords are securely hashed. Remember me keeps your sign-in on this device; otherwise it ends with this browser session.

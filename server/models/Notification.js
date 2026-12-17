@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 
 const notificationTypes = [
   'LOAN_CREATED',
+  'LOAN_SUBMITTED',
   'LOAN_APPROVED',
   'LOAN_FUNDED',
   'LOAN_REJECTED',

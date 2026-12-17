@@ -18,6 +18,7 @@ export const loanStatuses = [
 ]
 
 export const repaymentFrequencies = ['WEEKLY', 'BIWEEKLY', 'MONTHLY']
+export const lenderReviewSections = ['IDENTITY', 'ADDRESS', 'INCOME', 'BANK', 'REFERENCES']
 
 function requiredForSubmission() {
   const root = typeof this.ownerDocument === 'function' ? this.ownerDocument() : this
@@ -96,6 +97,12 @@ const loanSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'Borrower is required.'],
+      index: true,
+    },
+    kycApplication: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'KycApplication',
+      default: null,
       index: true,
     },
     applicationNumber: {
@@ -228,6 +235,33 @@ const loanSchema = new mongoose.Schema(
       },
       default: 'PENDING',
       required: true,
+    },
+    statusHistory: {
+      type: [{
+        fromStatus: { type: String, default: '' },
+        toStatus: { type: String, required: true, enum: loanStatuses },
+        actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        actorRole: { type: String, trim: true, default: 'SYSTEM' },
+        remark: { type: String, trim: true, maxlength: 1000, default: '' },
+        createdAt: { type: Date, default: Date.now },
+      }],
+      default: [],
+    },
+    lenderReview: {
+      items: {
+        type: [{
+          section: { type: String, required: true, enum: lenderReviewSections },
+          decision: { type: String, required: true, enum: ['VERIFIED', 'NOT_VERIFIED', 'NEEDS_CORRECTION'] },
+          remark: { type: String, trim: true, maxlength: 1000, default: '' },
+          documentIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'KycDocument' }],
+          reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+          reviewedAt: { type: Date, default: Date.now },
+        }],
+        default: [],
+      },
+      reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      reviewedAt: { type: Date, default: null },
+      remark: { type: String, trim: true, maxlength: 1000, default: '' },
     },
     dueDate: {
       type: Date,

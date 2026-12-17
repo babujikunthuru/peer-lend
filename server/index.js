@@ -115,6 +115,15 @@ async function startServer() {
     if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
       throw new Error('JWT_SECRET must be configured with at least 32 characters in server/.env.')
     }
+    if (
+      process.env.DEMO_OTP_MODE?.toLowerCase() === 'true'
+      && !/^\d{6}$/.test(process.env.DEMO_OTP_CODE || '')
+    ) {
+      throw new Error('DEMO_OTP_CODE must be configured as a six-digit code when DEMO_OTP_MODE=true.')
+    }
+    if (process.env.NODE_ENV === 'production' && process.env.DEMO_OTP_MODE?.toLowerCase() === 'true') {
+      throw new Error('DEMO_OTP_MODE must be disabled in production. Configure real email and SMS OTP delivery instead.')
+    }
     if (process.env.NODE_ENV === 'production' && (!process.env.KYC_ENCRYPTION_KEY || process.env.KYC_ENCRYPTION_KEY.length < 32)) {
       throw new Error('KYC_ENCRYPTION_KEY must be configured with at least 32 characters in production.')
     }

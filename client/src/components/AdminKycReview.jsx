@@ -50,7 +50,7 @@ function PrivateDocument({ document, onReview }) {
   )
 }
 
-function AdminKycReview({ onReviewed }) {
+function AdminKycReview({ applicationIdToOpen, onReviewed }) {
   const [status, setStatus] = useState('SUBMITTED')
   const [applications, setApplications] = useState([])
   const [selected, setSelected] = useState(null)
@@ -91,6 +91,22 @@ function AdminKycReview({ onReviewed }) {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [status])
+  useEffect(() => {
+    if (!applicationIdToOpen) return undefined
+    let active = true
+    adminApi.getKycApplication(applicationIdToOpen)
+      .then(({ data }) => {
+        if (!active) return
+        setSelected(data.data.application)
+        setReason(data.data.application.reviewReason || '')
+        setRequiredFixesText((data.data.application.requiredFixes || []).join('\n'))
+      })
+      .catch((requestError) => {
+        if (active) setError(getApiErrorMessage(requestError, 'Could not open the linked KYC application.'))
+      })
+      .finally(() => { if (active) setBusy(false) })
+    return () => { active = false }
+  }, [applicationIdToOpen])
   usePeerLendSocket({
     adminActivity: (event) => {
       if (event?.type === 'KYC_SUBMITTED') loadQueue()

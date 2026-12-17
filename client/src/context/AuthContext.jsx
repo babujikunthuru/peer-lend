@@ -98,9 +98,17 @@ export function AuthProvider({ children }) {
     return currentUser
   }, [])
 
+  const refreshUser = useCallback(async () => {
+    const { data } = await authApi.getCurrentUser()
+    const currentUser = data.data?.user
+    if (!currentUser) throw new Error('We could not load your account. Please try again.')
+    setUser(currentUser)
+    return currentUser
+  }, [])
+
   const value = useMemo(
-    () => ({ user, loading, register, login, logout, changePassword }),
-    [user, loading, register, login, logout, changePassword],
+    () => ({ user, loading, register, login, logout, changePassword, refreshUser }),
+    [user, loading, register, login, logout, changePassword, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

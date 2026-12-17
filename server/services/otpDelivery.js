@@ -4,18 +4,19 @@ let emailTransport
 
 function getEmailTransport() {
   if (emailTransport) return emailTransport
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD } = process.env
-  if (SMTP_HOST && SMTP_PORT && SMTP_USER && SMTP_PASSWORD) {
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER } = process.env
+  const SMTP_PASS = process.env.SMTP_PASS || process.env.SMTP_PASSWORD
+  if (SMTP_HOST && SMTP_PORT && SMTP_USER && SMTP_PASS) {
     emailTransport = nodemailer.createTransport({
       host: SMTP_HOST,
       port: Number(SMTP_PORT),
       secure: Number(SMTP_PORT) === 465,
-      auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
     })
   } else if (process.env.NODE_ENV !== 'production') {
     emailTransport = nodemailer.createTransport({ jsonTransport: true })
   } else {
-    throw new Error('SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASSWORD are required in production.')
+    throw new Error('SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS are required for email OTP delivery.')
   }
   return emailTransport
 }
@@ -27,9 +28,8 @@ export async function sendEmailOtp(email, code) {
     subject: 'Your PeerLend verification code',
     text: `Your PeerLend verification code is ${code}. It expires in five minutes.`,
   })
-  if (process.env.NODE_ENV !== 'production' && !process.env.SMTP_HOST) {
-    console.info(`PeerLend development email OTP for ${email}: ${code}`)
-    if (!result.message) throw new Error('The development email transport did not return a message.')
+  if (process.env.NODE_ENV !== 'production' && !process.env.SMTP_HOST && !result.message) {
+    throw new Error('The development email transport did not return a message.')
   }
 }
 
@@ -40,12 +40,31 @@ export async function sendStatusEmail(email, subject, message) {
     subject,
     text: message,
   })
-  if (process.env.NODE_ENV !== 'production' && !process.env.SMTP_HOST) {
-    console.info(`PeerLend development status email queued for ${email}: ${subject}`)
-    if (!result.message) throw new Error('The development email transport did not return a message.')
+  if (process.env.NODE_ENV !== 'production' && !process.env.SMTP_HOST && !result.message) {
+    throw new Error('The development email transport did not return a message.')
   }
 }
 
 export async function sendPhoneOtp(phone, code) {
-  console.info(`PeerLend TEST SMS OTP for ${phone}: ${code}`)
+  const provider = process.env.SMS_PROVIDER?.trim().toUpperCase()
+  if (provider !== 'MSG91') {
+    throw new Error('Set SMS_PROVIDER=MSG91 to enable real mobile OTP delivery.')
+  }
+  if (!process.env.SMS_API_KEY || !process.env.SMS_TEMPLATE_ID) {
+    throw new Error('SMS_API_KEY and SMS_TEMPLATE_ID are required for MSG91 mobile OTP delivery.')
+  }
+  const response = await fetch('https://control.msg91.com/api/v5/flow', {
+    method: 'POST',
+    headers: {
+      authkey: process.env.SMS_API_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      template_id: process.env.SMS_TEMPLATE_ID,
+      recipients: [{ mobiles: `91${phone}`, OTP: code }],
+    }),
+  })
+  if (!response.ok) {
+    throw new Error(`MSG91 mobile OTP delivery failed with status ${response.status}.`)
+  }
 }

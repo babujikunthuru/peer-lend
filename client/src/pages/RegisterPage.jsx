@@ -10,6 +10,7 @@ const initialValues = {
   name: '',
   email: '',
   phone: '',
+  accountType: 'BORROWER',
   password: '',
   confirmPassword: '',
 }
@@ -65,8 +66,9 @@ function RegisterPage() {
     setSubmitting(true)
 
     try {
+      const { accountType } = values
       await register(values)
-      navigate('/login', {
+      navigate(`/login?role=${accountType.toLowerCase()}`, {
         replace: true,
         state: {
           notice: 'Registration successful. Sign in with your new account to continue.',
@@ -91,10 +93,26 @@ function RegisterPage() {
     <AuthLayout
       eyebrow="A good place to begin"
       title="Let’s get to know you."
-      description="Create a borrower account and find your place in a community built around people."
+      description="Create your PeerLend account with your own email address and mobile number."
     >
       <AuthMessage>{error}</AuthMessage>
       <form className="auth-form register-form" onSubmit={handleSubmit}>
+        <div className="auth-field">
+          <label htmlFor="register-account-type">Account type</label>
+          <select
+            id="register-account-type"
+            name="accountType"
+            value={values.accountType}
+            onChange={updateField}
+            aria-invalid={Boolean(fieldErrors.accountType)}
+            aria-describedby={fieldErrors.accountType ? 'register-account-type-error' : undefined}
+            required
+          >
+            <option value="BORROWER">Borrower</option>
+            <option value="LENDER">Lender</option>
+          </select>
+          {fieldErrors.accountType && <span className="field-error" id="register-account-type-error">{fieldErrors.accountType}</span>}
+        </div>
         <div className="auth-field">
           <label htmlFor="register-name">Full name</label>
           <input
@@ -177,9 +195,7 @@ function RegisterPage() {
       <p className="auth-switch">
         Already have an account? <Link to="/login" state={{ from: location.state?.from }}>Login</Link>
       </p>
-      <p className="auth-disclaimer">
-        Lender accounts are created by an administrator. Loan funding and repayments in this preview are simulated.
-      </p>
+      <p className="auth-disclaimer">Verify your email and mobile number after signing in. Loan funding and repayments in this preview are simulated.</p>
     </AuthLayout>
   )
 }

@@ -30,28 +30,58 @@ function LenderDashboardPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [overview, setOverview] = useState(null)
+  const [requests, setRequests] = useState([])
+  const [requestCount, setRequestCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [requestError, setRequestError] = useState('')
 
   const loadOverview = useCallback(async () => {
-    try {
-      const { data } = await lenderApi.getOverview()
-      setOverview(data.data)
-    } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Could not load your investment records.'))
-    } finally {
-      setLoading(false)
+    const [overviewResult, requestsResult] = await Promise.allSettled([
+      lenderApi.getOverview(),
+      lenderApi.getRequests({ page: 1, limit: 3 }),
+    ])
+    if (overviewResult.status === 'fulfilled') {
+      setOverview(overviewResult.value.data.data)
+      setError('')
+    } else {
+      setError(getApiErrorMessage(overviewResult.reason, 'Could not load your investment records.'))
     }
+    if (requestsResult.status === 'fulfilled') {
+      setRequests(requestsResult.value.data.data.requests)
+      setRequestCount(requestsResult.value.data.data.pagination.total)
+      setRequestError('')
+    } else {
+      setRequestError(getApiErrorMessage(requestsResult.reason, 'Could not load borrower requests.'))
+    }
+    setLoading(false)
   }, [])
 
   useEffect(() => {
     let active = true
-    lenderApi.getOverview()
-      .then(({ data }) => { if (active) setOverview(data.data) })
-      .catch((requestError) => {
-        if (active) setError(getApiErrorMessage(requestError, 'Could not load your investment records.'))
+    Promise.allSettled([
+      lenderApi.getOverview(),
+      lenderApi.getRequests({ page: 1, limit: 3 }),
+    ])
+      .then(([overviewResult, requestsResult]) => {
+        if (!active) return
+        if (overviewResult.status === 'fulfilled') {
+          setOverview(overviewResult.value.data.data)
+          setError('')
+        } else {
+          setError(getApiErrorMessage(overviewResult.reason, 'Could not load your investment records.'))
+        }
+        if (requestsResult.status === 'fulfilled') {
+          setRequests(requestsResult.value.data.data.requests)
+          setRequestCount(requestsResult.value.data.data.pagination.total)
+          setRequestError('')
+        } else {
+          setRequestError(getApiErrorMessage(requestsResult.reason, 'Could not load borrower requests.'))
+        }
       })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
     return () => { active = false }
   }, [])
   usePeerLendSocket({
@@ -104,6 +134,39 @@ function LenderDashboardPage() {
               <article><span>Overdue amount</span><strong>{formatMoney(stats.overdueAmount)}</strong></article>
               <article><span>Available balance</span><strong>{formatMoney(stats.availableBalance)}</strong></article>
             </div>
+            <section className="lender-live-card lender-request-inbox">
+              <div className="lender-card-heading">
+                <div>
+                  <p className="lender-request-eyebrow">Action needed</p>
+                  <h2>Borrower requests to review <span>{requestCount}</span></h2>
+                  <p>Check the request details and contact the borrower if anything needs clarification.</p>
+                </div>
+                <Link className="button button-primary" to="/lender/requests">Open request inbox →</Link>
+              </div>
+              {requestError ? (
+                <div className="lender-live-empty">
+                  <p>{requestError}</p>
+                  <button className="button button-outline" type="button" onClick={loadOverview}>Retry loading requests</button>
+                </div>
+              ) : requests.length ? (
+                <div className="lender-request-preview-list">
+                  {requests.map((request) => (
+                    <Link className="lender-request-preview" key={request._id} to={`/lender/requests/${request._id}`}>
+                      <span>
+                        <strong>{request.purpose}</strong>
+                        <small>{request.applicationNumber} · {request.borrower?.name || 'Borrower'} · KYC {request.borrower?.kycStatus || 'unknown'}</small>
+                      </span>
+                      <b>{formatMoney(request.amount)} <span aria-hidden="true">→</span></b>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="lender-live-empty">
+                  <p>No borrower requests are waiting for review. New requests will appear here and in your notifications.</p>
+                </div>
+              )}
+              <p className="lender-request-boundary">Lender review can request corrections; final loan approval remains with the PeerLend administrator.</p>
+            </section>
             <div className="lender-live-grid">
               <section className="lender-live-card">
                 <div className="lender-card-heading"><h2>My investments</h2><Link to="/lender/investments">View all →</Link></div>

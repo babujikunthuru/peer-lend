@@ -26,6 +26,14 @@ function ProtectedRoute({ allowedRoles }) {
     return <Navigate to="/change-password" replace state={{ from: location }} />
   }
 
+  const emailVerified = Boolean(user.contactVerification?.emailVerified)
+  const mobileVerified = Boolean(user.contactVerification?.mobileVerified || user.contactVerification?.phoneVerified)
+  const verificationAllowedPaths = ['/verify-contact', '/borrower/onboarding']
+  if ((!emailVerified || !mobileVerified) && !verificationAllowedPaths.includes(location.pathname)) {
+    const destination = role === 'BORROWER' || role === 'BOTH' ? '/borrower/onboarding' : '/verify-contact'
+    return <Navigate to={destination} replace state={{ from: location }} />
+  }
+
   if (allowedRoles && !allowedRoles.map((item) => item.toUpperCase()).includes(role)) {
     return <Navigate to="/dashboard" replace />
   }

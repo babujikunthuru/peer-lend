@@ -167,6 +167,12 @@
   gap: 15px;
 }
 
+.auth-verification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
 .auth-field {
   display: grid;
   gap: 7px;

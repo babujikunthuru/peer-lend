@@ -61,6 +61,8 @@ export const authApi = {
   register: (userDetails) => api.post('/auth/register', userDetails),
   login: (credentials) => api.post('/auth/login', credentials),
   getCurrentUser: () => api.get('/auth/me'),
+  sendContactOtp: (channel) => api.post(`/auth/otp/${channel}/send`),
+  verifyContactOtp: (channel, code) => api.post(`/auth/otp/${channel}/verify`, { code }),
   changePassword: (passwords) => api.post('/auth/change-password', passwords),
 }
 
@@ -90,6 +92,11 @@ export const adminApi = {
 export const lenderApi = {
   getOverview: () => api.get('/lender/summary'),
   getSummary: () => api.get('/lender/summary'),
+  getRequests: (params) => api.get('/lender/requests', { params }),
+  getRequest: (id) => api.get(`/lender/requests/${id}`),
+  requestCorrections: (id, reason) => api.post(`/lender/requests/${id}/more-info`, { reason }),
+  reviewRequest: (id, review) => api.post(`/lender/requests/${id}/review`, review),
+  getRequestDocument: (loanId, documentId) => api.get(`/lender/requests/${loanId}/documents/${documentId}`, { responseType: 'blob' }),
   getMarketplace: (params) => api.get('/lender/marketplace', { params }),
   getLoanDetails: (id) => api.get(`/lender/loans/${id}`),
   fundLoan: (id, amount) => api.post(`/lender/loans/${id}/fund`, { amount }),

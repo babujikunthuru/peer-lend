@@ -1,17 +1,44 @@
 import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import mongoose from 'mongoose'
+import AuditLog from '../models/AuditLog.js'
 import Investment from '../models/Investment.js'
 import KycApplication from '../models/KycApplication.js'
+import KycDocument from '../models/KycDocument.js'
 import Loan from '../models/Loan.js'
 import Notification from '../models/Notification.js'
 import Repayment from '../models/Repayment.js'
 import Transaction from '../models/Transaction.js'
 import User from '../models/User.js'
 import { buildRepaymentSchedule, roundCurrency } from '../services/repaymentSchedule.js'
+import { appendLoanStatus } from '../services/loanWorkflow.js'
 import { emitLoanFunded } from '../utils/loanEvents.js'
 
 const walletTransactionTypes = ['DEPOSIT', 'WITHDRAWAL']
 const minimumInvestmentAmount = 1
+const lenderReviewStatuses = ['PENDING', 'SUBMITTED']
+const lenderReviewSections = ['IDENTITY', 'ADDRESS', 'INCOME', 'BANK', 'REFERENCES']
+
+function privateStorageDirectory() {
+  return path.resolve(
+    process.env.PRIVATE_UPLOAD_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '../private_uploads'),
+  )
+}
+
+function lenderSafeKyc(application) {
+  if (!application) return null
+  const data = application.toObject ? application.toObject() : { ...application }
+  delete data.identity?.panEncrypted
+  delete data.identity?.panFingerprint
+  delete data.bank?.accountNumberEncrypted
+  data.bank = {
+    ...data.bank,
+    accountNumberMasked: data.bank?.accountNumberLast4 ? `XXXX${data.bank.accountNumberLast4}` : '',
+  }
+  delete data.bank.accountNumberLast4
+  return data
+}
 
 function fail(response, status, message) {
   return response.status(status).json({ success: false, message })
@@ -388,6 +415,328 @@ export async function getLenderSummary(request, response, next) {
         monthlyEarnings,
         investments: validInvestments.slice(0, 8).map(publicInvestment),
       },
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function getLenderRequests(request, response, next) {
+  const pagination = pageOptions(request.query)
+  if (!pagination) return fail(response, 400, 'Page must be positive and page size must be between 1 and 50.')
+
+  try {
+    const filter = {
+      status: { $in: lenderReviewStatuses },
+      borrower: { $ne: request.user._id },
+    }
+    const [loans, total] = await Promise.all([
+      Loan.find(filter)
+        .select('applicationNumber purposeCategory purpose description amount duration repaymentFrequency preferredInterestRate riskScore riskGrade status statusHistory createdAt borrower')
+        .populate('borrower', 'name kycStatus')
+        .sort({ createdAt: -1 })
+        .skip((pagination.page - 1) * pagination.limit)
+        .limit(pagination.limit)
+        .lean(),
+      Loan.countDocuments(filter),
+    ])
+
+    return response.json({
+      success: true,
+      data: {
+        requests: loans,
+        pagination: {
+          ...pagination,
+          total,
+          totalPages: Math.ceil(total / pagination.limit),
+        },
+      },
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function getLenderRequestDetails(request, response, next) {
+  if (!/^[0-9a-fA-F]{24}$/.test(request.params.loanId)) {
+    return fail(response, 400, 'Invalid loan request ID.')
+  }
+
+  try {
+    const loan = await Loan.findOne({
+      _id: request.params.loanId,
+      status: { $in: lenderReviewStatuses },
+      borrower: { $ne: request.user._id },
+    })
+      .select('applicationNumber purposeCategory purpose description amount duration repaymentFrequency preferredInterestRate riskScore riskGrade status rejectionReason statusHistory lenderReview kycApplication createdAt borrower')
+      .populate('borrower', 'name email phone kycStatus')
+      .lean()
+    if (!loan) return fail(response, 404, 'This request is no longer waiting for lender review.')
+
+    const application = loan.kycApplication
+      ? await KycApplication.findOne({ _id: loan.kycApplication, borrower: loan.borrower._id })
+        .select('status currentStep personal identity.panMasked identity.aadhaarMasked identity.aadhaarLast4 employment bank.accountHolderName bank.bankName bank.accountNumberLast4 bank.ifsc bank.branchName references declarations reviewReason requiredFixes submittedAt reviewedAt')
+      : await KycApplication.findOne({ borrower: loan.borrower._id })
+        .select('status currentStep personal identity.panMasked identity.aadhaarMasked identity.aadhaarLast4 employment bank.accountHolderName bank.bankName bank.accountNumberLast4 bank.ifsc bank.branchName references declarations reviewReason requiredFixes submittedAt reviewedAt')
+      .lean()
+    const documents = application
+      ? await KycDocument.find({ application: application._id })
+        .select('type originalName mimeType size status reviewReason createdAt')
+        .sort({ type: 1 })
+        .lean()
+      : []
+
+    return response.json({
+      success: true,
+      data: {
+        request: loan,
+        kycApplication: lenderSafeKyc(application),
+        documents,
+      },
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function requestLoanCorrections(request, response, next) {
+  const reason = typeof request.body?.reason === 'string' ? request.body.reason.trim() : ''
+  if (!/^[0-9a-fA-F]{24}$/.test(request.params.loanId) || reason.length < 10 || reason.length > 1000) {
+    return fail(response, 400, 'Enter a clear correction request between 10 and 1000 characters.')
+  }
+
+  try {
+    const loan = await Loan.findOne({
+      _id: request.params.loanId,
+      status: { $in: lenderReviewStatuses },
+      borrower: { $ne: request.user._id },
+    }).populate('borrower', 'name email')
+    if (!loan) return fail(response, 409, 'This request is no longer waiting for lender review.')
+    appendLoanStatus(loan, {
+      toStatus: 'MORE_INFO_REQUIRED',
+      actor: request.user._id,
+      actorRole: request.user.role,
+      remark: reason,
+    })
+    loan.rejectionReason = reason
+    await loan.save()
+
+    const notification = await Notification.create({
+      user: loan.borrower._id,
+      title: 'Please update your loan request',
+      message: `A lender requested a clarification for ${loan.purpose}: ${reason}`.slice(0, 500),
+      type: 'ADMIN_MESSAGE',
+      loan: loan._id,
+    })
+    const io = request.app.get('io')
+    io?.to(`user:${loan.borrower._id}`).emit('notificationCreated', notification.toObject())
+    io?.to(`user:${loan.borrower._id}`).emit('loanUpdated', { loan: loan.toObject() })
+    io?.to('role:admin').emit('adminActivity', {
+      type: 'LOAN_MORE_INFO_REQUESTED',
+      loanId: loan._id,
+      createdAt: loan.updatedAt,
+    })
+
+    return response.json({
+      success: true,
+      message: 'Correction request sent to the borrower. The application is now waiting for an update.',
+      data: { request: loan },
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function reviewLenderRequest(request, response, next) {
+  const action = typeof request.body?.action === 'string' ? request.body.action.toUpperCase() : ''
+  const reason = typeof request.body?.reason === 'string' ? request.body.reason.trim() : ''
+  const suppliedItems = Array.isArray(request.body?.items) ? request.body.items : []
+  if (!/^[0-9a-fA-F]{24}$/.test(request.params.loanId)
+    || !['SUBMIT', 'RETURN', 'REJECT'].includes(action)
+    || reason.length > 1000
+    || (['RETURN', 'REJECT'].includes(action) && reason.length < 10)) {
+    return fail(response, 400, 'Choose a valid review action and provide a reason of 10 to 1000 characters when returning or rejecting.')
+  }
+
+  const seenSections = new Set()
+  const items = []
+  for (const item of suppliedItems) {
+    const section = typeof item?.section === 'string' ? item.section.toUpperCase() : ''
+    const decision = typeof item?.decision === 'string' ? item.decision.toUpperCase() : ''
+    const remark = typeof item?.remark === 'string' ? item.remark.trim() : ''
+    const documentIds = Array.isArray(item?.documentIds) ? item.documentIds : []
+    if (!lenderReviewSections.includes(section) || seenSections.has(section)
+      || !['VERIFIED', 'NOT_VERIFIED', 'NEEDS_CORRECTION'].includes(decision)
+      || remark.length > 1000
+      || documentIds.some((id) => typeof id !== 'string' || !/^[0-9a-fA-F]{24}$/.test(id))
+      || new Set(documentIds).size !== documentIds.length) {
+      return fail(response, 400, 'Each checklist section must have one valid decision and a remark of at most 1000 characters.')
+    }
+    seenSections.add(section)
+    items.push({ section, decision, remark, documentIds, reviewedBy: request.user._id, reviewedAt: new Date() })
+  }
+  if (action === 'SUBMIT' && lenderReviewSections.some((section) => !seenSections.has(section))) {
+    return fail(response, 400, 'Complete all five lender review checklist sections before sending this request to admin.')
+  }
+  if (action === 'SUBMIT' && items.some((item) => item.decision !== 'VERIFIED')) {
+    return fail(response, 400, 'Return the request for correction when any checklist section is not verified.')
+  }
+  if (action === 'RETURN' && !items.some((item) => item.decision !== 'VERIFIED')) {
+    return fail(response, 400, 'Mark at least one checklist section as not verified or needing correction.')
+  }
+  if (action === 'RETURN' && items.some((item) => item.decision !== 'VERIFIED' && item.remark.length < 10)) {
+    return fail(response, 400, 'Add a clear correction instruction of at least 10 characters for each affected section.')
+  }
+
+  try {
+    const loan = await Loan.findOne({
+      _id: request.params.loanId,
+      status: { $in: lenderReviewStatuses },
+      borrower: { $ne: request.user._id },
+    }).populate('borrower', 'name email')
+    if (!loan) return fail(response, 409, 'This request is no longer waiting for lender review.')
+    const application = loan.kycApplication
+      ? await KycApplication.findOne({ _id: loan.kycApplication, borrower: loan.borrower._id }).select('_id')
+      : await KycApplication.findOne({ borrower: loan.borrower._id }).select('_id')
+    if (!application) return fail(response, 409, 'The KYC application linked to this request is unavailable.')
+
+    const requestedDocumentIds = [...new Set(items.flatMap((item) => item.documentIds))]
+    const reviewDocuments = requestedDocumentIds.length
+      ? await KycDocument.find({
+        _id: { $in: requestedDocumentIds },
+        borrower: loan.borrower._id,
+        application: application._id,
+      }).select('_id type').lean()
+      : []
+    if (reviewDocuments.length !== requestedDocumentIds.length) {
+      return fail(response, 400, 'One or more selected documents do not belong to this borrower’s KYC application.')
+    }
+    const documentTypesById = new Map(reviewDocuments.map((document) => [document._id.toString(), document.type]))
+    const allowedDocumentTypes = {
+      IDENTITY: ['PAN_CARD', 'AADHAAR_FRONT', 'AADHAAR_BACK', 'SELFIE', 'SIGNATURE'],
+      ADDRESS: ['ADDRESS_PROOF'],
+      INCOME: ['INCOME_PROOF', 'LOAN_SUPPORT'],
+      BANK: ['CANCELLED_CHEQUE'],
+      REFERENCES: [],
+    }
+    if (items.some((item) => item.documentIds.some((id) => !allowedDocumentTypes[item.section].includes(documentTypesById.get(id))))) {
+      return fail(response, 400, 'Selected documents must match their checklist section.')
+    }
+
+    const toStatus = action === 'SUBMIT' ? 'UNDER_REVIEW' : action === 'RETURN' ? 'MORE_INFO_REQUIRED' : 'REJECTED'
+    const correctionDetails = items
+      .filter((item) => item.decision !== 'VERIFIED')
+      .map((item) => {
+        const documentLabels = item.documentIds
+          .map((id) => documentTypesById.get(id))
+          .filter(Boolean)
+          .join(', ')
+        return `${item.section}${documentLabels ? ` (${documentLabels})` : ''}: ${item.decision.replaceAll('_', ' ')} — ${item.remark}`
+      })
+    const statusRemark = (action === 'RETURN' ? `${reason}\n${correctionDetails.join('\n')}` : reason)
+      .trim()
+      .slice(0, 1000)
+      || 'Lender completed the verification checklist and sent the request for administrator approval.'
+    loan.lenderReview = {
+      items,
+      reviewedBy: request.user._id,
+      reviewedAt: new Date(),
+      remark: statusRemark,
+    }
+    loan.rejectionReason = action === 'SUBMIT' ? '' : statusRemark
+    appendLoanStatus(loan, { toStatus, actor: request.user._id, actorRole: request.user.role, remark: statusRemark })
+    if (action === 'RETURN') {
+      const affectedItems = items.filter((item) => item.decision !== 'VERIFIED')
+      const requiredFixes = [
+        ...affectedItems.flatMap((item) => item.documentIds.length
+          ? item.documentIds.map((id) => `DOC:${documentTypesById.get(id)}`)
+          : [`SECTION:${item.section}`]),
+      ]
+      const applicationForCorrection = await KycApplication.findById(application._id)
+      applicationForCorrection.status = 'RESUBMISSION_REQUIRED'
+      applicationForCorrection.reviewReason = statusRemark
+      applicationForCorrection.requiredFixes = [...new Set(requiredFixes)]
+      applicationForCorrection.reviewedAt = new Date()
+      applicationForCorrection.reviewedBy = request.user._id
+      await applicationForCorrection.save()
+      await User.updateOne({ _id: loan.borrower._id }, { $set: { kycStatus: 'RESUBMISSION_REQUIRED' } })
+    }
+    await loan.save()
+
+    await AuditLog.create({
+      actor: request.user._id,
+      action: `LENDER_LOAN_${action}`,
+      targetType: 'Loan',
+      targetId: loan._id.toString(),
+      ip: request.ip,
+      details: { status: toStatus, reason, checklist: items.map(({ section, decision, remark, documentIds }) => ({ section, decision, remark, documentIds })) },
+    })
+
+    const message = action === 'SUBMIT'
+      ? `Lender review is complete for ${loan.purpose}. Your request is now pending administrator approval.`
+      : action === 'RETURN'
+        ? `Please update ${loan.purpose}: ${statusRemark}`
+        : `Your request for ${loan.purpose} was declined after lender review: ${reason}`
+    const notification = await Notification.create({
+      user: loan.borrower._id,
+      title: action === 'SUBMIT' ? 'Lender review completed' : action === 'RETURN' ? 'Please update your loan request' : 'Loan request update',
+      message: message.slice(0, 500),
+      type: action === 'REJECT' ? 'LOAN_REJECTED' : 'ADMIN_MESSAGE',
+      loan: loan._id,
+    })
+    const io = request.app.get('io')
+    io?.to(`user:${loan.borrower._id}`).emit('notificationCreated', notification.toObject())
+    io?.to(`user:${loan.borrower._id}`).emit('loanUpdated', { loan: loan.toObject() })
+    if (action === 'RETURN') {
+      io?.to(`user:${loan.borrower._id}`).emit('kycStatusChanged', {
+        status: 'RESUBMISSION_REQUIRED',
+        applicationId: application._id,
+        reason: statusRemark,
+        requiredFixes: [...new Set(items.filter((item) => item.decision !== 'VERIFIED').flatMap((item) => (
+          item.documentIds.length
+            ? item.documentIds.map((id) => `DOC:${documentTypesById.get(id)}`)
+            : [`SECTION:${item.section}`]
+        )))],
+      })
+    }
+    io?.to('role:admin').emit('adminActivity', { type: `LENDER_LOAN_${action}`, loanId: loan._id, createdAt: loan.updatedAt })
+    return response.json({ success: true, message, data: { loan } })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function downloadLenderRequestDocument(request, response, next) {
+  if (!/^[0-9a-fA-F]{24}$/.test(request.params.loanId)
+    || !/^[0-9a-fA-F]{24}$/.test(request.params.documentId)) {
+    return fail(response, 400, 'Invalid loan or document ID.')
+  }
+  try {
+    const loan = await Loan.findOne({
+      _id: request.params.loanId,
+      status: { $in: lenderReviewStatuses },
+      borrower: { $ne: request.user._id },
+    }).select('borrower kycApplication')
+    if (!loan) return fail(response, 404, 'This loan request is not available for lender review.')
+    const application = loan.kycApplication
+      ? await KycApplication.findOne({ _id: loan.kycApplication, borrower: loan.borrower }).select('_id')
+      : await KycApplication.findOne({ borrower: loan.borrower }).select('_id')
+    if (!application) return fail(response, 404, 'The borrower KYC application is unavailable.')
+    const document = await KycDocument.findOne({
+      _id: request.params.documentId,
+      borrower: loan.borrower,
+      application: application._id,
+    }).select('storageName mimeType type')
+    if (!document) return fail(response, 404, 'KYC document not found.')
+    const filePath = path.join(privateStorageDirectory(), path.basename(document.storageName))
+    response.set({
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+      'Content-Disposition': `inline; filename="${document.type}.${document.mimeType === 'application/pdf' ? 'pdf' : document.mimeType === 'image/png' ? 'png' : 'jpg'}"`,
+    })
+    return response.type(document.mimeType).sendFile(filePath, (error) => {
+      if (error && !response.headersSent) next(error)
     })
   } catch (error) {
     return next(error)

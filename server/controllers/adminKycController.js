@@ -147,7 +147,7 @@ export async function reviewKycApplication(request, response, next) {
     const notification = await Notification.create({
       user: application.borrower,
       title: 'KYC status updated',
-      message,
+      message: message.slice(0, 500),
       type: 'ADMIN_MESSAGE',
     })
     const io = request.app.get('io')

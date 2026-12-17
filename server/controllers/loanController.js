@@ -8,6 +8,7 @@ import Transaction from '../models/Transaction.js'
 import { assessLoanApplication, calculateMaximumEligibleAmount } from '../services/applicationAssessment.js'
 import { sendStatusEmail } from '../services/otpDelivery.js'
 import { emitLoanCreated, emitLoanFunded, emitRepaymentMade } from '../utils/loanEvents.js'
+import { appendLoanStatus } from '../services/loanWorkflow.js'
 
 const marketplaceStatuses = ['APPROVED', 'FUNDING']
 
@@ -105,10 +106,10 @@ export async function createLoan(request, response, next) {
   return submitLoanApplication(request, response, next)
 }
 
-async function getVerifiedKyc(userId) {
+async function getSubmittedKyc(userId) {
   const application = await KycApplication.findOne({ borrower: userId })
     .select('+identity.panEncrypted +bank.accountNumberEncrypted')
-  if (!application || application.status !== 'VERIFIED') return null
+  if (!application || !['SUBMITTED', 'UNDER_REVIEW', 'VERIFIED'].includes(application.status)) return null
   return application
 }
 
@@ -155,9 +156,9 @@ function draftValues(body, kyc) {
 
 export async function saveLoanDraft(request, response, next) {
   try {
-    const kyc = await getVerifiedKyc(request.user._id)
+    const kyc = await getSubmittedKyc(request.user._id)
     if (!kyc) {
-      return response.status(403).json({ success: false, code: 'KYC_REQUIRED', message: 'Complete and verify KYC before starting a loan application.' })
+      return response.status(403).json({ success: false, code: 'KYC_REQUIRED', message: 'Complete and submit your KYC application before starting a loan application.' })
     }
     const values = draftValues(request.body ?? {}, kyc)
     let loan
@@ -174,7 +175,12 @@ export async function saveLoanDraft(request, response, next) {
         })
       }
       Object.assign(loan, values)
-      loan.status = 'DRAFT'
+      appendLoanStatus(loan, {
+        toStatus: 'DRAFT',
+        actor: request.user._id,
+        actorRole: request.user.role,
+        remark: loan.status === 'MORE_INFO_REQUIRED' ? 'Borrower reopened the returned application for corrections.' : '',
+      })
     } else {
       loan = new Loan({
         borrower: request.user._id,
@@ -182,6 +188,14 @@ export async function saveLoanDraft(request, response, next) {
         ...values,
         remainingAmount: 0,
         status: 'DRAFT',
+        statusHistory: [{
+          fromStatus: '',
+          toStatus: 'DRAFT',
+          actor: request.user._id,
+          actorRole: request.user.role,
+          remark: 'Loan application draft created.',
+          createdAt: new Date(),
+        }],
       })
     }
     await loan.save()
@@ -197,9 +211,9 @@ export async function submitLoanDraft(request, response, next) {
 
 async function submitLoanApplication(request, response, next) {
   try {
-    const kyc = await getVerifiedKyc(request.user._id)
+    const kyc = await getSubmittedKyc(request.user._id)
     if (!kyc) {
-      return response.status(403).json({ success: false, code: 'KYC_REQUIRED', message: 'Complete and verify KYC before applying for a loan.' })
+      return response.status(403).json({ success: false, code: 'KYC_REQUIRED', message: 'Complete and submit your KYC application before applying for a loan.' })
     }
     const body = request.body ?? {}
     const requestBody = {
@@ -278,7 +292,7 @@ async function submitLoanApplication(request, response, next) {
       if (!/^[0-9a-fA-F]{24}$/.test(request.params.loanId)) {
         return response.status(400).json({ success: false, message: 'Invalid loan draft ID.' })
       }
-      loan = await Loan.findOne({ _id: request.params.loanId, borrower: request.user._id, status: 'DRAFT' })
+      loan = await Loan.findOne({ _id: request.params.loanId, borrower: request.user._id, status: { $in: ['DRAFT', 'MORE_INFO_REQUIRED'] } })
       if (!loan) {
         const belongsToAnotherBorrower = await Loan.exists({ _id: request.params.loanId, borrower: { $ne: request.user._id } })
         return response.status(belongsToAnotherBorrower ? 403 : 404).json({
@@ -291,6 +305,7 @@ async function submitLoanApplication(request, response, next) {
       loan = new Loan({
         borrower: request.user._id,
         applicationNumber: await newApplicationNumber(),
+        status: 'DRAFT',
       })
       Object.assign(loan, values)
     }
@@ -304,9 +319,15 @@ async function submitLoanApplication(request, response, next) {
     loan.borrowerConsentAt = new Date()
     loan.borrowerConsentIp = request.ip
     loan.supportingDocuments = supportDocuments.map((document) => document._id)
+    loan.kycApplication = kyc._id
     loan.fundedAmount = 0
     loan.remainingAmount = values.amount
-    loan.status = 'SUBMITTED'
+    appendLoanStatus(loan, {
+      toStatus: 'SUBMITTED',
+      actor: request.user._id,
+      actorRole: request.user.role,
+      remark: 'Borrower submitted the loan application for review.',
+    })
     await loan.save()
 
     const loanData = loan.toObject()
@@ -320,7 +341,7 @@ async function submitLoanApplication(request, response, next) {
       console.error(`Loan was submitted, but status email could not be sent: ${emailError.message}`)
     }
     try {
-      emitLoanCreated(request.app.get('io'), loanData, request.user._id.toString())
+      await emitLoanCreated(request.app.get('io'), loanData, request.user._id.toString())
     } catch (error) {
       console.error(`Loan ${loan._id} was created, but its realtime events could not be emitted: ${error.message}`)
     }

@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
+import Counter from '../models/Counter.js'
 import User from '../models/User.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -26,6 +27,19 @@ function sendAuthResponse(response, user, message, statusCode) {
   })
 }
 
+async function allocateLenderId() {
+  let lenderId
+  do {
+    const counter = await Counter.findOneAndUpdate(
+      { _id: 'lenderId' },
+      { $inc: { sequence: 1 } },
+      { upsert: true, returnDocument: 'after' },
+    )
+    lenderId = `LND-${String(counter.sequence).padStart(4, '0')}`
+  } while (await User.exists({ lenderId }))
+  return lenderId
+}
+
 export async function register(request, response, next) {
   const body = request.body ?? {}
   const name = typeof body.name === 'string' ? body.name.trim() : ''
@@ -33,10 +47,12 @@ export async function register(request, response, next) {
   const phone = typeof body.phone === 'string' ? body.phone.trim() : ''
   const password = typeof body.password === 'string' ? body.password : ''
   const confirmPassword = typeof body.confirmPassword === 'string' ? body.confirmPassword : ''
+  const accountType = typeof body.accountType === 'string' ? body.accountType.trim().toUpperCase() : ''
   const errors = {}
   if (!name || name.length > 100) errors.name = 'Enter a name of at most 100 characters.'
   if (!emailPattern.test(email) || email.length > 254) errors.email = 'Enter a valid email address.'
   if (!phonePattern.test(phone)) errors.phone = 'Enter a phone number with exactly 10 digits.'
+  if (!['BORROWER', 'LENDER'].includes(accountType)) errors.accountType = 'Choose Borrower or Lender.'
   if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
     errors.password = 'Password must be 8-72 UTF-8 bytes long.'
   }
@@ -59,12 +75,13 @@ export async function register(request, response, next) {
       email,
       phone,
       password,
-      role: 'BORROWER',
-      contactVerification: { emailVerified: false, phoneVerified: false },
+      role: accountType,
+      ...(accountType === 'LENDER' ? { lenderId: await allocateLenderId() } : {}),
+      contactVerification: { emailVerified: false, phoneVerified: false, mobileVerified: false },
     })
     return response.status(201).json({
       success: true,
-      message: 'Borrower registration successful. Sign in to complete contact verification and KYC.',
+      message: `${accountType === 'LENDER' ? 'Lender' : 'Borrower'} registration successful. Sign in to continue.`,
       data: { user: user.toJSON() },
     })
   } catch (error) {
@@ -95,21 +112,23 @@ export async function login(request, response, next) {
 
   try {
     const isEmail = emailPattern.test(identifier)
-    if (requestedRole !== 'LENDER' && !isEmail) {
+    const isPhone = phonePattern.test(identifier)
+    const isLenderId = requestedRole === 'LENDER' && /^LND-\d+$/i.test(identifier)
+    if (!isEmail && !isPhone && !isLenderId) {
       return response.status(400).json({
         success: false,
-        message: `${requestedRole === 'ADMIN' ? 'Admin' : 'Borrower'} login requires an email address.`,
+        message: 'Enter the registered email address or 10-digit mobile number.',
       })
     }
     const user = await User.findOne(isEmail
       ? { email: identifier.toLowerCase() }
-      : { lenderId: identifier.toUpperCase() },
+      : isPhone ? { phone: identifier } : { lenderId: identifier.toUpperCase() },
     ).select('+password +failedLoginAttempts +lockUntil')
 
     if (!user) {
       return response.status(404).json({
         success: false,
-        message: `No ${requestedRole.toLowerCase()} account was found for that email or Lender ID.`,
+        message: `No ${requestedRole.toLowerCase()} account was found for that email or mobile number.`,
       })
     }
     if (!user.isActive) {

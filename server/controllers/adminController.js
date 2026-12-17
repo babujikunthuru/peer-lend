@@ -14,6 +14,7 @@ import { recordAdminAction } from '../services/auditService.js'
 import { assessBorrowerRisk } from '../services/riskAssessment.js'
 import { sendStatusEmail } from '../services/otpDelivery.js'
 import { emitLoanApproved } from '../utils/loanEvents.js'
+import { appendLoanStatus } from '../services/loanWorkflow.js'
 
 const userRoles = {
   lenders: ['LENDER', 'lender', 'BOTH', 'both'],
@@ -299,16 +300,29 @@ export async function listLoans(request, response, next) {
     }
     const filter = status ? { status } : {}
     const loans = await Loan.find(filter).sort({ createdAt: -1 })
-      .populate('borrower', 'name email kycStatus').lean()
+      .populate('borrower', 'name email kycStatus')
+      .populate('lenderReview.reviewedBy', 'name email role')
+      .populate('lenderReview.items.documentIds', 'type originalName')
+      .populate('statusHistory.actor', 'name email role')
+      .lean()
     const borrowerIds = [...new Set(loans.map((loan) => loan.borrower?._id?.toString()).filter(Boolean))]
-    const profiles = borrowerIds.length
-      ? await KycApplication.find({ borrower: { $in: borrowerIds } })
+    const applicationIds = [...new Set(loans.map((loan) => loan.kycApplication?.toString()).filter(Boolean))]
+    const profiles = borrowerIds.length || applicationIds.length
+      ? await KycApplication.find({
+        $or: [
+          ...(applicationIds.length ? [{ _id: { $in: applicationIds } }] : []),
+          ...(borrowerIds.length ? [{ borrower: { $in: borrowerIds } }] : []),
+        ],
+      })
         .select('borrower status employment.monthlyIncome employment.otherMonthlyIncome employment.monthlyObligations')
         .lean()
       : []
+    const profileById = new Map(profiles.map((profile) => [profile._id.toString(), profile]))
     const profileByBorrower = new Map(profiles.map((profile) => [profile.borrower.toString(), profile]))
     const loansWithBorrowerFinance = loans.map((loan) => {
-      const profile = profileByBorrower.get(loan.borrower?._id?.toString())
+      const profile = loan.kycApplication
+        ? profileById.get(loan.kycApplication.toString())
+        : profileByBorrower.get(loan.borrower?._id?.toString())
       const income = Number(profile?.employment?.monthlyIncome || 0)
         + Number(profile?.employment?.otherMonthlyIncome || 0)
       const obligations = Number(profile?.employment?.monthlyObligations || 0)
@@ -334,15 +348,17 @@ export async function reviewLoan(request, response, next) {
   const { loanId, decision } = request.params
   const reason = typeof request.body?.reason === 'string' ? request.body.reason.trim() : ''
   if (!validId(loanId) || !['approve', 'reject', 'more-info'].includes(decision)
-    || (decision !== 'approve' && !reason)) {
+    || reason.length > 1000
+    || (decision !== 'approve' && reason.length < 10)) {
     return response.status(400).json({ success: false, message: 'Invalid loan or decision.' })
   }
   try {
-    const pendingStatuses = ['PENDING', 'SUBMITTED', 'UNDER_REVIEW']
-    const update = {
-      status: decision === 'approve' ? 'APPROVED' : decision === 'reject' ? 'REJECTED' : 'MORE_INFO_REQUIRED',
-      rejectionReason: decision === 'approve' ? '' : reason.slice(0, 1000),
-    }
+    const pendingStatuses = ['PENDING', 'UNDER_REVIEW']
+    const toStatus = decision === 'approve' ? 'APPROVED' : decision === 'reject' ? 'REJECTED' : 'MORE_INFO_REQUIRED'
+    const update = { rejectionReason: decision === 'approve' ? '' : reason.slice(0, 1000) }
+    const loan = await Loan.findOne({ _id: loanId, status: { $in: pendingStatuses } })
+      .populate('borrower', 'name email')
+    if (!loan) return response.status(409).json({ success: false, message: 'Loan is not pending review.' })
     if (decision === 'approve') {
       const interestRate = Number(request.body?.interestRate)
       const settings = await PlatformSettings.findById('platform').lean()
@@ -364,9 +380,9 @@ export async function reviewLoan(request, response, next) {
       if (!Number.isInteger(fundingWindowDays) || fundingWindowDays < 1 || fundingWindowDays > 180) {
         return response.status(500).json({ success: false, message: 'LOAN_FUNDING_WINDOW_DAYS must be between 1 and 180.' })
       }
-      const pendingLoan = await Loan.findOne({ _id: loanId, status: { $in: pendingStatuses } }).select('borrower riskScore riskGrade')
-      if (!pendingLoan) return response.status(409).json({ success: false, message: 'Loan is not pending review.' })
-      const kycApplication = await KycApplication.findOne({ borrower: pendingLoan.borrower }).select('status')
+      const kycApplication = loan.kycApplication
+        ? await KycApplication.findOne({ _id: loan.kycApplication, borrower: loan.borrower._id }).select('status')
+        : await KycApplication.findOne({ borrower: loan.borrower._id }).select('status')
       if (kycApplication?.status !== 'VERIFIED') {
         return response.status(409).json({
           success: false,
@@ -376,18 +392,20 @@ export async function reviewLoan(request, response, next) {
       }
       const approvedAt = new Date()
       update.interestRate = interestRate
-      update.riskGrade = pendingLoan.riskScore
-        ? pendingLoan.riskGrade
-        : await assessBorrowerRisk(pendingLoan.borrower, pendingLoan._id)
+      update.riskGrade = loan.riskScore
+        ? loan.riskGrade
+        : await assessBorrowerRisk(loan.borrower._id, loan._id)
       update.approvedAt = approvedAt
       update.fundingDeadline = new Date(approvedAt.getTime() + fundingWindowDays * 24 * 60 * 60 * 1000)
     }
-    const loan = await Loan.findOneAndUpdate(
-      { _id: loanId, status: { $in: pendingStatuses } },
-      { $set: update },
-      { returnDocument: 'after' },
-    ).populate('borrower', 'name email')
-    if (!loan) return response.status(409).json({ success: false, message: 'Loan is not pending review.' })
+    Object.assign(loan, update)
+    appendLoanStatus(loan, {
+      toStatus,
+      actor: request.user._id,
+      actorRole: request.user.role,
+      remark: reason || 'Loan approved by administrator.',
+    })
+    await loan.save()
     await recordAdminAction(request, `LOAN_${decision.replace('-', '_').toUpperCase()}`, 'Loan', loan._id, {
       reason,
       interestRate: update.interestRate,
@@ -397,9 +415,9 @@ export async function reviewLoan(request, response, next) {
       const notification = await Notification.create({
         user: loan.borrower._id,
         title: 'Loan request update',
-        message: decision === 'reject'
+        message: (decision === 'reject'
           ? `Your request for ${loan.purpose} was not approved: ${reason}`
-          : `Please provide additional information for ${loan.purpose}: ${reason}`,
+          : `Please provide additional information for ${loan.purpose}: ${reason}`).slice(0, 500),
         type: decision === 'reject' ? 'LOAN_REJECTED' : 'ADMIN_MESSAGE',
         loan: loan._id,
       })

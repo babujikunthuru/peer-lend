@@ -108,6 +108,16 @@ export async function emitLoanCreated(io, loan, borrowerId) {
     createdAt: loan.createdAt,
   })
   io.to(`user:${borrowerId}`).emit('loanCreated', loanPayload(loan, null, true))
+  await createNotification(io, borrowerId, {
+    type: 'LOAN_SUBMITTED',
+    title: 'Loan application submitted',
+    message: `Your request for ${loan.purpose} was submitted and is waiting for lender review.`,
+  }, loan._id)
+  await notifyLenders(io, borrowerId, {
+    type: 'LOAN_SUBMITTED',
+    title: 'New borrower request to review',
+    message: `${loan.purpose} · $${Number(loan.amount).toFixed(2)}. Review the request and contact the borrower if anything needs clarification.`,
+  }, loan._id)
 }
 
 export async function emitLoanApproved(io, loan) {

@@ -19,11 +19,25 @@ const documentTypes = [
   ['INCOME_PROOF', 'Income proof'],
   ['CANCELLED_CHEQUE', 'Cancelled cheque or passbook'],
 ]
+const correctionSectionSteps = {
+  IDENTITY: 3,
+  ADDRESS: 2,
+  INCOME: 4,
+  BANK: 5,
+  REFERENCES: 6,
+}
+
+function getCorrectionSteps(fixes = []) {
+  return [...new Set(fixes.map((fix) => {
+    if (fix.startsWith('DOC:')) return 3
+    return correctionSectionSteps[fix.replace('SECTION:', '')]
+  }).filter(Boolean))].sort((a, b) => a - b)
+}
 
 const emptyAddress = { line1: '', line2: '', city: '', state: '', pincode: '', country: 'India' }
 
 function BorrowerOnboardingPage() {
-  const { user } = useAuth()
+  const { user, refreshUser } = useAuth()
   const navigate = useNavigate()
   const [application, setApplication] = useState(null)
   const [documents, setDocuments] = useState([])
@@ -59,7 +73,10 @@ function BorrowerOnboardingPage() {
   })
   const [otpCodes, setOtpCodes] = useState({ email: '', phone: '' })
   const [otpSent, setOtpSent] = useState({ email: false, phone: false })
+  const [sendingOtp, setSendingOtp] = useState({ email: false, phone: false })
   const [otpCooldowns, setOtpCooldowns] = useState({ email: 0, phone: 0 })
+  const [demoOtpMode, setDemoOtpMode] = useState(false)
+  const [demoOtpCode, setDemoOtpCode] = useState('')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -85,10 +102,15 @@ function BorrowerOnboardingPage() {
       .then(({ data }) => {
         if (!active) return
         const profile = data.data.application
+        const verification = data.data.contactVerification
+        const verified = verification.emailVerified && (verification.mobileVerified || verification.phoneVerified)
         setApplication(profile)
         setDocuments(profile.documents || [])
-        setContactVerification(data.data.contactVerification)
-        setStep(Math.max(1, Math.min(7, profile.currentStep || 1)))
+        setContactVerification({ ...verification, phoneVerified: verification.mobileVerified || verification.phoneVerified })
+        setDemoOtpMode(Boolean(data.data.demoOtpMode))
+        setDemoOtpCode(data.data.demoOtpCode || '')
+        const correctionSteps = profile.status === 'RESUBMISSION_REQUIRED' ? getCorrectionSteps(profile.requiredFixes) : []
+        setStep(correctionSteps.length ? correctionSteps[0] : verified ? Math.max(1, Math.min(7, profile.currentStep || 1)) : 1)
         setPersonal((current) => ({ ...current, ...profile.personal, dateOfBirth: profile.personal?.dateOfBirth?.slice(0, 10) || '' }))
         setEmployment((current) => ({ ...current, ...profile.employment, experienceYears: profile.employment?.experienceYears ?? '', monthlyIncome: profile.employment?.monthlyIncome ?? '', otherMonthlyIncome: profile.employment?.otherMonthlyIncome ?? 0, monthlyObligations: profile.employment?.monthlyObligations ?? 0 }))
         setBank((current) => ({ ...current, accountHolderName: profile.bank?.accountHolderName || '', bankName: profile.bank?.bankName || '', ifsc: profile.bank?.ifsc || '', branchName: profile.bank?.branchName || '' }))
@@ -118,6 +140,12 @@ function BorrowerOnboardingPage() {
     : null, [income, employment.monthlyObligations])
   const documentsByType = useMemo(() => Object.fromEntries(documents.map((document) => [document.type, document])), [documents])
   const locked = ['SUBMITTED', 'UNDER_REVIEW', 'VERIFIED'].includes(application?.status)
+  const correctionMode = application?.status === 'RESUBMISSION_REQUIRED'
+  const correctionFixes = application?.requiredFixes || []
+  const correctionSteps = correctionMode ? getCorrectionSteps(correctionFixes) : []
+  const correctionDocumentTypes = correctionFixes
+    .filter((fix) => fix.startsWith('DOC:'))
+    .map((fix) => fix.slice(4))
 
   function updateNested(setter, section, field, value) {
     setter((current) => ({ ...current, [section]: { ...current[section], [field]: value } }))
@@ -126,10 +154,11 @@ function BorrowerOnboardingPage() {
   async function sendOtp(channel) {
     setError('')
     setNotice('')
+    setSendingOtp((current) => ({ ...current, [channel]: true }))
     try {
       const { data } = await kycApi.sendOtp(channel)
       setOtpSent((current) => ({ ...current, [channel]: true }))
-      setOtpCooldowns((current) => ({ ...current, [channel]: 60 }))
+      setOtpCooldowns((current) => ({ ...current, [channel]: data.demoMode ? 0 : 60 }))
       setNotice(data.message)
     } catch (requestError) {
       const message = getApiErrorMessage(requestError, 'Could not send the verification code.')
@@ -139,6 +168,8 @@ function BorrowerOnboardingPage() {
         setOtpCooldowns((current) => ({ ...current, [channel]: Number(cooldown[1]) }))
       }
       setError(message)
+    } finally {
+      setSendingOtp((current) => ({ ...current, [channel]: false }))
     }
   }
 
@@ -148,7 +179,15 @@ function BorrowerOnboardingPage() {
     setNotice('')
     try {
       const { data } = await kycApi.verifyOtp(channel, otpCodes[channel])
-      setContactVerification((current) => ({ ...current, [`${channel}Verified`]: true }))
+      setContactVerification((current) => ({
+        ...current,
+        [`${channel}Verified`]: true,
+        ...(channel === 'phone' ? { mobileVerified: true } : {}),
+      }))
+      const verifiedNow = channel === 'email'
+        ? contactVerification.phoneVerified
+        : contactVerification.emailVerified
+      if (verifiedNow) await refreshUser()
       setNotice(data.message)
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, 'The verification code could not be checked.'))
@@ -163,15 +202,19 @@ function BorrowerOnboardingPage() {
     setDocuments(data.data.application.documents || documents)
   }
 
-  async function saveCurrentStep() {
-    if (step === 2) await saveStep('personal', personal)
-    if (step === 3) await saveStep('identity', { pan, aadhaar })
-    if (step === 4) await saveStep('employment', employment)
-    if (step === 5) await saveStep('bank', bank)
-    if (step === 6) {
+  async function saveStepNumber(stepNumber) {
+    if (stepNumber === 2) await saveStep('personal', personal)
+    if (stepNumber === 3) await saveStep('identity', { pan, aadhaar })
+    if (stepNumber === 4) await saveStep('employment', employment)
+    if (stepNumber === 5) await saveStep('bank', bank)
+    if (stepNumber === 6) {
       await saveStep('references', { references })
       await saveStep('declarations', declarations)
     }
+  }
+
+  async function saveCurrentStep() {
+    await saveStepNumber(step)
   }
 
   async function continueStep() {
@@ -198,7 +241,12 @@ function BorrowerOnboardingPage() {
     setError('')
     setNotice('')
     try {
-      if (step >= 2 && step <= 6) await saveCurrentStep()
+      if (correctionMode) {
+        for (const correctionStep of correctionSteps) {
+          if (correctionStep === 3 && !correctionFixes.includes('SECTION:IDENTITY')) continue
+          await saveStepNumber(correctionStep)
+        }
+      } else if (step >= 2 && step <= 6) await saveCurrentStep()
       navigate('/borrower/dashboard')
     } catch (requestError) {
       setError(requestError.response
@@ -244,6 +292,12 @@ function BorrowerOnboardingPage() {
     setError('')
     setNotice('')
     try {
+      if (correctionMode) {
+        for (const correctionStep of correctionSteps) {
+          if (correctionStep === 3 && !correctionFixes.includes('SECTION:IDENTITY')) continue
+          await saveStepNumber(correctionStep)
+        }
+      }
       const { data } = await kycApi.submit()
       setApplication(data.data.application)
       setNotice(data.message)
@@ -278,11 +332,13 @@ function BorrowerOnboardingPage() {
                   value={otpCodes[channel]}
                   onChange={(event) => setOtpCodes((current) => ({ ...current, [channel]: event.target.value.replace(/\D/g, '').slice(0, 6) }))}
                 />
-                <button className="kyc-secondary-button" type="button" disabled={busy || otpCodes[channel].length !== 6} onClick={() => verifyOtp(channel)}>Verify</button>
+                <button className="kyc-secondary-button" type="button" disabled={busy || otpCodes[channel].length !== 6} onClick={() => verifyOtp(channel)}>
+                  {busy ? 'Verifying…' : 'Verify'}
+                </button>
               </>
             )}
-            <button className="kyc-secondary-button" type="button" disabled={busy || otpCooldowns[channel] > 0} onClick={() => sendOtp(channel)}>
-              {otpCooldowns[channel] > 0 ? `Resend in ${otpCooldowns[channel]}s` : otpSent[channel] ? 'Resend code' : 'Send code'}
+            <button className="kyc-secondary-button" type="button" disabled={busy || sendingOtp[channel] || otpCooldowns[channel] > 0} onClick={() => sendOtp(channel)}>
+              {sendingOtp[channel] ? 'Sending…' : otpCooldowns[channel] > 0 ? `Resend in ${otpCooldowns[channel]}s` : otpSent[channel] ? 'Resend code' : 'Send code'}
             </button>
           </div>
         )}
@@ -321,9 +377,13 @@ function BorrowerOnboardingPage() {
   }
 
   function renderDocuments() {
+    const visibleDocuments = correctionMode
+      ? documentTypes.filter(([type]) => correctionDocumentTypes.includes(type))
+      : documentTypes
+    if (correctionMode && visibleDocuments.length === 0) return null
     return (
       <div className="kyc-document-grid">
-        {documentTypes.map(([type, label]) => {
+        {visibleDocuments.map(([type, label]) => {
           const document = documentsByType[type]
           return (
             <label className={`kyc-upload-card${document ? ' is-uploaded' : ''}`} key={type}>
@@ -348,10 +408,10 @@ function BorrowerOnboardingPage() {
     if (step === 1) {
       return (
         <div className="kyc-step-content">
-          <p className="kyc-step-intro">Confirm the email address and mobile number registered to your borrower account. Codes expire in five minutes; only three verification attempts are allowed per code.</p>
+          <p className="kyc-step-intro">Confirm the email address and mobile number registered to your borrower account. {demoOtpMode ? 'Request a code, then enter the demo OTP shown below.' : 'Verification codes expire in five minutes.'}</p>
+          {demoOtpMode && demoOtpCode && <div className="kyc-test-note" role="status">DEMO MODE: Use OTP {demoOtpCode} for email and mobile verification.</div>}
           {renderOtp('email', 'Email address', user.email, contactVerification.emailVerified)}
           {renderOtp('phone', 'Mobile number', user.phone, contactVerification.phoneVerified)}
-          <div className="kyc-test-note"><strong>TEST MODE:</strong> Email OTP is sent through Nodemailer. Without SMTP configuration, it is written to the server console. SMS OTP is logged to the server console.</div>
         </div>
       )
     }
@@ -477,7 +537,7 @@ function BorrowerOnboardingPage() {
           <h1>Identity & KYC application</h1>
           <p>Complete each step once before applying for your first loan. Your progress is saved securely as you continue.</p>
         </div>
-        {application?.reviewReason && <div className="kyc-review-reason"><strong>Admin review note:</strong> {application.reviewReason}{application.requiredFixes?.length > 0 && <ul>{application.requiredFixes.map((item) => <li key={item}>{item}</li>)}</ul>}</div>}
+        {application?.reviewReason && <div className="kyc-review-reason"><strong>Review note:</strong> {application.reviewReason}{application.requiredFixes?.length > 0 && <ul>{application.requiredFixes.map((item) => <li key={item}>{item.replace(/^DOC:/, '').replace(/^SECTION:/, '').replaceAll('_', ' ')}</li>)}</ul>}</div>}
         {error && <AuthMessage>{error}</AuthMessage>}
         {notice && <AuthMessage type="notice">{notice}</AuthMessage>}
         {locked ? (
@@ -485,6 +545,36 @@ function BorrowerOnboardingPage() {
             <strong>KYC status: {application.status.replaceAll('_', ' ')}</strong>
             <p>{application.status === 'VERIFIED' ? 'Your identity has been verified. You can now submit a loan application.' : 'Your application is locked while the administrator reviews it.'}</p>
             <Link className="kyc-primary-button" to={application.status === 'VERIFIED' ? '/loans/new' : '/borrower/dashboard'}>{application.status === 'VERIFIED' ? 'Continue to loan application' : 'Return to dashboard'}</Link>
+          </section>
+        ) : correctionMode ? (
+          <section className="kyc-card kyc-correction-card">
+            <div className="kyc-step-title">
+              <h2>Update only the returned sections</h2>
+              <p>Save the requested changes, then submit them for KYC review before resubmitting your loan request.</p>
+            </div>
+            <div className="kyc-correction-tabs" aria-label="Sections needing correction">
+              {correctionSteps.map((correctionStep) => (
+                <button type="button" className={step === correctionStep ? 'is-current' : ''} key={correctionStep} onClick={() => setStep(correctionStep)}>
+                  {stepNames[correctionStep - 1]}
+                </button>
+              ))}
+            </div>
+            {step === 3 && !correctionFixes.includes('SECTION:IDENTITY') ? (
+              <div className="kyc-step-content">
+                <p className="kyc-step-intro">Replace only the documents selected by the reviewer.</p>
+                {renderDocuments()}
+              </div>
+            ) : step === 2 ? (
+              <div className="kyc-step-content">
+                {renderAddress(personal.currentAddress || emptyAddress, 'currentAddress', 'Current address')}
+                <label className="kyc-check"><input type="checkbox" checked={Boolean(personal.permanentSameAsCurrent)} onChange={(event) => setPersonal({ ...personal, permanentSameAsCurrent: event.target.checked })} /><span>Permanent address is the same as current address</span></label>
+                {!personal.permanentSameAsCurrent && renderAddress(personal.permanentAddress || emptyAddress, 'permanentAddress', 'Permanent address')}
+              </div>
+            ) : renderStep()}
+            <div className="kyc-actions">
+              <button type="button" className="kyc-secondary-button" disabled={busy || Boolean(uploading)} onClick={saveAndExit}>Save & continue later</button>
+              <button type="button" className="kyc-primary-button" disabled={busy || Boolean(uploading)} onClick={submitApplication}>{busy ? 'Submitting…' : 'Submit corrected KYC'}</button>
+            </div>
           </section>
         ) : (
           <section className="kyc-card">
@@ -497,7 +587,7 @@ function BorrowerOnboardingPage() {
               <button type="button" className="kyc-secondary-button" disabled={step === 1 || busy} onClick={() => setStep((current) => Math.max(1, current - 1))}>Back</button>
               <button type="button" className="kyc-secondary-button kyc-save-button" disabled={busy} onClick={saveAndExit}>{busy ? 'Saving…' : 'Save & continue later'}</button>
               {step < 7
-                ? <button type="button" className="kyc-primary-button" disabled={busy || Boolean(uploading)} onClick={continueStep}>{busy ? 'Saving…' : 'Continue'} <span aria-hidden="true">→</span></button>
+                ? <button type="button" className="kyc-primary-button" disabled={busy || Boolean(uploading) || (step === 1 && (!contactVerification.emailVerified || !contactVerification.phoneVerified))} onClick={continueStep}>{busy ? 'Saving…' : 'Continue'} <span aria-hidden="true">→</span></button>
                 : <button type="button" className="kyc-primary-button" disabled={busy} onClick={submitApplication}>{busy ? 'Submitting…' : 'Submit KYC for review'}</button>}
             </div>
           </section>

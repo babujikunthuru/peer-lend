@@ -9,7 +9,6 @@ import DashboardPage from './pages/DashboardPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import BorrowerOnboardingRoute from './components/BorrowerOnboardingRoute.jsx'
 import LoanApplicationRoute from './components/LoanApplicationRoute.jsx'
-import MyLoansPage from './pages/MyLoansPage.jsx'
 import MarketplacePage from './pages/MarketplacePage.jsx'
 import LoanDetailsPage from './pages/LoanDetailsPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -19,6 +18,7 @@ import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import AdminRoute from './components/AdminRoute.jsx'
 import LenderWorkflowPage from './pages/LenderWorkflowPage.jsx'
+import ContactVerificationPage from './pages/ContactVerificationPage.jsx'
 import useAuth from './hooks/useAuth.js'
 import { getRoleHomePath } from './utils/roleRoutes.js'
 import './peerLend-theme.css'
@@ -28,6 +28,13 @@ import './accessibility.css'
 function DashboardRedirect() {
   const { user } = useAuth()
   return <Navigate to={getRoleHomePath(user?.role)} replace />
+}
+
+function TransactionsRoute() {
+  const { user } = useAuth()
+  return getRoleHomePath(user.role, user.preferredRole) === '/borrower'
+    ? <Navigate to="/borrower?section=transactions" replace />
+    : <TransactionsPage />
 }
 
 createRoot(document.getElementById('root')).render(
@@ -42,9 +49,10 @@ createRoot(document.getElementById('root')).render(
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<DashboardRedirect />} />
             <Route path="/change-password" element={<ChangePasswordPage />} />
+            <Route path="/verify-contact" element={<ContactVerificationPage />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={['BORROWER', 'LENDER', 'BOTH']} />}>
-            <Route path="/transactions" element={<TransactionsPage />} />
+            <Route path="/transactions" element={<TransactionsRoute />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
             <Route path="/admin" element={<AdminRoute />} />
@@ -55,12 +63,14 @@ createRoot(document.getElementById('root')).render(
             <Route path="/borrower/dashboard" element={<Navigate to="/borrower" replace />} />
             <Route path="/borrower/onboarding" element={<BorrowerOnboardingRoute />} />
             <Route path="/loans/new" element={<LoanApplicationRoute />} />
-            <Route path="/my-loans" element={<MyLoansPage />} />
+            <Route path="/my-loans" element={<Navigate to="/borrower?section=applications" replace />} />
             <Route path="/loans/:loanId/repayments" element={<RepaymentPage />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={['LENDER', 'BOTH']} />}>
             <Route path="/lender" element={<DashboardPage />} />
             <Route path="/lender/dashboard" element={<Navigate to="/lender" replace />} />
+            <Route path="/lender/requests" element={<LenderWorkflowPage />} />
+            <Route path="/lender/requests/:loanId" element={<LenderWorkflowPage />} />
             <Route path="/lender/investments" element={<LenderWorkflowPage />} />
             <Route path="/lender/investments/:investmentId" element={<LenderWorkflowPage />} />
             <Route path="/lender/repayments" element={<LenderWorkflowPage />} />

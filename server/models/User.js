@@ -86,6 +86,7 @@ const userSchema = new mongoose.Schema(
     contactVerification: {
       emailVerified: { type: Boolean, default: true },
       phoneVerified: { type: Boolean, default: true },
+      mobileVerified: { type: Boolean, default: false },
       emailCodeHash: { type: String, select: false, default: '' },
       emailCodeExpiresAt: { type: Date, select: false, default: null },
       emailCodeSentAt: { type: Date, select: false, default: null },
