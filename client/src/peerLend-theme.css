@@ -733,35 +733,41 @@ body {
 
 .notification-panel {
   border-color: color-mix(in srgb, var(--primary) 20%, transparent);
-  background: var(--primary);
-  color: var(--primary);
+  background: var(--card);
+  color: var(--text);
   box-shadow: 0 22px 60px color-mix(in srgb, var(--shadow-ink) 40%, transparent);
 }
 
 .notification-panel-heading {
-  border-color: color-mix(in srgb, var(--primary) 15%, transparent);
+  border-color: var(--border);
 }
 
 .notification-panel-heading h2,
 .notification-item-content > strong {
-  color: var(--primary);
+  color: var(--text);
 }
 
 .notification-panel-heading div > span,
-.notification-item-content > span,
 .notification-item-content > time,
 .notification-item-status,
 .notification-panel-empty {
-  color: var(--primary);
+  color: var(--muted);
+}
+
+.notification-item-content > span {
+  color: var(--text);
 }
 
 .notification-item {
-  border-color: color-mix(in srgb, var(--primary) 12%, transparent);
+  border-color: var(--border);
 }
 
-.notification-item:hover,
+.notification-item:hover {
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+}
+
 .notification-item-read {
-  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  background: var(--card);
 }
 
 .notification-item-indicator {

@@ -95,6 +95,10 @@ const userSchema = new mongoose.Schema(
       phoneCodeExpiresAt: { type: Date, select: false, default: null },
       phoneCodeSentAt: { type: Date, select: false, default: null },
       phoneCodeAttempts: { type: Number, select: false, default: 0 },
+      loginOtpHash: { type: String, select: false, default: '' },
+      loginOtpExpiresAt: { type: Date, select: false, default: null },
+      loginOtpSentAt: { type: Date, select: false, default: null },
+      loginOtpAttempts: { type: Number, select: false, default: 0 },
     },
     profileImage: {
       type: String,
@@ -118,6 +122,10 @@ const userSchema = new mongoose.Schema(
           delete result.contactVerification.phoneCodeExpiresAt
           delete result.contactVerification.phoneCodeSentAt
           delete result.contactVerification.phoneCodeAttempts
+          delete result.contactVerification.loginOtpHash
+          delete result.contactVerification.loginOtpExpiresAt
+          delete result.contactVerification.loginOtpSentAt
+          delete result.contactVerification.loginOtpAttempts
         }
         delete result.__v
         return result

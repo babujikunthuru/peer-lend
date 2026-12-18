@@ -186,16 +186,16 @@ function AdminKycReview({ applicationIdToOpen, onReviewed }) {
           <h2>Applications ({applications.length})</h2>
           {loading ? <p>Loading review queue…</p> : applications.length === 0 ? <p>No KYC applications match this status.</p> : applications.map((item) => (
             <button type="button" key={item._id} className={`admin-kyc-queue-item${selected?._id === item._id ? ' is-selected' : ''}`} onClick={() => openApplication(item)}>
-              <strong>{item.borrower?.name || 'Borrower account'}</strong>
+              <strong>{item.borrower?.name || 'Applicant account'}</strong>
               <span>{item.borrower?.email}</span>
-              <small>{item.status} · {item.submittedAt ? new Date(item.submittedAt).toLocaleDateString() : 'Draft'}</small>
+              <small>{item.borrower?.role || 'Account'} · {item.status} · {item.submittedAt ? new Date(item.submittedAt).toLocaleDateString() : 'Draft'}</small>
             </button>
           ))}
         </section>
         <section className="admin-kyc-details">
           {!selected ? <div className="admin-kyc-placeholder">Select an application to review its profile and private documents.</div> : (
             <>
-              <div className="admin-kyc-profile-heading"><div><p>{selected.status}</p><h2>{selected.borrower?.name}</h2><span>{selected.borrower?.email} · {selected.borrower?.phone}</span></div><strong>{selected.identity?.verificationMode || 'SANDBOX'} MODE</strong></div>
+              <div className="admin-kyc-profile-heading"><div><p>{selected.borrower?.role || 'Account'} · {selected.status}</p><h2>{selected.borrower?.name}</h2><span>{selected.borrower?.email} · {selected.borrower?.phone}</span></div><strong>{selected.identity?.verificationMode || 'SANDBOX'} MODE</strong></div>
               <div className="admin-kyc-profile-grid">
                 <article><h3>Personal</h3><p>DOB: {selected.personal?.dateOfBirth ? new Date(selected.personal.dateOfBirth).toLocaleDateString() : '—'}</p><p>{selected.personal?.gender} · {selected.personal?.maritalStatus}</p><p>{selected.personal?.currentAddress?.line1}, {selected.personal?.currentAddress?.city}, {selected.personal?.currentAddress?.state} {selected.personal?.currentAddress?.pincode}</p></article>
                 <article><h3>Identity & bank</h3><p>PAN: {selected.identity?.panMasked || '—'}</p><p>Aadhaar: {selected.identity?.aadhaarMasked || '—'}</p><p>{selected.bank?.bankName} · {selected.bank?.accountNumberMasked}</p><p>IFSC: {selected.bank?.ifsc || '—'}</p></article>

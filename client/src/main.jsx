@@ -26,6 +26,7 @@ import './peerLend-theme.css'
 import './phone-showcase.css'
 import './accessibility.css'
 import './royal-purple.css'
+import './dashboard-light-theme.css'
 
 function DashboardRedirect() {
   const { user } = useAuth()
@@ -72,6 +73,7 @@ createRoot(document.getElementById('root')).render(
               <Route element={<ProtectedRoute allowedRoles={['LENDER', 'BOTH']} />}>
                 <Route path="/lender" element={<DashboardPage />} />
                 <Route path="/lender/dashboard" element={<Navigate to="/lender" replace />} />
+                <Route path="/lender/kyc" element={<BorrowerOnboardingRoute />} />
                 <Route path="/lender/requests" element={<LenderWorkflowPage />} />
                 <Route path="/lender/requests/:loanId" element={<LenderWorkflowPage />} />
                 <Route path="/lender/investments" element={<LenderWorkflowPage />} />

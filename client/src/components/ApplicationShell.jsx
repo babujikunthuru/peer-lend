@@ -17,7 +17,7 @@ const lenderLinks = [
   { label: 'Marketplace', to: '/marketplace' },
   { label: 'Portfolio', to: '/lender/investments' },
   { label: 'Repayments', to: '/lender/repayments' },
-  { label: 'KYC', unavailable: true },
+  { label: 'KYC', to: '/lender/kyc' },
   { label: 'Settings', to: '/lender/profile' },
 ]
 
@@ -42,6 +42,7 @@ const pageDetails = [
   { match: (path) => path.startsWith('/lender/investments'), title: 'Portfolio', subtitle: 'Track your investments and returns.' },
   { match: (path) => path.startsWith('/lender/repayments'), title: 'Repayments', subtitle: 'Follow repayments across your investments.' },
   { match: (path) => path.startsWith('/lender/wallet'), title: 'Wallet', subtitle: 'Manage your available lender balance.' },
+  { match: (path) => path.startsWith('/lender/kyc'), title: 'KYC verification', subtitle: 'Complete your lender identity verification.' },
   { match: (path) => path.startsWith('/lender/profile'), title: 'Settings', subtitle: 'Manage your lender profile.' },
   { match: (path) => path.startsWith('/lender'), title: 'Lender dashboard', subtitle: 'Your lending activity at a glance.' },
   { match: (path) => path.startsWith('/borrower/onboarding'), title: 'KYC verification', subtitle: 'Review your identity verification details.' },
@@ -105,13 +106,34 @@ function ApplicationShell({ children }) {
     navigate(getRoleHomePath(role, nextRole), { replace: false })
   }
 
+  const roleSwitcher = allowedRoles.length > 1 && (
+    <div className="royal-app-controls">
+      <div className="royal-role-switcher" role="group" aria-label={`Switch workspace role from ${activePage?.title || 'current workspace'}`}>
+        {allowedRoles.map((item) => {
+          const label = item.charAt(0) + item.slice(1).toLowerCase()
+          return (
+            <button
+              className={activeRole === item ? 'is-active' : ''}
+              type="button"
+              key={item}
+              aria-pressed={activeRole === item}
+              onClick={() => switchRole(item)}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+
   return (
     <div className={`royal-app-shell${showPrimarySidebar ? ' has-primary-sidebar' : ''}`}>
       {showPrimarySidebar && (
         <aside className="royal-app-sidebar" aria-label="Main navigation">
           <Link className="royal-app-brand" to={getRoleHomePath(role, user.preferredRole)}>
             <span className="royal-app-brand-mark" aria-hidden="true" />
-            <span>LendLoop</span>
+            <span>PeerLend</span>
           </Link>
           <nav className="royal-app-nav" aria-label="Workspace pages">
             {primaryLinks.map((item) => (item.unavailable || (item.label === 'Marketplace' && role === 'BORROWER'))
@@ -137,33 +159,13 @@ function ApplicationShell({ children }) {
               </nav>
             </details>
           )}
+          {roleSwitcher}
         </aside>
       )}
       <div className="royal-app-main">
-        <header className="royal-app-topbar">
-          <div className="royal-app-heading">
-            <h1>{activePage?.title || 'Account workspace'}</h1>
-            <p>{activePage?.subtitle || 'Your PeerLend account and activity.'}</p>
-          </div>
-          <div className="royal-app-controls">
-            <div className="royal-role-switcher" role="group" aria-label="Switch workspace role">
-              {allowedRoles.map((item) => {
-                const label = item.charAt(0) + item.slice(1).toLowerCase()
-                return (
-                  <button
-                    className={activeRole === item ? 'is-active' : ''}
-                    type="button"
-                    key={item}
-                    aria-pressed={activeRole === item}
-                    onClick={() => switchRole(item)}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </header>
+        {!showPrimarySidebar && roleSwitcher && (
+          <header className="royal-app-topbar royal-app-role-bar">{roleSwitcher}</header>
+        )}
         <div className="royal-app-content">{children}</div>
       </div>
     </div>

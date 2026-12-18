@@ -14,6 +14,7 @@ import {
 } from '../controllers/kycController.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 import requireBorrower from '../middleware/requireBorrower.js'
+import requireKycAccount from '../middleware/requireKycAccount.js'
 import uploadKycDocument from '../middleware/privateUpload.js'
 
 const router = Router()
@@ -40,13 +41,13 @@ const uploadLimiter = rateLimit({
 })
 
 router.get('/settings', authMiddleware, requireBorrower, getLoanSettings)
-router.get('/me', authMiddleware, requireBorrower, getMyKyc)
-router.patch('/me', authMiddleware, requireBorrower, saveKycDraft)
-router.post('/otp/:channel/send', authMiddleware, requireBorrower, otpSendLimiter, sendContactOtp)
-router.post('/otp/:channel/verify', authMiddleware, requireBorrower, otpVerifyLimiter, verifyContactOtp)
-router.get('/ifsc/:ifsc', authMiddleware, requireBorrower, lookupIfsc)
-router.post('/documents/:type', authMiddleware, requireBorrower, uploadLimiter, validateDocumentType, uploadKycDocument.single('file'), saveKycDocument)
+router.get('/me', authMiddleware, requireKycAccount, getMyKyc)
+router.patch('/me', authMiddleware, requireKycAccount, saveKycDraft)
+router.post('/otp/:channel/send', authMiddleware, requireKycAccount, otpSendLimiter, sendContactOtp)
+router.post('/otp/:channel/verify', authMiddleware, requireKycAccount, otpVerifyLimiter, verifyContactOtp)
+router.get('/ifsc/:ifsc', authMiddleware, requireKycAccount, lookupIfsc)
+router.post('/documents/:type', authMiddleware, requireKycAccount, uploadLimiter, validateDocumentType, uploadKycDocument.single('file'), saveKycDocument)
 router.get('/documents/:documentId', authMiddleware, downloadKycDocument)
-router.post('/submit', authMiddleware, requireBorrower, submitKyc)
+router.post('/submit', authMiddleware, requireKycAccount, submitKyc)
 
 export default router

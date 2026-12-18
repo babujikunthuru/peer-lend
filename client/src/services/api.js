@@ -60,6 +60,8 @@ api.interceptors.response.use((response) => response, async (error) => {
 export const authApi = {
   register: (userDetails) => api.post('/auth/register', userDetails),
   login: (credentials) => api.post('/auth/login', credentials),
+  sendBorrowerLoginOtp: (phone) => api.post('/auth/login/otp/send', { phone }),
+  verifyBorrowerLoginOtp: (phone, code) => api.post('/auth/login/otp/verify', { phone, code }),
   getCurrentUser: () => api.get('/auth/me'),
   sendContactOtp: (channel) => api.post(`/auth/otp/${channel}/send`),
   verifyContactOtp: (channel, code) => api.post(`/auth/otp/${channel}/verify`, { code }),

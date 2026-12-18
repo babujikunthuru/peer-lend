@@ -542,10 +542,11 @@
 .lender-correction-form textarea {
   width: 100%;
   min-height: 110px;
-  border: 1px solid var(--primary);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 11px;
-  color: var(--primary);
+  background: var(--card);
+  color: var(--text);
   font: inherit;
   line-height: 1.5;
   resize: vertical;
@@ -645,7 +646,7 @@
 .lender-review-checklist > label {
   display: grid;
   gap: 6px;
-  color: var(--warn);
+  color: var(--text);
   font-size: 14px;
   font-weight: 650;
 }
@@ -654,12 +655,23 @@
 .lender-review-checklist textarea {
   width: 100%;
   min-height: 42px;
-  border: 1px solid var(--warn);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 9px 11px;
-  background: var(--warn);
-  color: var(--warn);
+  background: var(--card);
+  color: var(--text);
   font: inherit;
+}
+
+.lender-review-checklist select:focus,
+.lender-review-checklist textarea:focus {
+  border-color: var(--primary);
+  outline: 3px solid color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.lender-review-checklist textarea::placeholder,
+.lender-correction-form textarea::placeholder {
+  color: var(--muted);
 }
 
 .lender-document-checklist {

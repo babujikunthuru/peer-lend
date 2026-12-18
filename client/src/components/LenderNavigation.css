@@ -21,7 +21,7 @@
 .lender-workflow-nav > a:hover,
 .lender-workflow-nav > a.is-active {
   background: var(--primary);
-  color: var(--primary);
+  color: var(--button-primary-text);
 }
 
 .lender-dashboard-nav {

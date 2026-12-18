@@ -54,9 +54,7 @@ export function AuthProvider({ children }) {
     return data
   }, [])
 
-  const login = useCallback(async (credentials) => {
-    const { rememberMe = false, ...loginCredentials } = credentials
-    const { data } = await authApi.login(loginCredentials)
+  const establishSession = useCallback(async (data, rememberMe) => {
     const token = data.data?.token
     const refreshToken = data.data?.refreshToken
 
@@ -83,6 +81,17 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  const login = useCallback(async (credentials) => {
+    const { rememberMe = false, ...loginCredentials } = credentials
+    const { data } = await authApi.login(loginCredentials)
+    return establishSession(data, rememberMe)
+  }, [establishSession])
+
+  const loginWithOtp = useCallback(async ({ phone, code, rememberMe = false }) => {
+    const { data } = await authApi.verifyBorrowerLoginOtp(phone, code)
+    return establishSession(data, rememberMe)
+  }, [establishSession])
+
   const logout = useCallback(() => {
     disconnectPeerLendSocket()
     clearAuthTokens()
@@ -107,8 +116,8 @@ export function AuthProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, register, login, logout, changePassword, refreshUser }),
-    [user, loading, register, login, logout, changePassword, refreshUser],
+    () => ({ user, loading, register, login, loginWithOtp, logout, changePassword, refreshUser }),
+    [user, loading, register, login, loginWithOtp, logout, changePassword, refreshUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

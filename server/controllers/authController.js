@@ -1,12 +1,40 @@
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import Counter from '../models/Counter.js'
 import User from '../models/User.js'
+import { sendPhoneOtp } from '../services/otpDelivery.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phonePattern = /^\d{10}$/
 const MAX_FAILED_ATTEMPTS = 5
 const LOCK_DURATION_MS = 15 * 60 * 1000
+const LOGIN_OTP_LIFETIME_MS = 5 * 60 * 1000
+const LOGIN_OTP_RESEND_COOLDOWN_MS = 60 * 1000
+const MAX_LOGIN_OTP_ATTEMPTS = 3
+
+function isDemoOtpMode() {
+  return process.env.DEMO_OTP_MODE?.toLowerCase() === 'true'
+}
+
+function hashOtp(code) {
+  const secret = process.env.JWT_SECRET
+  if (!secret) throw new Error('JWT_SECRET is not configured.')
+  return createHmac('sha256', secret).update(code).digest('hex')
+}
+
+function safeHashEquals(expected, actual) {
+  const left = Buffer.from(expected, 'hex')
+  const right = Buffer.from(actual, 'hex')
+  return left.length === right.length && timingSafeEqual(left, right)
+}
+
+function clearLoginOtp(user) {
+  user.contactVerification.loginOtpHash = ''
+  user.contactVerification.loginOtpExpiresAt = null
+  user.contactVerification.loginOtpSentAt = null
+  user.contactVerification.loginOtpAttempts = 0
+}
 
 function issueTokens(user) {
   const secret = process.env.JWT_SECRET
@@ -106,6 +134,12 @@ export async function login(request, response, next) {
   if (!['ADMIN', 'LENDER', 'BORROWER'].includes(requestedRole)) {
     return response.status(400).json({ success: false, message: 'Select Borrower, Lender, or Admin login first.' })
   }
+  if (requestedRole === 'BORROWER') {
+    return response.status(400).json({
+      success: false,
+      message: 'Borrower accounts sign in with a mobile OTP. Request an OTP to continue.',
+    })
+  }
   if (!identifier || !password) {
     return response.status(400).json({ success: false, message: 'Enter your sign-in ID and password.' })
   }
@@ -181,6 +215,123 @@ export async function login(request, response, next) {
     user.lockUntil = null
     await user.save()
     return sendAuthResponse(response, user, 'Login successful.', 200)
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function sendBorrowerLoginOtp(request, response, next) {
+  const phone = typeof request.body?.phone === 'string' ? request.body.phone.trim() : ''
+  if (!phonePattern.test(phone)) {
+    return response.status(400).json({ success: false, message: 'Enter the registered 10-digit mobile number.' })
+  }
+
+  try {
+    const account = await User.findOne({ phone }).select(
+      '+contactVerification.loginOtpHash +contactVerification.loginOtpExpiresAt +contactVerification.loginOtpSentAt +contactVerification.loginOtpAttempts',
+    )
+    const eligible = account
+      && account.isActive
+      && ['BORROWER', 'BOTH'].includes(account.role.toUpperCase())
+    const genericMessage = 'If this number belongs to an active borrower account, a one-time code has been sent.'
+    if (!eligible) {
+      return response.json({
+        success: true,
+        message: genericMessage,
+        data: { demoMode: isDemoOtpMode(), cooldownSeconds: 60 },
+      })
+    }
+
+    const sentAt = account.contactVerification.loginOtpSentAt
+    const cooldownActive = !isDemoOtpMode()
+      && sentAt
+      && Date.now() - sentAt.getTime() < LOGIN_OTP_RESEND_COOLDOWN_MS
+    if (cooldownActive) {
+      return response.json({
+        success: true,
+        message: genericMessage,
+        data: { demoMode: false, cooldownSeconds: 60 },
+      })
+    }
+
+    const code = isDemoOtpMode()
+      ? process.env.DEMO_OTP_CODE
+      : String(randomInt(100000, 1000000))
+    if (!code || !/^\d{6}$/.test(code)) {
+      return next(new Error('DEMO_OTP_CODE must be configured as a six-digit code when DEMO_OTP_MODE=true.'))
+    }
+
+    account.contactVerification.loginOtpHash = hashOtp(code)
+    account.contactVerification.loginOtpExpiresAt = new Date(Date.now() + LOGIN_OTP_LIFETIME_MS)
+    account.contactVerification.loginOtpSentAt = new Date()
+    account.contactVerification.loginOtpAttempts = 0
+    await account.save()
+
+    if (!isDemoOtpMode()) {
+      try {
+        await sendPhoneOtp(phone, code)
+      } catch (deliveryError) {
+        clearLoginOtp(account)
+        await account.save()
+        return next(deliveryError)
+      }
+    }
+
+    return response.json({
+      success: true,
+      message: genericMessage,
+      data: {
+        demoMode: isDemoOtpMode(),
+        cooldownSeconds: 60,
+        ...(isDemoOtpMode() ? { demoCode: code } : {}),
+      },
+    })
+  } catch (error) {
+    return next(error)
+  }
+}
+
+export async function verifyBorrowerLoginOtp(request, response, next) {
+  const phone = typeof request.body?.phone === 'string' ? request.body.phone.trim() : ''
+  const code = typeof request.body?.code === 'string' ? request.body.code.trim() : ''
+  if (!phonePattern.test(phone) || !/^\d{6}$/.test(code)) {
+    return response.status(400).json({ success: false, message: 'Enter a valid 10-digit mobile number and six-digit OTP.' })
+  }
+
+  try {
+    const account = await User.findOne({ phone }).select(
+      '+contactVerification.loginOtpHash +contactVerification.loginOtpExpiresAt +contactVerification.loginOtpAttempts',
+    )
+    const eligible = account
+      && account.isActive
+      && ['BORROWER', 'BOTH'].includes(account.role.toUpperCase())
+    const otp = account?.contactVerification
+    if (!eligible || !otp?.loginOtpHash || !otp.loginOtpExpiresAt || otp.loginOtpExpiresAt <= new Date()) {
+      if (eligible && otp?.loginOtpHash) {
+        clearLoginOtp(account)
+        await account.save()
+      }
+      return response.status(401).json({ success: false, message: 'The mobile number or OTP is invalid or expired. Request a new code.' })
+    }
+    if (!isDemoOtpMode() && otp.loginOtpAttempts >= MAX_LOGIN_OTP_ATTEMPTS) {
+      return response.status(429).json({ success: false, message: 'Maximum OTP attempts reached. Request a new code.' })
+    }
+    if (!safeHashEquals(otp.loginOtpHash, hashOtp(code))) {
+      otp.loginOtpAttempts += 1
+      await account.save()
+      return response.status(401).json({
+        success: false,
+        message: otp.loginOtpAttempts >= MAX_LOGIN_OTP_ATTEMPTS
+          ? 'Maximum OTP attempts reached. Request a new code.'
+          : 'The mobile number or OTP is invalid or expired. Request a new code.',
+      })
+    }
+
+    clearLoginOtp(account)
+    account.contactVerification.phoneVerified = true
+    account.contactVerification.mobileVerified = true
+    await account.save()
+    return sendAuthResponse(response, account, 'OTP login successful.', 200)
   } catch (error) {
     return next(error)
   }

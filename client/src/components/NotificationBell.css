@@ -50,6 +50,7 @@
 
 .notification-panel {
   position: absolute;
+  z-index: 100;
   top: calc(100% + 12px);
   right: 0;
   width: min(380px, calc(100vw - 32px));
@@ -81,7 +82,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .notification-panel-close {
@@ -161,24 +162,24 @@
 
 .notification-item-content > strong {
   color: var(--navy);
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .notification-item-content > span {
   color: var(--text);
-  font-size: 9px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .notification-item-content > time {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .notification-item-status {
   padding-top: 1px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .notification-review-link {
@@ -198,7 +199,7 @@
 .notification-panel-empty {
   padding: 27px 22px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.7;
   text-align: center;
 }
@@ -213,15 +214,17 @@
   .notification-bell-count { font-size: 11px; }
   .notification-panel-heading div > span,
   .notification-panel-error,
-  .notification-item-content > strong,
-  .notification-item-content > span,
-  .notification-item-content > time,
-  .notification-item-status,
   .notification-panel-empty { font-size: 13px; }
-  .notification-panel-heading div > span,
-  .notification-item-content > time,
-  .notification-item-status { color: var(--primary); }
-  .notification-item-content > span { color: var(--primary); line-height: 1.5; }
-  .notification-item-content > strong { color: var(--primary); }
+  .notification-item {
+    grid-template-columns: 8px minmax(0, 1fr);
+  }
+  .notification-item-status {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .notification-item-content > strong { font-size: 14px; }
+  .notification-item-content > span { font-size: 13px; line-height: 1.5; }
+  .notification-item-content > time { font-size: 11px; }
   .notification-panel-error { color: var(--bad); }
 }

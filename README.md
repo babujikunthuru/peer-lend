@@ -22,7 +22,7 @@ Copy-Item client\.env.example client\.env
 
 Set `MONGO_URI`, a private `JWT_SECRET` of at least 32 characters, and a separate `KYC_ENCRYPTION_KEY` of at least 32 characters in `server\.env`. Keep `.env` files private and do not commit them. Production requires the separate KYC key. `CLIENT_URL` defaults to `http://localhost:5173`, `PORT` to `5000`, and `LOAN_FUNDING_WINDOW_DAYS` to `30`. Set `PRIVATE_UPLOAD_DIR` to a private, non-public directory if uploads should live outside `server\private_uploads`.
 
-For email delivery, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and optionally `SMTP_FROM`. In development without SMTP, Nodemailer uses its JSON test transport and writes the email OTP to the server console. The mock SMS adapter also writes its OTP to the server console. Never use these test adapters for real customer accounts.
+For email delivery, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and optionally `SMTP_FROM`. In development demo mode, the borrower login and KYC screens display the configured demo OTP. For real mobile delivery, disable demo mode and configure `SMS_PROVIDER=MSG91`, `SMS_API_KEY`, and `SMS_TEMPLATE_ID`. Never use demo OTPs for real customer accounts.
 
 Configure the admin identity and password in `server\.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE`, `ADMIN_PASSWORD`) and seed development accounts and real sample records from the repository root:
 
@@ -46,13 +46,13 @@ Open [http://localhost:5173](http://localhost:5173). Health check: [http://local
 
 These are defaults for a **clean development database**. Values configured in `.env` take precedence. Existing accounts are not silently reset by `npm run seed`.
 
-| Role | Login | Default password | Notes |
+| Role | Login | Sign-in | Notes |
 |---|---|---|---|
-| Admin | `admin@peerlend.local` | `AdminPass123!` | Clean-database example from `server\.env.example`; change/configure via `ADMIN_*` variables |
-| Lender | `LND-0001` or `lender@peerlend.local` | `LenderPass123!` | Seed lender is forced to change password on first login |
-| Borrower (verified KYC sample) | `borrower@peerlend.local` | `BorrowerPass123!` | Can create a loan application immediately |
-| Borrower (KYC review sample) | `borrower2@peerlend.local` | `BorrowerPass123!` | Submitted KYC; use admin review |
-| Borrower (resubmission sample) | `borrower3@peerlend.local` | `BorrowerPass123!` | Rejected sample KYC with a review reason |
+| Admin | `admin@peerlend.local` | Password | Clean-database example from `server\.env.example`; change/configure via `ADMIN_*` variables |
+| Lender | `LND-0001` or `lender@peerlend.local` | Password | Seed lender is forced to change password on first login |
+| Borrower (verified KYC sample) | Registered mobile number | OTP | Can create a loan application immediately |
+| Borrower (KYC review sample) | Registered mobile number | OTP | Submitted KYC; use admin review |
+| Borrower (resubmission sample) | Registered mobile number | OTP | Rejected sample KYC with a review reason |
 
 Seed also creates `lender2@peerlend.local`, `lender3@peerlend.local`, and `borrower2@peerlend.local` through `borrower5@peerlend.local`. These sample lenders require a first-login password change. The lender ID is shown in the seed output; admin-created lenders receive an ID and one-time initial password in the admin console.
 
@@ -60,7 +60,8 @@ Seed also creates `lender2@peerlend.local`, `lender3@peerlend.local`, and `borro
 
 - **Admin:** review KYC submissions and each private document; verify, reject, or request corrections; review loan applications and set the final annual interest rate; manage lender accounts and borrower status; set loan/interest/affordability limits; review test-wallet withdrawals; view persisted transactions, overview data, and audit history.
 - **Lender:** only admin-provisioned lender accounts can sign in; complete the one-time password change, then review approved loans in the searchable/filterable marketplace. Borrower details are restricted to initials, a verified-KYC indicator, risk grade, income band, and prior loan outcomes; documents and contact/address/identity details are never returned to lender APIs. Add test wallet funds, invest at least $1 per contribution (never above available balance or remaining principal), and track investments, pro-rata EMI schedules, returns, wallet activity, transactions, and notifications. Funding and repayments are simulated test-mode ledger entries.
-- **Borrower:** self-register, sign in, verify email/mobile with OTP, save a seven-step KYC draft, upload private identity/income/bank documents, submit KYC, and track admin review in real time. Only verified KYC can create a multi-step loan application. Loan submission includes an affordability check, EMI/interest estimate, supporting documents for medical/business purposes, and typed e-sign consent. Review uploaded KYC files from the Documents section; the dashboard includes the live KYC checklist, application funding progress, and transaction history. Test-mode EMI payments debit the borrower's wallet and atomically update the repayment schedule, lender balances, and ledger.
+- **Borrower:** self-register, sign in using a mobile OTP (no borrower password sign-in), verify email/mobile with OTP, save a seven-step KYC draft, upload private identity/income/bank documents, submit KYC, and track admin review in real time. Only verified KYC can create a multi-step loan application. Loan submission includes an affordability check, EMI/interest estimate, supporting documents for medical/business purposes, and typed e-sign consent. Review uploaded KYC files from the Documents section; the dashboard includes the live KYC checklist, application funding progress, and transaction history. Test-mode EMI payments debit the borrower's wallet and atomically update the repayment schedule, lender balances, and ledger.
+- **Lender KYC:** lenders can open KYC from their workspace, complete the same secure identity-verification flow, and track admin review. The admin queue identifies each applicant's role and uses lender-appropriate verification notices.
 
 Funding uses a MongoDB transaction and conditional wallet/remaining-balance updates to prevent overfunding. A fully funded loan becomes `ACTIVE` and receives a persisted installment schedule. Repayments update the schedule, loan, lender investments, lender wallets, and transaction ledger atomically.
 
@@ -75,8 +76,8 @@ All paths below are prefixed with `/api`. Private endpoints require `Authorizati
 | Path | Access | Purpose |
 |---|---|---|
 | `GET /health` | Public | API health check |
-| `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me`, `POST /auth/change-password` | Public/signed in | Role-aware auth, refresh, account, and password workflows |
-| `GET/PATCH /kyc/me`, `POST /kyc/otp/:channel/send`, `POST /kyc/otp/:channel/verify`, `POST /kyc/documents/:type`, `GET /kyc/documents/:id`, `POST /kyc/submit` | BORROWER (document reads: owner or ADMIN) | KYC drafts, contact OTP, private documents, and submission |
+| `POST /auth/register`, `POST /auth/login`, `POST /auth/login/otp/send`, `POST /auth/login/otp/verify`, `POST /auth/refresh`, `GET /auth/me`, `POST /auth/change-password` | Public/signed in | Borrowers sign in with mobile OTP; lenders/admins use passwords |
+| `GET/PATCH /kyc/me`, `POST /kyc/otp/:channel/send`, `POST /kyc/otp/:channel/verify`, `POST /kyc/documents/:type`, `GET /kyc/documents/:id`, `POST /kyc/submit` | BORROWER or LENDER (document reads: owner or ADMIN) | KYC drafts, contact OTP, private documents, and submission |
 | `/admin/kyc/*`, `/admin/settings`, `/admin/disputes`, `/admin/*` | ADMIN | Document and KYC review, platform settings, lender/borrower management, loan review, filtered transactions, withdrawal and dispute review, audit log |
 | `POST /loans/draft`, `PATCH /loans/:id/draft`, `PATCH /loans/:id/submit`, `GET /loans`, `GET /loans/:id/repayments`, `POST /loans/:id/repay`, `GET /loans/wallet`, `POST /loans/wallet/deposit` | BORROWER | Verified-profile loan applications, drafts, test-wallet funds, and EMI repayment |
 | `GET /lender/summary`, `GET /lender/marketplace`, `GET /lender/loans/:id`, `POST /lender/loans/:id/fund` | LENDER | Summary, filtered marketplace, details, and funding |
@@ -105,11 +106,12 @@ npm run build --prefix client
 
 ### App theme
 
-PeerLend currently uses one fixed cosmic purple-and-blue palette. To adjust it, edit the shared CSS custom properties at the top of `client/src/royal-purple.css`; components should continue using those tokens instead of defining their own palette. The app has no alternate theme selector or theme preference stored in local storage.
+PeerLend uses a fixed mint-and-teal palette with light surfaces and soft card shadows. Shared design tokens live at the top of `client/src/royal-purple.css`; role dashboard refinements are in `client/src/dashboard-light-theme.css`. Components should use the shared tokens rather than define separate palettes. The app has no alternate theme selector or theme preference stored in local storage.
 
 ### End-to-end smoke checklist
 
 - **Admin:** sign in with configured seed credentials; open `/admin`; inspect submitted KYC and private sample files; review KYC and check the audit log. Approve a submitted loan after verifying the borrower's KYC, set final APR/funding deadline, then review the seeded dispute and transactions.
 - **Lender:** sign in with an admin-created or seeded account; complete first-login password change if required; add test funds; find an approved request (new approvals arrive live); fund part or all of it with two lenders if desired; confirm atomic progress, investment, wallet debit/repayment credit, transaction, and notifications. Confirm the marketplace and loan detail JSON contains only borrower initials, KYC verification state, income band, risk grade, and repayment-history counts—never private KYC or contact data.
-- **Borrower:** sign in as `borrower2@peerlend.local`; open `/borrower/onboarding`; request email and phone OTPs (read test codes from the backend console); complete personal, identity/document, employment, bank, references, and declaration steps; submit. Admin reviews/verifies it, and the borrower receives a live status update. The borrower then creates a loan draft, previews EMI/eligibility, uploads support for medical/business, e-signs, and submits. Admin approves it; a lender sees it in Marketplace. For the quicker seeded path, use `borrower@peerlend.local` with verified sample KYC, a persisted $2,000 test-wallet balance, and an active loan with an EMI schedule. Add test funds from the repayment page if more balance is needed.
+- **Borrower:** sign in with the mobile number registered to the account and enter the OTP (shown by the UI in demo mode, delivered by the configured SMS provider otherwise); open `/borrower/onboarding`; request email and phone OTPs; complete personal, identity/document, employment, bank, references, and declaration steps; submit. Admin reviews/verifies it, and the borrower receives a live status update. The borrower then creates a loan draft, previews EMI/eligibility, uploads support for medical/business, e-signs, and submits. Admin approves it; a lender sees it in Marketplace. For the quicker seeded path, use the registered mobile number on the verified borrower sample, which has a persisted $2,000 test-wallet balance and an active loan with an EMI schedule.
+- **Lender KYC:** sign in as a lender, open the KYC item in lender navigation, submit the required identity details/documents, and confirm the application appears in the admin KYC queue as a lender applicant.
 - **Single command:** run `npm run dev` from the root (or `client`) and verify both the site and `/api/health` respond.

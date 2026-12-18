@@ -48,7 +48,7 @@ export async function listKycApplications(request, response, next) {
     const filter = status ? { status } : {}
     const applications = await KycApplication.find(filter)
       .sort({ submittedAt: -1, updatedAt: -1 })
-      .populate('borrower', 'name email phone kycStatus')
+      .populate('borrower', 'name email phone role kycStatus')
       .lean()
     const applicationIds = applications.map((application) => application._id)
     const documents = applicationIds.length
@@ -83,7 +83,7 @@ export async function getKycApplication(request, response, next) {
       return response.status(400).json({ success: false, message: 'Invalid KYC application ID.' })
     }
     const application = await KycApplication.findById(request.params.applicationId)
-      .populate('borrower', 'name email phone kycStatus createdAt')
+      .populate('borrower', 'name email phone role kycStatus createdAt')
     if (!application) return response.status(404).json({ success: false, message: 'KYC application not found.' })
     const documents = await KycDocument.find({ application: application._id }).sort({ type: 1 }).lean()
     return response.json({ success: true, data: { application: applicationResponse(application, documents) } })
@@ -149,17 +149,20 @@ export async function reviewKycApplication(request, response, next) {
     application.reviewedAt = new Date()
     application.reviewedBy = request.user._id
     await application.save()
-    const borrower = await User.findByIdAndUpdate(
+    const account = await User.findByIdAndUpdate(
       application.borrower,
       { $set: { kycStatus: decision } },
       { returnDocument: 'after' },
-    ).select('name email')
+    ).select('name email role')
     await recordAdminAction(request, `KYC_${decision}`, 'KycApplication', application._id, {
       reason: application.reviewReason,
       requiredFixes: application.requiredFixes,
     })
+    const isLender = account?.role?.toUpperCase() === 'LENDER'
     const message = decision === 'VERIFIED'
-      ? 'Your identity verification is complete. You can now submit a loan application.'
+      ? isLender
+        ? 'Your lender identity verification is complete. Your lender account is ready to use.'
+        : 'Your identity verification is complete. You can now submit a loan application.'
       : decision === 'REJECTED'
         ? `Your KYC was rejected: ${application.reviewReason}`
         : decision === 'RESUBMISSION_REQUIRED'
@@ -179,15 +182,15 @@ export async function reviewKycApplication(request, response, next) {
       reason: application.reviewReason,
       requiredFixes: application.requiredFixes,
     })
-    if (borrower?.email) {
+    if (account?.email) {
       try {
-        await sendStatusEmail(borrower.email, 'PeerLend KYC status update', message)
+        await sendStatusEmail(account.email, 'PeerLend KYC status update', message)
       } catch (emailError) {
         console.error(`KYC status was saved, but status email could not be sent: ${emailError.message}`)
       }
     }
     const docs = await KycDocument.find({ application: application._id }).sort({ type: 1 }).lean()
-    application.borrower = borrower
+    application.borrower = account
     return response.json({
       success: true,
       message: `KYC status updated to ${decision}.`,

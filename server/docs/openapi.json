@@ -32,8 +32,32 @@
     },
     "/auth/login": {
       "post": {
-        "summary": "Sign in by role with email, mobile number, or Lender ID",
-        "responses": { "200": { "description": "Access and refresh tokens returned" } }
+        "summary": "Sign in as a lender or admin with email, mobile number, or Lender ID and password",
+        "responses": {
+          "200": { "description": "Access and refresh tokens returned" },
+          "400": { "description": "Borrowers must use mobile OTP login" }
+        }
+      }
+    },
+    "/auth/login/otp/send": {
+      "post": {
+        "summary": "Send a mobile OTP for borrower sign-in",
+        "responses": {
+          "200": { "description": "Generic response whether or not an active borrower account matches" },
+          "400": { "description": "Invalid mobile number" },
+          "429": { "description": "OTP request rate limit reached" }
+        }
+      }
+    },
+    "/auth/login/otp/verify": {
+      "post": {
+        "summary": "Verify a borrower mobile OTP and return an authenticated session",
+        "responses": {
+          "200": { "description": "Access and refresh tokens returned" },
+          "400": { "description": "Invalid mobile number or OTP format" },
+          "401": { "description": "Mobile number or OTP is invalid or expired" },
+          "429": { "description": "OTP verification attempt limit reached" }
+        }
       }
     },
     "/auth/otp/{channel}/send": {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Brand.jsx'
 import AuthMessage from '../components/AuthMessage.jsx'
 import NotificationBell from '../components/NotificationBell.jsx'
@@ -38,7 +38,11 @@ const emptyAddress = { line1: '', line2: '', city: '', state: '', pincode: '', c
 
 function BorrowerOnboardingPage() {
   const { user, refreshUser } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
+  const isLender = location.pathname.startsWith('/lender')
+  const workspaceHome = isLender ? '/lender' : '/borrower/dashboard'
+  const accountLabel = isLender ? 'lender' : 'borrower'
   const [application, setApplication] = useState(null)
   const [documents, setDocuments] = useState([])
   const [contactVerification, setContactVerification] = useState({ emailVerified: false, phoneVerified: false })
@@ -247,7 +251,7 @@ function BorrowerOnboardingPage() {
           await saveStepNumber(correctionStep)
         }
       } else if (step >= 2 && step <= 6) await saveCurrentStep()
-      navigate('/borrower/dashboard')
+      navigate(workspaceHome)
     } catch (requestError) {
       setError(requestError.response
         ? getApiErrorMessage(requestError, 'Your draft could not be saved.')
@@ -301,7 +305,7 @@ function BorrowerOnboardingPage() {
       const { data } = await kycApi.submit()
       setApplication(data.data.application)
       setNotice(data.message)
-      window.setTimeout(() => navigate('/borrower/dashboard'), 900)
+      window.setTimeout(() => navigate(workspaceHome), 900)
     } catch (requestError) {
       const responseErrors = requestError.response?.data?.errors
       const details = responseErrors
@@ -408,7 +412,7 @@ function BorrowerOnboardingPage() {
     if (step === 1) {
       return (
         <div className="kyc-step-content">
-          <p className="kyc-step-intro">Confirm the email address and mobile number registered to your borrower account. {demoOtpMode ? 'Request a code, then enter the demo OTP shown below.' : 'Verification codes expire in five minutes.'}</p>
+          <p className="kyc-step-intro">Confirm the email address and mobile number registered to your {accountLabel} account. {demoOtpMode ? 'Request a code, then enter the demo OTP shown below.' : 'Verification codes expire in five minutes.'}</p>
           {demoOtpMode && demoOtpCode && <div className="kyc-test-note" role="status">DEMO MODE: Use OTP {demoOtpCode} for email and mobile verification.</div>}
           {renderOtp('email', 'Email address', user.email, contactVerification.emailVerified)}
           {renderOtp('phone', 'Mobile number', user.phone, contactVerification.phoneVerified)}
@@ -528,14 +532,14 @@ function BorrowerOnboardingPage() {
     <main className="kyc-onboarding-page">
       <header className="kyc-topbar">
         <Logo home />
-        <nav aria-label="Account navigation"><Link to="/borrower/dashboard">Dashboard</Link><NotificationBell /></nav>
+        <nav aria-label="Account navigation"><Link to={workspaceHome}>Dashboard</Link><NotificationBell /></nav>
       </header>
       <div className="kyc-shell">
-        <Link className="kyc-back" to="/borrower/dashboard">← Back to dashboard</Link>
+        <Link className="kyc-back" to={workspaceHome}>← Back to dashboard</Link>
         <div className="kyc-heading">
-          <p className="kyc-eyebrow">Borrower onboarding</p>
-          <h1>Identity & KYC application</h1>
-          <p>Complete each step once before applying for your first loan. Your progress is saved securely as you continue.</p>
+          <p className="kyc-eyebrow">{isLender ? 'Lender onboarding' : 'Borrower onboarding'}</p>
+          <h1>{isLender ? 'Lender identity & KYC application' : 'Identity & KYC application'}</h1>
+          <p>{isLender ? 'Complete each step to verify your lender account. Your progress is saved securely as you continue.' : 'Complete each step once before applying for your first loan. Your progress is saved securely as you continue.'}</p>
         </div>
         {application?.reviewReason && <div className="kyc-review-reason"><strong>Review note:</strong> {application.reviewReason}{application.requiredFixes?.length > 0 && <ul>{application.requiredFixes.map((item) => <li key={item}>{item.replace(/^DOC:/, '').replace(/^SECTION:/, '').replaceAll('_', ' ')}</li>)}</ul>}</div>}
         {error && <AuthMessage>{error}</AuthMessage>}

@@ -1,0 +1,302 @@
+.borrower-app,
+.lender-live-page,
+.admin-workspace {
+  --bg: #edfcf8;
+  --card: #ffffff;
+  --text: #263b36;
+  --muted: #71817c;
+  --border: #dfede8;
+  --primary: #159b81;
+  --accent: #43c9aa;
+  --primary-strong: #087c68;
+  --accent-strong: #18a789;
+  --soft: #e6f6f1;
+  --ok: #138b72;
+  --warn: #a87520;
+  --bad: #c95355;
+  --shadow-ink: #1b6958;
+  --button-primary-text: #ffffff;
+  --ink: #263b36;
+  --navy: #263b36;
+  --navy-deep: #263b36;
+  --green: #159b81;
+  --green-bright: #18a789;
+  --green-pale: #e6f6f1;
+  --line: #dfede8;
+  --paper: #ffffff;
+}
+
+.borrower-app {
+  background: #edfcf8;
+}
+
+.borrower-app .borrower-topbar {
+  border-bottom-color: #dfede8;
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.borrower-app .borrower-sidebar {
+  border-color: #dfede8;
+  background: #f4fbf8;
+  box-shadow: 0 10px 26px rgba(27, 105, 88, 0.07);
+}
+
+.borrower-app .borrower-sidebar-intro,
+.borrower-app .borrower-sidebar-safety {
+  border-color: #dfede8;
+}
+
+.borrower-app .borrower-sidebar-link {
+  color: #40564f;
+}
+
+.borrower-app .borrower-sidebar-link:hover,
+.borrower-app .borrower-sidebar-link.is-active {
+  border-color: #cfe7df;
+  background: #ffffff;
+  color: #087c68;
+  box-shadow: none;
+}
+
+.borrower-app .borrower-sidebar-icon {
+  background: #e1f3ed;
+  color: #159b81;
+}
+
+.borrower-app .borrower-apply-link {
+  border-color: #c9e5db;
+  background: #e2f4ee;
+}
+
+.borrower-app .borrower-welcome-card {
+  border-color: #cde8de;
+  background: linear-gradient(120deg, #e2f7f0, #f8fffc);
+  box-shadow: 0 12px 28px rgba(27, 105, 88, 0.08);
+  color: #263b36;
+}
+
+.borrower-app .borrower-welcome-card :is(.section-eyebrow, h1, p) {
+  color: #263b36;
+}
+
+.borrower-app .borrower-welcome-card .button-outline {
+  border-color: #b9ded2;
+  background: #ffffff;
+  color: #087c68;
+}
+
+.borrower-app .borrower-orbit {
+  border-color: #b9ded2;
+}
+
+.borrower-app .borrower-orbit-center {
+  border-color: #c9e5db;
+  background: linear-gradient(145deg, #ffffff, #dff4ec);
+  box-shadow: 0 8px 20px rgba(27, 105, 88, 0.12);
+  color: #159b81;
+}
+
+.borrower-app .borrower-stat-card,
+.borrower-app .borrower-panel,
+.borrower-app .borrower-application-card,
+.borrower-app .borrower-account-card,
+.borrower-app .borrower-repayment-card,
+.borrower-app .borrower-profile-card {
+  border-color: #dfede8;
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(27, 105, 88, 0.06);
+}
+
+.lender-live-page {
+  background: #edfcf8;
+  color: #263b36;
+}
+
+.lender-live-page .dashboard-nav {
+  border-bottom-color: #dfede8;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(27, 105, 88, 0.06);
+}
+
+.lender-live-page .dashboard-nav .brand,
+.lender-live-page .dashboard-user-copy strong {
+  color: #263b36;
+}
+
+.lender-live-page .dashboard-nav .brand-word span {
+  color: #159b81;
+}
+
+.lender-live-page .role-dashboard-hero {
+  border: 1px solid #cde8de;
+  background: linear-gradient(120deg, #e2f7f0, #f8fffc);
+  box-shadow: 0 12px 28px rgba(27, 105, 88, 0.08);
+}
+
+.lender-live-page .role-dashboard-hero-copy > :is(.section-eyebrow, h2, p, small),
+.lender-live-page .role-dashboard-hero-value,
+.lender-live-page .role-dashboard-hero-return {
+  color: #263b36;
+}
+
+.lender-live-page .lender-live-stat-grid article,
+.lender-live-page .lender-live-card,
+.lender-live-page .role-dashboard-panel,
+.lender-live-page .ui-stat-card {
+  border-color: #dfede8;
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(27, 105, 88, 0.06);
+}
+
+.lender-live-page .lender-request-preview {
+  border-top-color: #dfede8;
+  color: #40564f;
+}
+
+.lender-live-page .lender-request-preview small,
+.lender-live-page .lender-request-preview b {
+  color: #71817c;
+}
+
+.lender-live-page .lender-approved-loan {
+  border-color: #c9e5db;
+  background: #f1faf6;
+}
+
+.admin-workspace {
+  background: #edfcf8;
+  color: #263b36;
+}
+
+.admin-workspace .admin-header {
+  border-bottom-color: #dfede8;
+  background: #ffffff;
+  color: #263b36;
+}
+
+.admin-workspace .admin-header-actions button,
+.admin-workspace .admin-refresh,
+.admin-workspace .admin-export {
+  border-color: #d3e6df;
+  background: #ffffff;
+  color: #40564f;
+}
+
+.admin-workspace .admin-sidebar {
+  border-right: 1px solid #dfede8;
+  background: #f4fbf8;
+}
+
+.admin-workspace .admin-sidebar p,
+.admin-workspace .admin-heading > div > p {
+  color: #71817c;
+}
+
+.admin-workspace .admin-sidebar button,
+.admin-workspace .admin-sidebar a {
+  color: #40564f;
+}
+
+.admin-workspace .admin-sidebar button:hover,
+.admin-workspace .admin-sidebar button.is-active {
+  background: #e2f4ee;
+  color: #087c68;
+}
+
+.admin-workspace .admin-stat-grid article,
+.admin-workspace .admin-panel,
+.admin-workspace .admin-create-form,
+.admin-workspace .admin-table-wrap,
+.admin-workspace .admin-settings-form {
+  border-color: #dfede8;
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(27, 105, 88, 0.06);
+}
+
+.admin-workspace .admin-table-wrap th,
+.admin-workspace .admin-table-wrap td {
+  border-bottom-color: #e7f1ed;
+}
+
+.admin-workspace .admin-table-wrap th {
+  background: #f2faf7;
+  color: #40564f;
+}
+
+.phone-showcase {
+  --showcase-ink: #263b36;
+  --showcase-accent: #159b81;
+  filter: drop-shadow(0 22px 32px rgba(27, 105, 88, 0.14));
+}
+
+.phone-showcase .preview-phone {
+  border-color: #d4e5de;
+  background: linear-gradient(135deg, #ffffff, #e5f4ee);
+  box-shadow: 0 20px 38px rgba(27, 105, 88, 0.16), inset 0 0 0 1px rgba(38, 59, 54, 0.08);
+}
+
+.phone-showcase .preview-phone-screen {
+  background:
+    radial-gradient(ellipse at 83% 6%, rgba(245, 204, 117, 0.28), transparent 35%),
+    linear-gradient(155deg, #ffffff, #f3faf7);
+  color: var(--showcase-ink);
+}
+
+.phone-showcase .preview-phone-screen :is(small, strong, span, p, b) {
+  color: var(--showcase-ink);
+}
+
+.phone-showcase .preview-phone-screen .preview-profile-mark,
+.phone-showcase .preview-phone-screen .preview-welcome-mark {
+  background: linear-gradient(145deg, #e1f3ed, #d4eee5);
+  color: #159b81;
+}
+
+.phone-showcase .preview-phone-screen .preview-add-mark,
+.phone-showcase .preview-phone-screen .preview-welcome-button {
+  background: #e6f6f1;
+  color: #159b81;
+}
+
+.phone-showcase .preview-phone-welcome .preview-phone-screen {
+  background:
+    radial-gradient(ellipse at 69% 43%, rgba(245, 204, 117, 0.3), transparent 36%),
+    linear-gradient(155deg, #fbfffd, #f2faf6 73%);
+}
+
+.phone-showcase .preview-welcome-art {
+  border-top-color: #e7f1ed;
+  background: linear-gradient(180deg, #f4fbf8, #eaf6f1);
+}
+
+.phone-showcase .preview-art-hill {
+  border-color: #cfe6dc;
+  background: linear-gradient(145deg, #e2f4e9, #cce9d9 74%);
+}
+
+.phone-showcase .preview-art-hill-back {
+  background: linear-gradient(135deg, #e7eee2, #d9e5d5 75%);
+}
+
+.phone-showcase .preview-art-spark {
+  color: var(--showcase-accent);
+}
+
+.phone-showcase .preview-art-leaf {
+  border-color: #c5e0d3;
+  background: #e3f3e8;
+  color: #388365;
+  box-shadow: 0 0 24px rgba(27, 105, 88, 0.1);
+}
+
+.phone-showcase .preview-welcome-footer,
+.phone-showcase .phone-preview-label {
+  color: #71817c;
+}
+
+@media (max-width: 850px) {
+  .admin-workspace .admin-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #dfede8;
+  }
+}

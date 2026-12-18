@@ -124,6 +124,16 @@ async function startServer() {
     if (process.env.NODE_ENV === 'production' && process.env.DEMO_OTP_MODE?.toLowerCase() === 'true') {
       throw new Error('DEMO_OTP_MODE must be disabled in production. Configure real email and SMS OTP delivery instead.')
     }
+    if (
+      process.env.NODE_ENV === 'production'
+      && (
+        process.env.SMS_PROVIDER?.trim().toUpperCase() !== 'MSG91'
+        || !process.env.SMS_API_KEY
+        || !process.env.SMS_TEMPLATE_ID
+      )
+    ) {
+      throw new Error('SMS_PROVIDER=MSG91, SMS_API_KEY, and SMS_TEMPLATE_ID are required for borrower mobile OTP login in production.')
+    }
     if (process.env.NODE_ENV === 'production' && (!process.env.KYC_ENCRYPTION_KEY || process.env.KYC_ENCRYPTION_KEY.length < 32)) {
       throw new Error('KYC_ENCRYPTION_KEY must be configured with at least 32 characters in production.')
     }
