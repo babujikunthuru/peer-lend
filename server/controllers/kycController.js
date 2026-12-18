@@ -7,6 +7,7 @@ import KycDocument, { kycDocumentTypes } from '../models/KycDocument.js'
 import Notification from '../models/Notification.js'
 import PlatformSettings from '../models/PlatformSettings.js'
 import User from '../models/User.js'
+import { isDemoOtpMode } from '../config/otpMode.js'
 import { sendEmailOtp, sendPhoneOtp, sendStatusEmail } from '../services/otpDelivery.js'
 import { maskAadhaar, maskAccountNumber, maskPan, encryptSensitiveValue, fingerprintSensitiveValue } from '../services/secureFields.js'
 import { verifyIdentityInSandbox } from '../services/kycVerification.js'
@@ -20,7 +21,6 @@ function privateStorageDirectory() {
 const resendCooldownMs = 60 * 1000
 const otpLifetimeMs = 5 * 60 * 1000
 const maxOtpAttempts = 3
-const isDemoOtpMode = () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true'
 const requiredDocumentTypes = [
   'PAN_CARD',
   'AADHAAR_FRONT',
@@ -369,20 +369,18 @@ export async function verifyContactOtp(request, response, next) {
     if (!hash || !expiresAt || expiresAt <= new Date()) {
       return response.status(400).json({ success: false, message: 'That code has expired. Request a new verification code.' })
     }
-    if (!isDemoOtpMode() && user.contactVerification[attemptsField] >= maxOtpAttempts) {
+    if (user.contactVerification[attemptsField] >= maxOtpAttempts) {
       return response.status(429).json({ success: false, message: 'Maximum verification attempts reached. Request a new code.' })
     }
     if (!safeHashEquals(hash, otpHash(code))) {
-      if (!isDemoOtpMode()) {
-        user.contactVerification[attemptsField] += 1
-        await user.save()
-      }
+      user.contactVerification[attemptsField] += 1
+      await user.save()
       const remaining = Math.max(0, maxOtpAttempts - user.contactVerification[attemptsField])
       return response.status(400).json({
         success: false,
-        message: isDemoOtpMode()
-          ? 'The code is incorrect. Enter the demo verification code and try again.'
-          : remaining ? `The code is incorrect. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.` : 'Maximum verification attempts reached. Request a new code.',
+        message: remaining
+          ? `The code is incorrect. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
+          : 'Maximum verification attempts reached. Request a new code.',
       })
     }
     user.contactVerification[`${prefix}Verified`] = true

@@ -26,6 +26,7 @@ function LoginPage() {
   const [otpRequested, setOtpRequested] = useState(false)
   const [otpCooldown, setOtpCooldown] = useState(0)
   const [demoOtpCode, setDemoOtpCode] = useState('')
+  const [demoOtpMode, setDemoOtpMode] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
@@ -72,6 +73,7 @@ function LoginPage() {
       setOtpRequested(true)
       setOtpCooldown(data.data?.cooldownSeconds ?? 60)
       setDemoOtpCode(data.data?.demoCode || '')
+      setDemoOtpMode(Boolean(data.data?.demoMode))
       setFeedback(data.message || 'If this number belongs to an active borrower account, a one-time code has been sent.')
     } catch (requestError) {
       setError(getApiErrorMessage(requestError, 'We couldn’t send an OTP. Please try again.'))
@@ -131,7 +133,7 @@ function LoginPage() {
           : 'Sign in using the email address or mobile number registered to your administrator account.'}
     >
       <AuthMessage type="notice">{feedback || notice}</AuthMessage>
-      {demoOtpCode && <AuthMessage type="notice">Demo login OTP: <strong>{demoOtpCode}</strong></AuthMessage>}
+      {demoOtpMode && demoOtpCode && <AuthMessage type="notice">DEMO MODE — TESTING ONLY. Login OTP: <strong>{demoOtpCode}</strong></AuthMessage>}
       <AuthMessage>{error}</AuthMessage>
       <div className="role-login-tabs" role="tablist" aria-label="Choose account role">
         {roleOptions.map((option) => (
@@ -151,6 +153,7 @@ function LoginPage() {
               setOtpRequested(false)
               setOtpCooldown(0)
               setDemoOtpCode('')
+              setDemoOtpMode(false)
               setValues((current) => ({ ...current, password: '' }))
               navigate(`/login?role=${option.role.toLowerCase()}`, { replace: true, state: location.state })
             }}
@@ -243,6 +246,7 @@ function LoginPage() {
                 setOtpCode('')
                 setFeedback('')
                 setDemoOtpCode('')
+                setDemoOtpMode(false)
               }} disabled={submitting}>
                 Change number
               </button>

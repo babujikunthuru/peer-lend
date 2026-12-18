@@ -15,6 +15,7 @@ import notificationRoutes from './routes/notificationRoutes.js'
 import transactionRoutes from './routes/transactionRoutes.js'
 import { configureSockets } from './sockets/index.js'
 import { startLoanMaintenance } from './jobs/loanMaintenance.js'
+import { validateOtpConfiguration } from './config/otpMode.js'
 
 const app = express()
 const httpServer = createServer(app)
@@ -64,6 +65,14 @@ app.use((_request, response) => {
 
 app.use((error, _request, response, _next) => {
   console.error(`API request failed: ${error.message}`)
+
+  if (error.code === 'MOBILE_OTP_UNAVAILABLE') {
+    return response.status(503).json({
+      success: false,
+      code: error.code,
+      message: error.message,
+    })
+  }
 
   if (error.code === 11000) {
     return response.status(409).json({
@@ -115,25 +124,7 @@ async function startServer() {
     if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
       throw new Error('JWT_SECRET must be configured with at least 32 characters in server/.env.')
     }
-    if (
-      process.env.DEMO_OTP_MODE?.toLowerCase() === 'true'
-      && !/^\d{6}$/.test(process.env.DEMO_OTP_CODE || '')
-    ) {
-      throw new Error('DEMO_OTP_CODE must be configured as a six-digit code when DEMO_OTP_MODE=true.')
-    }
-    if (process.env.NODE_ENV === 'production' && process.env.DEMO_OTP_MODE?.toLowerCase() === 'true') {
-      throw new Error('DEMO_OTP_MODE must be disabled in production. Configure real email and SMS OTP delivery instead.')
-    }
-    if (
-      process.env.NODE_ENV === 'production'
-      && (
-        process.env.SMS_PROVIDER?.trim().toUpperCase() !== 'MSG91'
-        || !process.env.SMS_API_KEY
-        || !process.env.SMS_TEMPLATE_ID
-      )
-    ) {
-      throw new Error('SMS_PROVIDER=MSG91, SMS_API_KEY, and SMS_TEMPLATE_ID are required for borrower mobile OTP login in production.')
-    }
+    validateOtpConfiguration()
     if (process.env.NODE_ENV === 'production' && (!process.env.KYC_ENCRYPTION_KEY || process.env.KYC_ENCRYPTION_KEY.length < 32)) {
       throw new Error('KYC_ENCRYPTION_KEY must be configured with at least 32 characters in production.')
     }

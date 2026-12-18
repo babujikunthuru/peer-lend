@@ -11,6 +11,8 @@ import {
 } from '../controllers/authController.js'
 import { sendContactOtp, verifyContactOtp } from '../controllers/kycController.js'
 import authMiddleware from '../middleware/authMiddleware.js'
+import requireMobileOtpProvider from '../middleware/requireMobileOtpProvider.js'
+import { isDemoOtpMode } from '../config/otpMode.js'
 
 const router = Router()
 
@@ -30,28 +32,28 @@ const registerLimiter = rateLimit({
 })
 const otpSendLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true' ? 100 : 6,
+  limit: () => isDemoOtpMode() ? 100 : 6,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { success: false, message: 'Too many verification code requests. Try again later.' },
 })
 const otpVerifyLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true' ? 100 : 30,
+  limit: () => isDemoOtpMode() ? 100 : 30,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { success: false, message: 'Too many code verification attempts. Try again later.' },
 })
 const loginOtpSendLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true' ? 100 : 6,
+  limit: () => isDemoOtpMode() ? 100 : 6,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { success: false, message: 'Too many OTP requests. Try again later.' },
 })
 const loginOtpVerifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: () => process.env.DEMO_OTP_MODE?.toLowerCase() === 'true' ? 100 : 30,
+  limit: () => isDemoOtpMode() ? 100 : 30,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { success: false, message: 'Too many OTP verification attempts. Try again later.' },
@@ -59,11 +61,11 @@ const loginOtpVerifyLimiter = rateLimit({
 
 router.post('/register', registerLimiter, register)
 router.post('/login', loginLimiter, login)
-router.post('/login/otp/send', loginOtpSendLimiter, sendBorrowerLoginOtp)
-router.post('/login/otp/verify', loginOtpVerifyLimiter, verifyBorrowerLoginOtp)
+router.post('/login/otp/send', loginOtpSendLimiter, requireMobileOtpProvider, sendBorrowerLoginOtp)
+router.post('/login/otp/verify', loginOtpVerifyLimiter, requireMobileOtpProvider, verifyBorrowerLoginOtp)
 router.post('/refresh', refresh)
-router.post('/otp/:channel/send', authMiddleware, otpSendLimiter, sendContactOtp)
-router.post('/otp/:channel/verify', authMiddleware, otpVerifyLimiter, verifyContactOtp)
+router.post('/otp/:channel/send', authMiddleware, otpSendLimiter, requireMobileOtpProvider, sendContactOtp)
+router.post('/otp/:channel/verify', authMiddleware, otpVerifyLimiter, requireMobileOtpProvider, verifyContactOtp)
 router.post('/change-password', authMiddleware, changePassword)
 router.get('/me', authMiddleware, getCurrentUser)
 

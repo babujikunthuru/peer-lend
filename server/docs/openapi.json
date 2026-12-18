@@ -45,6 +45,7 @@
         "responses": {
           "200": { "description": "Generic response whether or not an active borrower account matches" },
           "400": { "description": "Invalid mobile number" },
+          "503": { "description": "Mobile OTP unavailable until MSG91 is configured or non-production demo mode is enabled" },
           "429": { "description": "OTP request rate limit reached" }
         }
       }
@@ -56,6 +57,7 @@
           "200": { "description": "Access and refresh tokens returned" },
           "400": { "description": "Invalid mobile number or OTP format" },
           "401": { "description": "Mobile number or OTP is invalid or expired" },
+          "503": { "description": "Mobile OTP unavailable until MSG91 is configured or non-production demo mode is enabled" },
           "429": { "description": "OTP verification attempt limit reached" }
         }
       }
@@ -69,7 +71,8 @@
         ],
         "responses": {
           "200": { "description": "Code sent, or demo code returned while demo OTP mode is enabled" },
-          "429": { "description": "Rate limit or resend cooldown reached" }
+          "429": { "description": "Rate limit or resend cooldown reached" },
+          "503": { "description": "Phone OTP unavailable until MSG91 is configured or non-production demo mode is enabled" }
         }
       }
     },
@@ -83,7 +86,8 @@
         "responses": {
           "200": { "description": "Contact verified" },
           "400": { "description": "Invalid, expired, or incorrect code" },
-          "429": { "description": "Verification attempt limit reached" }
+          "429": { "description": "Verification attempt limit reached" },
+          "503": { "description": "Phone OTP unavailable until MSG91 is configured or non-production demo mode is enabled" }
         }
       }
     },

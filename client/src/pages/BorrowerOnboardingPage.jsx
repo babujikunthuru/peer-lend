@@ -413,7 +413,7 @@ function BorrowerOnboardingPage() {
       return (
         <div className="kyc-step-content">
           <p className="kyc-step-intro">Confirm the email address and mobile number registered to your {accountLabel} account. {demoOtpMode ? 'Request a code, then enter the demo OTP shown below.' : 'Verification codes expire in five minutes.'}</p>
-          {demoOtpMode && demoOtpCode && <div className="kyc-test-note" role="status">DEMO MODE: Use OTP {demoOtpCode} for email and mobile verification.</div>}
+          {demoOtpMode && demoOtpCode && <div className="kyc-test-note" role="status">DEMO MODE — TESTING ONLY: Use OTP {demoOtpCode} for email and mobile verification. No SMS is sent in demo mode.</div>}
           {renderOtp('email', 'Email address', user.email, contactVerification.emailVerified)}
           {renderOtp('phone', 'Mobile number', user.phone, contactVerification.phoneVerified)}
         </div>

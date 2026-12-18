@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import Counter from '../models/Counter.js'
 import User from '../models/User.js'
+import { isDemoOtpMode } from '../config/otpMode.js'
 import { sendPhoneOtp } from '../services/otpDelivery.js'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -12,10 +13,6 @@ const LOCK_DURATION_MS = 15 * 60 * 1000
 const LOGIN_OTP_LIFETIME_MS = 5 * 60 * 1000
 const LOGIN_OTP_RESEND_COOLDOWN_MS = 60 * 1000
 const MAX_LOGIN_OTP_ATTEMPTS = 3
-
-function isDemoOtpMode() {
-  return process.env.DEMO_OTP_MODE?.toLowerCase() === 'true'
-}
 
 function hashOtp(code) {
   const secret = process.env.JWT_SECRET
@@ -313,7 +310,7 @@ export async function verifyBorrowerLoginOtp(request, response, next) {
       }
       return response.status(401).json({ success: false, message: 'The mobile number or OTP is invalid or expired. Request a new code.' })
     }
-    if (!isDemoOtpMode() && otp.loginOtpAttempts >= MAX_LOGIN_OTP_ATTEMPTS) {
+    if (otp.loginOtpAttempts >= MAX_LOGIN_OTP_ATTEMPTS) {
       return response.status(429).json({ success: false, message: 'Maximum OTP attempts reached. Request a new code.' })
     }
     if (!safeHashEquals(otp.loginOtpHash, hashOtp(code))) {

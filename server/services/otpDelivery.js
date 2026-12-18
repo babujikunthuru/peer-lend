@@ -1,4 +1,9 @@
 import nodemailer from 'nodemailer'
+import {
+  isDemoOtpMode,
+  isMsg91OtpConfigured,
+  mobileOtpUnavailableMessage,
+} from '../config/otpMode.js'
 
 let emailTransport
 
@@ -46,12 +51,17 @@ export async function sendStatusEmail(email, subject, message) {
 }
 
 export async function sendPhoneOtp(phone, code) {
-  const provider = process.env.SMS_PROVIDER?.trim().toUpperCase()
-  if (provider !== 'MSG91') {
-    throw new Error('Set SMS_PROVIDER=MSG91 to enable real mobile OTP delivery.')
+  if (isDemoOtpMode()) {
+    const error = new Error('Real SMS delivery is disabled while DEMO_OTP_MODE=true.')
+    error.code = 'MOBILE_OTP_UNAVAILABLE'
+    error.statusCode = 503
+    throw error
   }
-  if (!process.env.SMS_API_KEY || !process.env.SMS_TEMPLATE_ID) {
-    throw new Error('SMS_API_KEY and SMS_TEMPLATE_ID are required for MSG91 mobile OTP delivery.')
+  if (!isMsg91OtpConfigured()) {
+    const error = new Error(mobileOtpUnavailableMessage)
+    error.code = 'MOBILE_OTP_UNAVAILABLE'
+    error.statusCode = 503
+    throw error
   }
   const response = await fetch('https://control.msg91.com/api/v5/flow', {
     method: 'POST',
