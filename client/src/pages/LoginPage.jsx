@@ -9,9 +9,9 @@ import { getPostLoginPath, getRoleHomePath } from '../utils/roleRoutes.js'
 import '../components/RoleLoginOptions.css'
 
 const roleOptions = [
-  { role: 'BORROWER', label: 'Borrower Login', helper: 'Apply for and track a loan' },
-  { role: 'LENDER', label: 'Lender Login', helper: 'Fund approved loan requests' },
-  { role: 'ADMIN', label: 'Admin Login', helper: 'Manage PeerLend operations' },
+  { role: 'BORROWER', label: 'రుణగ్రహీత లాగిన్', helper: 'రుణం కోసం దరఖాస్తు చేసి, దాని స్థితిని తెలుసుకోండి' },
+  { role: 'LENDER', label: 'రుణదాత లాగిన్', helper: 'ఆమోదించిన రుణ అభ్యర్థనలకు నిధులు అందించండి' },
+  { role: 'ADMIN', label: 'నిర్వాహక లాగిన్', helper: 'PeerLend కార్యకలాపాలను నిర్వహించండి' },
 ]
 
 function LoginPage() {
@@ -41,8 +41,8 @@ function LoginPage() {
   if (loading) {
     return (
       <main className="auth-loading">
-        <span className="loading-spinner" aria-label="Checking your account" />
-        <p>Checking your account…</p>
+        <span className="loading-spinner" aria-label="మీ ఖాతాను తనిఖీ చేస్తోంది" />
+        <p>మీ ఖాతాను తనిఖీ చేస్తోంది…</p>
       </main>
     )
   }
@@ -50,7 +50,7 @@ function LoginPage() {
   if (user) return <Navigate to={getRoleHomePath(user.role)} replace />
 
   const notice = location.state?.notice
-    ?? (location.state?.from ? 'Please sign in to continue.' : '')
+    ?? (location.state?.from ? 'కొనసాగించడానికి దయచేసి లాగిన్ అవ్వండి.' : '')
   const selectedOption = roleOptions.find((option) => option.role === selectedRole)
 
   function navigateAfterLogin(currentUser) {
@@ -74,9 +74,9 @@ function LoginPage() {
       setOtpCooldown(data.data?.cooldownSeconds ?? 60)
       setDemoOtpCode(data.data?.demoCode || '')
       setDemoOtpMode(Boolean(data.data?.demoMode))
-      setFeedback(data.message || 'If this number belongs to an active borrower account, a one-time code has been sent.')
+      setFeedback('ఈ నంబర్ క్రియాశీల రుణగ్రహీత ఖాతాకు చెందినదైతే, ఒకసారి ఉపయోగించే కోడ్ పంపబడింది.')
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'We couldn’t send an OTP. Please try again.'))
+      setError(getApiErrorMessage(requestError, 'OTP పంపలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.'))
     } finally {
       setSubmitting(false)
     }
@@ -93,7 +93,7 @@ function LoginPage() {
       const currentUser = await loginWithOtp({ phone, code: otpCode, rememberMe })
       navigateAfterLogin(currentUser)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'We couldn’t verify that OTP. Please try again.'))
+      setError(getApiErrorMessage(requestError, 'ఆ OTPని ధృవీకరించలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.'))
     } finally {
       setSubmitting(false)
     }
@@ -115,7 +115,7 @@ function LoginPage() {
     } catch (requestError) {
       setError(getApiErrorMessage(
         requestError,
-        requestError.message || 'We couldn’t sign you in. Please try again.',
+        'లాగిన్ చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.',
       ))
     } finally {
       setSubmitting(false)
@@ -124,18 +124,18 @@ function LoginPage() {
 
   return (
     <AuthLayout
-      eyebrow="PeerLend member access"
+      eyebrow="PeerLend సభ్యుల ప్రవేశం"
       title={selectedOption.label}
       description={selectedRole === 'BORROWER'
-        ? 'Enter the mobile number registered to your borrower account. We’ll send you a one-time login code.'
+        ? 'మీ రుణగ్రహీత ఖాతాకు నమోదు చేసిన మొబైల్ నంబర్‌ను నమోదు చేయండి. లాగిన్ కోసం ఒకసారి ఉపయోగించే కోడ్‌ను పంపిస్తాం.'
         : selectedRole === 'LENDER'
-          ? 'Sign in using your registered email address or mobile number. Existing Lender IDs also work.'
-          : 'Sign in using the email address or mobile number registered to your administrator account.'}
+          ? 'నమోదు చేసిన ఇమెయిల్ చిరునామా లేదా మొబైల్ నంబర్‌తో లాగిన్ అవ్వండి. ఇప్పటికే ఉన్న Lender ID కూడా పనిచేస్తుంది.'
+          : 'మీ నిర్వాహక ఖాతాకు నమోదు చేసిన ఇమెయిల్ చిరునామా లేదా మొబైల్ నంబర్‌తో లాగిన్ అవ్వండి.'}
     >
       <AuthMessage type="notice">{feedback || notice}</AuthMessage>
-      {demoOtpMode && demoOtpCode && <AuthMessage type="notice">DEMO MODE — TESTING ONLY. Login OTP: <strong>{demoOtpCode}</strong></AuthMessage>}
+      {demoOtpMode && demoOtpCode && <AuthMessage type="notice">డెమో మోడ్ — పరీక్ష కోసం మాత్రమే. లాగిన్ OTP: <strong>{demoOtpCode}</strong></AuthMessage>}
       <AuthMessage>{error}</AuthMessage>
-      <div className="role-login-tabs" role="tablist" aria-label="Choose account role">
+      <div className="role-login-tabs" role="tablist" aria-label="ఖాతా రకాన్ని ఎంచుకోండి">
         {roleOptions.map((option) => (
           <button
             type="button"
@@ -167,7 +167,7 @@ function LoginPage() {
           {selectedRole === 'BORROWER' ? (
             <>
               <div className="auth-field">
-                <label htmlFor="login-phone">Registered mobile number</label>
+                <label htmlFor="login-phone">నమోదు చేసిన మొబైల్ నంబర్</label>
                 <input
                   id="login-phone"
                   name="phone"
@@ -175,7 +175,7 @@ function LoginPage() {
                   inputMode="numeric"
                   autoComplete="tel"
                   maxLength={10}
-                  placeholder="Enter your 10-digit mobile number"
+                  placeholder="మీ 10 అంకెల మొబైల్ నంబర్ నమోదు చేయండి"
                   value={phone}
                   onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
                   required
@@ -183,7 +183,7 @@ function LoginPage() {
               </div>
               {otpRequested && (
                 <div className="auth-field">
-                  <label htmlFor="login-otp">One-time password (OTP)</label>
+                  <label htmlFor="login-otp">ఒకసారి ఉపయోగించే పాస్‌వర్డ్ (OTP)</label>
                   <input
                     id="login-otp"
                     name="otp"
@@ -191,7 +191,7 @@ function LoginPage() {
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={6}
-                    placeholder="Enter the 6-digit OTP"
+                    placeholder="6 అంకెల OTP నమోదు చేయండి"
                     value={otpCode}
                     onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                     required
@@ -202,13 +202,13 @@ function LoginPage() {
           ) : (
             <>
               <div className="auth-field">
-                <label htmlFor="login-identifier">{selectedRole === 'LENDER' ? 'Email, mobile number or Lender ID' : 'Email address or mobile number'}</label>
+                <label htmlFor="login-identifier">{selectedRole === 'LENDER' ? 'ఇమెయిల్, మొబైల్ నంబర్ లేదా Lender ID' : 'ఇమెయిల్ చిరునామా లేదా మొబైల్ నంబర్'}</label>
                 <input
                   id="login-identifier"
                   name="identifier"
                   type="text"
                   autoComplete="username"
-                  placeholder={selectedRole === 'LENDER' ? 'Email, 10-digit mobile or LND-0001' : 'Email or 10-digit mobile number'}
+                  placeholder={selectedRole === 'LENDER' ? 'ఇమెయిల్, 10 అంకెల మొబైల్ లేదా LND-0001' : 'ఇమెయిల్ లేదా 10 అంకెల మొబైల్ నంబర్'}
                   value={values.identifier}
                   onChange={(event) => setValues({ ...values, identifier: event.target.value })}
                   required
@@ -217,9 +217,9 @@ function LoginPage() {
               <PasswordField
                 id="login-password"
                 name="password"
-                label="Password"
+                label="పాస్‌వర్డ్"
                 autoComplete="current-password"
-                placeholder="Enter your password"
+                placeholder="మీ పాస్‌వర్డ్ నమోదు చేయండి"
                 value={values.password}
                 onChange={(event) => setValues({ ...values, password: event.target.value })}
               />
@@ -227,19 +227,19 @@ function LoginPage() {
           )}
           <label className="remember-me">
             <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
-            <span>Remember me on this device</span>
+            <span>ఈ పరికరంలో నన్ను గుర్తుంచుకోండి</span>
           </label>
           <button className="button button-primary auth-submit" type="submit" disabled={submitting}>
             {submitting && <span className="button-spinner" aria-hidden="true" />}
             {submitting
-              ? selectedRole === 'BORROWER' && !otpRequested ? 'Sending OTP…' : 'Signing in…'
-              : selectedRole === 'BORROWER' && !otpRequested ? 'Send OTP' : selectedRole === 'BORROWER' ? 'Verify & Login' : 'Login'}
+              ? selectedRole === 'BORROWER' && !otpRequested ? 'OTP పంపుతోంది…' : 'లాగిన్ అవుతోంది…'
+              : selectedRole === 'BORROWER' && !otpRequested ? 'OTP పంపండి' : selectedRole === 'BORROWER' ? 'ధృవీకరించి లాగిన్ అవ్వండి' : 'లాగిన్'}
             {!submitting && <span aria-hidden="true">→</span>}
           </button>
           {selectedRole === 'BORROWER' && otpRequested && (
             <div className="auth-otp-actions">
               <button className="button button-outline" type="button" onClick={requestOtp} disabled={submitting || otpCooldown > 0}>
-                {otpCooldown > 0 ? `Resend OTP in ${otpCooldown}s` : 'Resend OTP'}
+                {otpCooldown > 0 ? `${otpCooldown} సెకన్లలో OTP మళ్లీ పంపండి` : 'OTP మళ్లీ పంపండి'}
               </button>
               <button className="button button-outline" type="button" onClick={() => {
                 setOtpRequested(false)
@@ -248,21 +248,21 @@ function LoginPage() {
                 setDemoOtpCode('')
                 setDemoOtpMode(false)
               }} disabled={submitting}>
-                Change number
+                నంబర్ మార్చండి
               </button>
             </div>
           )}
         </form>
       </section>
       {selectedRole === 'BORROWER'
-        ? <p className="auth-switch">New to PeerLend? <Link to="/register">Create an account</Link></p>
+        ? <p className="auth-switch">PeerLend‌కు కొత్తగా వచ్చారా? <Link to="/register">ఖాతా సృష్టించండి</Link></p>
         : <p className="auth-role-note">{selectedRole === 'LENDER'
-          ? 'Lender accounts can be created during registration or provisioned by the PeerLend admin.'
-          : 'Admin accounts are provisioned securely; public signup is disabled.'}</p>}
+          ? 'నమోదు సమయంలో రుణదాత ఖాతాలను సృష్టించవచ్చు లేదా PeerLend నిర్వాహకుడు అందించవచ్చు.'
+          : 'నిర్వాహక ఖాతాలు సురక్షితంగా అందించబడతాయి; అందరికీ అందుబాటులో ఉన్న సైన్-అప్ నిలిపివేయబడింది.'}</p>}
       <p className="auth-disclaimer">
         {selectedRole === 'BORROWER'
-          ? 'Borrower sign-in uses a one-time code sent to your registered mobile number.'
-          : 'Passwords are securely hashed. Remember me keeps your sign-in on this device; otherwise it ends with this browser session.'}
+          ? 'రుణగ్రహీత లాగిన్‌కు మీ నమోదిత మొబైల్ నంబర్‌కు పంపిన ఒకసారి ఉపయోగించే కోడ్‌ను ఉపయోగించండి.'
+          : 'పాస్‌వర్డ్‌లు సురక్షితంగా హ్యాష్ చేయబడతాయి. “నన్ను గుర్తుంచుకోండి” ఎంచుకుంటే ఈ పరికరంలో లాగిన్ కొనసాగుతుంది; లేకపోతే బ్రౌజర్ సెషన్ ముగిసినప్పుడు లాగ్ అవుట్ అవుతారు.'}
       </p>
     </AuthLayout>
   )

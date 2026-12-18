@@ -8,14 +8,13 @@ function AuthLayout({ eyebrow, title, description, children }) {
         <Logo />
         <div className="auth-aside-art" aria-hidden="true" />
         <div className="auth-aside-copy">
-          <p className="section-eyebrow">Small Loans. Real People. Better Futures.</p>
-          <h1>Good things grow<br />when we <span>show up.</span></h1>
+          <p className="section-eyebrow">చిన్న రుణాలు. నిజమైన మనుషులు. మెరుగైన భవిష్యత్తు.</p>
+          <h1>మనమంతా తోడుంటే<br />మంచి భవిష్యత్తు <span>వికసిస్తుంది.</span></h1>
           <p>
-            PeerLend is a community-first approach to moving forward. We’re glad
-            you’re here.
+            ముందుకు సాగేందుకు PeerLend సమాజానికి ప్రాధాన్యతనిస్తుంది. మీరు ఇక్కడికి రావడం మాకు సంతోషం.
           </p>
         </div>
-        <span className="auth-aside-foot">Built on trust. Powered by community.</span>
+        <span className="auth-aside-foot">నమ్మకంతో నిర్మితం. సమాజ బలంతో ముందుకు.</span>
       </aside>
       <section className="auth-panel">
         <div className="auth-form-wrap">

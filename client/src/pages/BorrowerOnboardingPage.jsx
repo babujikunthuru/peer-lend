@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Brand.jsx'
 import AuthMessage from '../components/AuthMessage.jsx'
@@ -6,19 +6,21 @@ import NotificationBell from '../components/NotificationBell.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { getApiErrorMessage, kycApi } from '../services/api.js'
+import translateApiMessage from '../utils/translateApiMessage.js'
 import './BorrowerOnboardingPage.css'
 
-const stepNames = ['Account verification', 'Personal details', 'Identity documents', 'Income & work', 'Bank details', 'References & consent', 'Review']
+const stepNames = ['ఖాతా ధృవీకరణ', 'వ్యక్తిగత వివరాలు', 'గుర్తింపు పత్రాలు', 'ఆదాయం & పని', 'బ్యాంక్ వివరాలు', 'సూచనలు & సమ్మతి', 'సమీక్ష']
 const documentTypes = [
-  ['PAN_CARD', 'PAN card'],
-  ['AADHAAR_FRONT', 'Aadhaar front'],
-  ['AADHAAR_BACK', 'Aadhaar back'],
-  ['ADDRESS_PROOF', 'Address proof'],
-  ['SELFIE', 'Live selfie or photo'],
-  ['SIGNATURE', 'Signature'],
-  ['INCOME_PROOF', 'Income proof'],
-  ['CANCELLED_CHEQUE', 'Cancelled cheque or passbook'],
+  ['PAN_CARD', 'PAN కార్డు'],
+  ['AADHAAR_FRONT', 'ఆధార్ ముందు వైపు'],
+  ['AADHAAR_BACK', 'ఆధార్ వెనుక వైపు'],
+  ['ADDRESS_PROOF', 'చిరునామా రుజువు'],
+  ['SELFIE', 'లైవ్ సెల్ఫీ లేదా ఫోటో'],
+  ['SIGNATURE', 'సంతకం'],
+  ['INCOME_PROOF', 'ఆదాయ రుజువు'],
+  ['CANCELLED_CHEQUE', 'రద్దు చేసిన చెక్కు లేదా పాస్‌బుక్'],
 ]
+const maximumDocumentSize = 5 * 1024 * 1024
 const correctionSectionSteps = {
   IDENTITY: 3,
   ADDRESS: 2,
@@ -36,13 +38,43 @@ function getCorrectionSteps(fixes = []) {
 
 const emptyAddress = { line1: '', line2: '', city: '', state: '', pincode: '', country: 'India' }
 
+const statusLabels = {
+  NOT_STARTED: 'ప్రారంభించలేదు',
+  SUBMITTED: 'సమర్పించబడింది',
+  UNDER_REVIEW: 'సమీక్షలో ఉంది',
+  VERIFIED: 'ధృవీకరించబడింది',
+  RESUBMISSION_REQUIRED: 'మళ్లీ సమర్పించాలి',
+  PENDING: 'పెండింగ్‌లో ఉంది',
+  APPROVED: 'ఆమోదించబడింది',
+  REJECTED: 'తిరస్కరించబడింది',
+  UPLOADED: 'అప్‌లోడ్ చేయబడింది',
+  IN_PROGRESS: 'ప్రగతిలో ఉంది',
+  PENDING_APPROVAL: 'ఆమోదం కోసం వేచి ఉంది',
+}
+
+function displayStatus(status) {
+  return statusLabels[status] || 'తెలియని స్థితి'
+}
+
+function displayCorrectionFix(value) {
+  const fix = value.replace(/^DOC:/, '').replace(/^SECTION:/, '')
+  const sectionLabels = {
+    IDENTITY: 'గుర్తింపు',
+    ADDRESS: 'చిరునామా',
+    INCOME: 'ఆదాయం',
+    BANK: 'బ్యాంక్',
+    REFERENCES: 'సూచనలు',
+  }
+  return sectionLabels[fix] || documentTypes.find(([type]) => type === fix)?.[1] || 'సరిచేయాల్సిన అంశం'
+}
+
 function BorrowerOnboardingPage() {
   const { user, refreshUser } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const isLender = location.pathname.startsWith('/lender')
   const workspaceHome = isLender ? '/lender' : '/borrower/dashboard'
-  const accountLabel = isLender ? 'lender' : 'borrower'
+  const accountLabel = isLender ? 'రుణదాత' : 'రుణగ్రహీత'
   const [application, setApplication] = useState(null)
   const [documents, setDocuments] = useState([])
   const [contactVerification, setContactVerification] = useState({ emailVerified: false, phoneVerified: false })
@@ -86,7 +118,16 @@ function BorrowerOnboardingPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState('')
+  const [cameraType, setCameraType] = useState('')
+  const [cameraStream, setCameraStream] = useState(null)
+  const [cameraBusy, setCameraBusy] = useState(false)
+  const [cameraError, setCameraError] = useState('')
+  const videoRef = useRef(null)
+  const cameraRequestRef = useRef(0)
 
+  useEffect(() => () => {
+    cameraRequestRef.current += 1
+  }, [])
   useEffect(() => {
     if (!otpCooldowns.email && !otpCooldowns.phone) return undefined
     const timer = window.setInterval(() => {
@@ -97,6 +138,23 @@ function BorrowerOnboardingPage() {
     }, 1000)
     return () => window.clearInterval(timer)
   }, [otpCooldowns.email, otpCooldowns.phone])
+  useEffect(() => {
+    if (!cameraStream) return undefined
+    const video = videoRef.current
+    if (video) {
+      const requestId = cameraRequestRef.current
+      video.srcObject = cameraStream
+      video.play().catch(() => {
+        if (cameraRequestRef.current === requestId) {
+          setCameraError('కెమెరా ప్రివ్యూను ప్రారంభించలేకపోయాం. మళ్లీ ప్రయత్నించండి.')
+        }
+      })
+    }
+    return () => {
+      cameraStream.getTracks().forEach((track) => track.stop())
+      if (video) video.srcObject = null
+    }
+  }, [cameraStream])
   const [ifscBusy, setIfscBusy] = useState(false)
   const [ifscMessage, setIfscMessage] = useState('')
 
@@ -121,11 +179,11 @@ function BorrowerOnboardingPage() {
         if (profile.references?.length === 2) setReferences(profile.references)
         setDeclarations((current) => ({ ...current, ...profile.declarations }))
         if (profile.status === 'SUBMITTED' || profile.status === 'UNDER_REVIEW' || profile.status === 'VERIFIED') {
-          setNotice(`Your KYC status is ${profile.status.replaceAll('_', ' ').toLowerCase()}.`)
+          setNotice(`మీ KYC స్థితి: ${displayStatus(profile.status)}.`)
         }
       })
       .catch((requestError) => {
-        if (active) setError(getApiErrorMessage(requestError, 'Could not load your saved KYC application.'))
+        if (active) setError(getApiErrorMessage(requestError, 'మీరు సేవ్ చేసిన KYC దరఖాస్తును లోడ్ చేయలేకపోయాం.'))
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -134,7 +192,7 @@ function BorrowerOnboardingPage() {
   usePeerLendSocket({
     kycStatusChanged: (event) => {
       setApplication((current) => current ? { ...current, status: event.status, reviewReason: event.reason || '', requiredFixes: event.requiredFixes || [] } : current)
-      setNotice(`Your KYC status changed to ${event.status.replaceAll('_', ' ').toLowerCase()}.`)
+      setNotice(`మీ KYC స్థితి ${displayStatus(event.status)}గా మారింది.`)
     },
   })
 
@@ -163,9 +221,9 @@ function BorrowerOnboardingPage() {
       const { data } = await kycApi.sendOtp(channel)
       setOtpSent((current) => ({ ...current, [channel]: true }))
       setOtpCooldowns((current) => ({ ...current, [channel]: data.demoMode ? 0 : 60 }))
-      setNotice(data.message)
+      setNotice('ధృవీకరణ కోడ్ పంపబడింది.')
     } catch (requestError) {
-      const message = getApiErrorMessage(requestError, 'Could not send the verification code.')
+      const message = getApiErrorMessage(requestError, 'ధృవీకరణ కోడ్ పంపలేకపోయాం.')
       const cooldown = message.match(/Wait (\d+) seconds/)
       if (cooldown) {
         setOtpSent((current) => ({ ...current, [channel]: true }))
@@ -182,7 +240,7 @@ function BorrowerOnboardingPage() {
     setError('')
     setNotice('')
     try {
-      const { data } = await kycApi.verifyOtp(channel, otpCodes[channel])
+      await kycApi.verifyOtp(channel, otpCodes[channel])
       setContactVerification((current) => ({
         ...current,
         [`${channel}Verified`]: true,
@@ -192,9 +250,9 @@ function BorrowerOnboardingPage() {
         ? contactVerification.phoneVerified
         : contactVerification.emailVerified
       if (verifiedNow) await refreshUser()
-      setNotice(data.message)
+      setNotice('ధృవీకరణ విజయవంతమైంది.')
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'The verification code could not be checked.'))
+      setError(getApiErrorMessage(requestError, 'ధృవీకరణ కోడ్‌ను తనిఖీ చేయలేకపోయాం.'))
     } finally {
       setBusy(false)
     }
@@ -227,13 +285,13 @@ function BorrowerOnboardingPage() {
     setNotice('')
     try {
       if (step === 1 && (!contactVerification.emailVerified || !contactVerification.phoneVerified)) {
-        throw new Error('Verify both your email address and mobile number to continue.')
+        throw new Error('కొనసాగించడానికి మీ ఈమెయిల్ చిరునామా, మొబైల్ నంబర్ రెండింటినీ ధృవీకరించండి.')
       }
       if (step >= 2 && step <= 6) await saveCurrentStep()
-      setStep((current) => Math.min(7, current + 1))
+      changeStep((current) => Math.min(7, current + 1))
     } catch (requestError) {
       setError(requestError.response
-        ? getApiErrorMessage(requestError, 'Please correct the details and try again.')
+        ? getApiErrorMessage(requestError, 'దయచేసి వివరాలను సరిచేసి మళ్లీ ప్రయత్నించండి.')
         : requestError.message)
     } finally {
       setBusy(false)
@@ -254,7 +312,7 @@ function BorrowerOnboardingPage() {
       navigate(workspaceHome)
     } catch (requestError) {
       setError(requestError.response
-        ? getApiErrorMessage(requestError, 'Your draft could not be saved.')
+      ? getApiErrorMessage(requestError, 'మీ ముసాయిదాను సేవ్ చేయలేకపోయాం.')
         : requestError.message)
     } finally {
       setBusy(false)
@@ -269,11 +327,118 @@ function BorrowerOnboardingPage() {
     try {
       const { data } = await kycApi.uploadDocument(type, file)
       setDocuments((current) => [...current.filter((document) => document.type !== type), data.data.document])
-      setNotice(`${file.name} uploaded securely.`)
+      setNotice(`${file.name} సురక్షితంగా అప్‌లోడ్ చేయబడింది.`)
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Document upload failed. JPG, PNG, or PDF files up to 5 MB are accepted.'))
+      setError(getApiErrorMessage(requestError, 'పత్రాన్ని అప్‌లోడ్ చేయలేకపోయాం. 5 MB వరకు ఉన్న JPG, PNG లేదా PDF ఫైళ్లను అంగీకరిస్తాం.'))
     } finally {
       setUploading('')
+    }
+  }
+
+  function closeCamera() {
+    cameraRequestRef.current += 1
+    cameraStream?.getTracks().forEach((track) => track.stop())
+    setCameraStream(null)
+    setCameraType('')
+    setCameraError('')
+    setCameraBusy(false)
+  }
+
+  function changeStep(nextStep) {
+    if (cameraType || cameraStream) closeCamera()
+    setStep(nextStep)
+  }
+
+  async function openCamera(type) {
+    closeCamera()
+    const requestId = cameraRequestRef.current + 1
+    cameraRequestRef.current = requestId
+    setCameraType(type)
+    setCameraBusy(true)
+    setCameraError('')
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('కెమెరా అందుబాటులో లేదు. localhost లేదా HTTPS ఉపయోగించి, కెమెరా అనుమతిని ఇవ్వండి; లేదా ఫైల్‌ను అప్‌లోడ్ చేయండి.')
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: type === 'SELFIE' ? 'user' : 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
+      })
+      if (cameraRequestRef.current !== requestId) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      setCameraStream(stream)
+    } catch (cameraRequestError) {
+      if (cameraRequestRef.current !== requestId) return
+      const message = cameraRequestError.name === 'NotAllowedError'
+        ? 'కెమెరా అనుమతి నిరాకరించబడింది. బ్రౌజర్ సెట్టింగ్‌లలో కెమెరా అనుమతించండి లేదా ఫైల్‌ను అప్‌లోడ్ చేయండి.'
+        : cameraRequestError.name === 'NotFoundError'
+          ? 'కెమెరా కనబడలేదు. కెమెరాను కనెక్ట్ చేయండి లేదా ఫైల్‌ను అప్‌లోడ్ చేయండి.'
+          : 'కెమెరాను యాక్సెస్ చేయలేకపోయాం. ఫైల్‌ను అప్‌లోడ్ చేయండి.'
+      setCameraError(message)
+    } finally {
+      if (cameraRequestRef.current === requestId) setCameraBusy(false)
+    }
+  }
+
+  function canvasToJpeg(canvas, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('ఫోటోను తయారు చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.'))),
+        'image/jpeg',
+        quality,
+      )
+    })
+  }
+
+  async function capturePhoto() {
+    const type = cameraType
+    const video = videoRef.current
+    if (!type || !video?.videoWidth || !video.videoHeight) {
+      setCameraError('కెమెరా ఇంకా సిద్ధంగా లేదు. ప్రివ్యూ కనిపించే వరకు వేచి ఉండి మళ్లీ ప్రయత్నించండి.')
+      return
+    }
+
+    setCameraBusy(true)
+    setCameraError('')
+    try {
+      const scale = Math.min(1, 2560 / Math.max(video.videoWidth, video.videoHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(video.videoWidth * scale)
+      canvas.height = Math.round(video.videoHeight * scale)
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('ఈ బ్రౌజర్‌లో ఫోటో తీయడం సాధ్యం కాదు.')
+
+      let quality = 0.92
+      let photo
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height)
+        photo = await canvasToJpeg(canvas, quality)
+        if (photo.size <= maximumDocumentSize) break
+        if (quality > 0.76) {
+          quality = Math.max(0.76, quality - 0.08)
+        } else {
+          canvas.width = Math.round(canvas.width * 0.85)
+          canvas.height = Math.round(canvas.height * 0.85)
+          quality = 0.84
+        }
+      }
+      if (!photo || photo.size > maximumDocumentSize) {
+        throw new Error('తీసిన చిత్రం 5 MB కంటే పెద్దది. పత్రానికి దగ్గరగా వెళ్లి మళ్లీ ప్రయత్నించండి.')
+      }
+
+      const file = new File([photo], `kyc-${type.toLowerCase()}.jpg`, { type: 'image/jpeg' })
+      closeCamera()
+      await uploadDocument(type, file)
+    } catch (captureError) {
+      setCameraError(captureError.message || 'ఫోటో తీయలేకపోయాం. మళ్లీ ప్రయత్నించండి.')
+    } finally {
+      setCameraBusy(false)
     }
   }
 
@@ -285,7 +450,7 @@ function BorrowerOnboardingPage() {
       setBank((current) => ({ ...current, bankName: data.data.bankName, branchName: data.data.branchName }))
       setIfscMessage(`${data.data.bankName} · ${data.data.branchName}`)
     } catch (requestError) {
-      setIfscMessage(getApiErrorMessage(requestError, 'Bank lookup unavailable. Enter bank and branch manually.'))
+      setIfscMessage(getApiErrorMessage(requestError, 'బ్యాంక్ వివరాలు కనుగొనలేకపోయాం. బ్యాంక్, శాఖ వివరాలను స్వయంగా నమోదు చేయండి.'))
     } finally {
       setIfscBusy(false)
     }
@@ -304,14 +469,14 @@ function BorrowerOnboardingPage() {
       }
       const { data } = await kycApi.submit()
       setApplication(data.data.application)
-      setNotice(data.message)
+      setNotice('మీ KYC దరఖాస్తు సమీక్ష కోసం సమర్పించబడింది.')
       window.setTimeout(() => navigate(workspaceHome), 900)
     } catch (requestError) {
       const responseErrors = requestError.response?.data?.errors
       const details = responseErrors
-        ? [...(responseErrors.documents || []), ...(responseErrors.fields || [])].join(', ')
+        ? [...(responseErrors.documents || []), ...(responseErrors.fields || [])].map(translateApiMessage).join(', ')
         : ''
-      setError(`${getApiErrorMessage(requestError, 'KYC submission failed.')}${details ? ` Missing: ${details}.` : ''}`)
+      setError(`${getApiErrorMessage(requestError, 'KYC సమర్పణ విఫలమైంది.')}${details ? ` లేని వివరాలు: ${details}.` : ''}`)
     } finally {
       setBusy(false)
     }
@@ -324,12 +489,12 @@ function BorrowerOnboardingPage() {
           <strong>{label}</strong>
           <span>{channel === 'email' ? user.email : user.phone}</span>
         </div>
-        {verified ? <span className="kyc-verified">Verified</span> : (
+        {verified ? <span className="kyc-verified">ధృవీకరించబడింది</span> : (
           <div className="kyc-otp-controls">
             {otpSent[channel] && (
               <>
                 <input
-                  aria-label={`${label} verification code`}
+                  aria-label={`${label} ధృవీకరణ కోడ్`}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
@@ -337,12 +502,12 @@ function BorrowerOnboardingPage() {
                   onChange={(event) => setOtpCodes((current) => ({ ...current, [channel]: event.target.value.replace(/\D/g, '').slice(0, 6) }))}
                 />
                 <button className="kyc-secondary-button" type="button" disabled={busy || otpCodes[channel].length !== 6} onClick={() => verifyOtp(channel)}>
-                  {busy ? 'Verifying…' : 'Verify'}
+                  {busy ? 'ధృవీకరిస్తోంది…' : 'ధృవీకరించండి'}
                 </button>
               </>
             )}
             <button className="kyc-secondary-button" type="button" disabled={busy || sendingOtp[channel] || otpCooldowns[channel] > 0} onClick={() => sendOtp(channel)}>
-              {sendingOtp[channel] ? 'Sending…' : otpCooldowns[channel] > 0 ? `Resend in ${otpCooldowns[channel]}s` : otpSent[channel] ? 'Resend code' : 'Send code'}
+              {sendingOtp[channel] ? 'పంపిస్తోంది…' : otpCooldowns[channel] > 0 ? `${otpCooldowns[channel]} సెకన్లలో మళ్లీ పంపండి` : otpSent[channel] ? 'కోడ్ మళ్లీ పంపండి' : 'కోడ్ పంపండి'}
             </button>
           </div>
         )}
@@ -356,12 +521,12 @@ function BorrowerOnboardingPage() {
         <legend>{title}</legend>
         <div className="kyc-form-grid">
           {[
-            ['line1', 'Address line 1', true],
-            ['line2', 'Address line 2', false],
-            ['city', 'City / town', true],
-            ['state', 'State', true],
-            ['pincode', 'PIN code', true],
-            ['country', 'Country', true],
+            ['line1', 'చిరునామా వరుస 1', true],
+            ['line2', 'చిరునామా వరుస 2', false],
+            ['city', 'నగరం / పట్టణం', true],
+            ['state', 'రాష్ట్రం', true],
+            ['pincode', 'PIN కోడ్', true],
+            ['country', 'దేశం', true],
           ].map(([field, label, required]) => (
             <label className="kyc-field" key={`${section}-${field}`}>
               <span>{label}</span>
@@ -390,18 +555,30 @@ function BorrowerOnboardingPage() {
         {visibleDocuments.map(([type, label]) => {
           const document = documentsByType[type]
           return (
-            <label className={`kyc-upload-card${document ? ' is-uploaded' : ''}`} key={type}>
+            <article className={`kyc-upload-card${document ? ' is-uploaded' : ''}`} key={type}>
               <span className="kyc-upload-icon" aria-hidden="true">{document ? '✓' : '+'}</span>
               <strong>{label}</strong>
-              <span>{document ? `${document.status || 'Uploaded'} · ${Math.ceil(document.size / 1024)} KB` : 'JPG, PNG or PDF · max 5 MB'}</span>
-              <input
-                type="file"
-                accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                disabled={Boolean(uploading) || locked}
-                onChange={(event) => uploadDocument(type, event.target.files?.[0])}
-              />
-              {uploading === type && <small>Uploading securely…</small>}
-            </label>
+              <span>{document ? `${displayStatus(document.status || 'UPLOADED')} · ${Math.ceil(document.size / 1024)} KB` : 'JPG, PNG లేదా PDF · గరిష్ఠం 5 MB'}</span>
+              <div className="kyc-upload-actions">
+                <label className={`kyc-file-button${uploading || locked ? ' is-disabled' : ''}`}>
+                  ఫైల్ అప్‌లోడ్ చేయండి
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                    disabled={Boolean(uploading) || locked}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0]
+                      event.target.value = ''
+                      if (file) uploadDocument(type, file)
+                    }}
+                  />
+                </label>
+                <button type="button" className="kyc-camera-button" disabled={Boolean(uploading) || locked} onClick={() => openCamera(type)}>
+                  కెమెరా ఉపయోగించండి
+                </button>
+              </div>
+              {uploading === type && <small>సురక్షితంగా అప్‌లోడ్ అవుతోంది…</small>}
+            </article>
           )
         })}
       </div>
@@ -412,10 +589,10 @@ function BorrowerOnboardingPage() {
     if (step === 1) {
       return (
         <div className="kyc-step-content">
-          <p className="kyc-step-intro">Confirm the email address and mobile number registered to your {accountLabel} account. {demoOtpMode ? 'Request a code, then enter the demo OTP shown below.' : 'Verification codes expire in five minutes.'}</p>
-          {demoOtpMode && demoOtpCode && <div className="kyc-test-note" role="status">DEMO MODE — TESTING ONLY: Use OTP {demoOtpCode} for email and mobile verification. No SMS is sent in demo mode.</div>}
-          {renderOtp('email', 'Email address', user.email, contactVerification.emailVerified)}
-          {renderOtp('phone', 'Mobile number', user.phone, contactVerification.phoneVerified)}
+          <p className="kyc-step-intro">మీ {accountLabel} ఖాతాకు నమోదు చేసిన ఈమెయిల్ చిరునామా, మొబైల్ నంబర్‌ను నిర్ధారించండి. {demoOtpMode ? 'కోడ్ కోరుకుని, కింద చూపిన డెమో OTP నమోదు చేయండి.' : 'ధృవీకరణ కోడ్‌ల గడువు ఐదు నిమిషాల్లో ముగుస్తుంది.'}</p>
+          {demoOtpMode && demoOtpCode && <div className="kyc-test-note" role="status">డెమో మోడ్ — పరీక్ష కోసం మాత్రమే: ఈమెయిల్, మొబైల్ ధృవీకరణకు OTP {demoOtpCode} ఉపయోగించండి. డెమో మోడ్‌లో SMS పంపబడదు.</div>}
+          {renderOtp('email', 'ఈమెయిల్ చిరునామా', user.email, contactVerification.emailVerified)}
+          {renderOtp('phone', 'మొబైల్ నంబర్', user.phone, contactVerification.phoneVerified)}
         </div>
       )
     }
@@ -423,16 +600,16 @@ function BorrowerOnboardingPage() {
       return (
         <div className="kyc-step-content">
           <div className="kyc-form-grid">
-            <label className="kyc-field"><span>Date of birth</span><input type="date" required value={personal.dateOfBirth || ''} onChange={(event) => setPersonal({ ...personal, dateOfBirth: event.target.value })} /></label>
-            <label className="kyc-field"><span>Gender</span><select required value={personal.gender} onChange={(event) => setPersonal({ ...personal, gender: event.target.value })}><option value="">Choose</option><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="NON_BINARY">Non-binary</option><option value="PREFER_NOT_TO_SAY">Prefer not to say</option></select></label>
-            <label className="kyc-field"><span>Father / spouse name</span><input required maxLength={100} value={personal.fatherOrSpouseName || ''} onChange={(event) => setPersonal({ ...personal, fatherOrSpouseName: event.target.value })} /></label>
-            <label className="kyc-field"><span>Marital status</span><select required value={personal.maritalStatus} onChange={(event) => setPersonal({ ...personal, maritalStatus: event.target.value })}><option value="">Choose</option><option value="SINGLE">Single</option><option value="MARRIED">Married</option><option value="DIVORCED">Divorced</option><option value="WIDOWED">Widowed</option></select></label>
-            <label className="kyc-field"><span>Nationality</span><input required maxLength={60} value={personal.nationality || ''} onChange={(event) => setPersonal({ ...personal, nationality: event.target.value })} /></label>
-            <label className="kyc-field"><span>Years at current residence</span><input required type="number" min="0" max="100" step="0.5" value={personal.yearsAtResidence ?? ''} onChange={(event) => setPersonal({ ...personal, yearsAtResidence: event.target.value })} /></label>
+            <label className="kyc-field"><span>పుట్టిన తేదీ</span><input type="date" required value={personal.dateOfBirth || ''} onChange={(event) => setPersonal({ ...personal, dateOfBirth: event.target.value })} /></label>
+            <label className="kyc-field"><span>లింగం</span><select required value={personal.gender} onChange={(event) => setPersonal({ ...personal, gender: event.target.value })}><option value="">ఎంచుకోండి</option><option value="FEMALE">స్త్రీ</option><option value="MALE">పురుషుడు</option><option value="NON_BINARY">నాన్-బైనరీ</option><option value="PREFER_NOT_TO_SAY">చెప్పకూడదనుకుంటున్నాను</option></select></label>
+            <label className="kyc-field"><span>తండ్రి / జీవిత భాగస్వామి పేరు</span><input required maxLength={100} value={personal.fatherOrSpouseName || ''} onChange={(event) => setPersonal({ ...personal, fatherOrSpouseName: event.target.value })} /></label>
+            <label className="kyc-field"><span>వైవాహిక స్థితి</span><select required value={personal.maritalStatus} onChange={(event) => setPersonal({ ...personal, maritalStatus: event.target.value })}><option value="">ఎంచుకోండి</option><option value="SINGLE">అవివాహితులు</option><option value="MARRIED">వివాహితులు</option><option value="DIVORCED">విడాకులు పొందినవారు</option><option value="WIDOWED">వితంతువు / విధురుడు</option></select></label>
+            <label className="kyc-field"><span>జాతీయత</span><input required maxLength={60} value={personal.nationality || ''} onChange={(event) => setPersonal({ ...personal, nationality: event.target.value })} /></label>
+            <label className="kyc-field"><span>ప్రస్తుత నివాసంలో ఉన్న సంవత్సరాలు</span><input required type="number" min="0" max="100" step="0.5" value={personal.yearsAtResidence ?? ''} onChange={(event) => setPersonal({ ...personal, yearsAtResidence: event.target.value })} /></label>
           </div>
-          {renderAddress(personal.currentAddress || emptyAddress, 'currentAddress', 'Current address')}
-          <label className="kyc-check"><input type="checkbox" checked={Boolean(personal.permanentSameAsCurrent)} onChange={(event) => setPersonal({ ...personal, permanentSameAsCurrent: event.target.checked })} /><span>Permanent address is the same as current address</span></label>
-          {!personal.permanentSameAsCurrent && renderAddress(personal.permanentAddress || emptyAddress, 'permanentAddress', 'Permanent address')}
+          {renderAddress(personal.currentAddress || emptyAddress, 'currentAddress', 'ప్రస్తుత చిరునామా')}
+          <label className="kyc-check"><input type="checkbox" checked={Boolean(personal.permanentSameAsCurrent)} onChange={(event) => setPersonal({ ...personal, permanentSameAsCurrent: event.target.checked })} /><span>శాశ్వత చిరునామా ప్రస్తుత చిరునామానే</span></label>
+          {!personal.permanentSameAsCurrent && renderAddress(personal.permanentAddress || emptyAddress, 'permanentAddress', 'శాశ్వత చిరునామా')}
         </div>
       )
     }
@@ -440,14 +617,14 @@ function BorrowerOnboardingPage() {
       return (
         <div className="kyc-step-content">
           <div className="kyc-form-grid">
-            <label className="kyc-field"><span>PAN number</span><input autoComplete="off" maxLength={10} placeholder="ABCDE1234F" value={pan} onChange={(event) => setPan(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))} /></label>
-            <label className="kyc-field"><span>Aadhaar number</span><input autoComplete="off" inputMode="numeric" maxLength={12} placeholder="12 digits; stored as last four only" value={aadhaar} onChange={(event) => setAadhaar(event.target.value.replace(/\D/g, '').slice(0, 12))} /></label>
+            <label className="kyc-field"><span>PAN నంబర్</span><input autoComplete="off" maxLength={10} placeholder="ABCDE1234F" value={pan} onChange={(event) => setPan(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))} /></label>
+            <label className="kyc-field"><span>Aadhaar నంబర్</span><input autoComplete="off" inputMode="numeric" maxLength={12} placeholder="12 అంకెలు; చివరి నాలుగు మాత్రమే నిల్వ చేస్తాం" value={aadhaar} onChange={(event) => setAadhaar(event.target.value.replace(/\D/g, '').slice(0, 12))} /></label>
           </div>
-          {application?.identity?.panMasked && <p className="kyc-security-note">Saved PAN: <strong>{application.identity.panMasked}</strong>. The full value is encrypted and not displayed again.</p>}
-          {application?.identity?.aadhaarMasked && <p className="kyc-security-note">Saved Aadhaar: <strong>{application.identity.aadhaarMasked}</strong>. Only the last four digits are retained.</p>}
-          <h3 className="kyc-subheading">Required documents</h3>
+          {application?.identity?.panMasked && <p className="kyc-security-note">సేవ్ చేసిన PAN: <strong>{application.identity.panMasked}</strong>. పూర్తి విలువ ఎన్‌క్రిప్ట్ చేయబడింది; మళ్లీ చూపించబడదు.</p>}
+          {application?.identity?.aadhaarMasked && <p className="kyc-security-note">సేవ్ చేసిన Aadhaar: <strong>{application.identity.aadhaarMasked}</strong>. చివరి నాలుగు అంకెలు మాత్రమే నిల్వ ఉంటాయి.</p>}
+          <h3 className="kyc-subheading">అవసరమైన పత్రాలు</h3>
           {renderDocuments()}
-          <div className="kyc-test-note"><strong>TEST MODE:</strong> PAN/Aadhaar format checks use a mock sandbox adapter; final approval is performed by an administrator.</div>
+          <div className="kyc-test-note"><strong>పరీక్ష మోడ్:</strong> PAN/Aadhaar ఆకృతి తనిఖీలు నమూనా సాండ్‌బాక్స్ ద్వారా జరుగుతాయి; తుది ఆమోదం నిర్వాహకుడు ఇస్తారు.</div>
         </div>
       )
     }
@@ -455,58 +632,58 @@ function BorrowerOnboardingPage() {
       return (
         <div className="kyc-step-content">
           <div className="kyc-form-grid">
-            <label className="kyc-field"><span>Employment type</span><select required value={employment.type} onChange={(event) => setEmployment({ ...employment, type: event.target.value })}><option value="">Choose</option><option value="SALARIED">Salaried</option><option value="SELF_EMPLOYED">Self-employed</option><option value="BUSINESS">Business</option><option value="STUDENT">Student</option><option value="OTHER">Other</option></select></label>
-            <label className="kyc-field"><span>Employer / business name</span><input required maxLength={120} value={employment.employerName || ''} onChange={(event) => setEmployment({ ...employment, employerName: event.target.value })} /></label>
-            <label className="kyc-field"><span>Designation</span><input maxLength={100} value={employment.designation || ''} onChange={(event) => setEmployment({ ...employment, designation: event.target.value })} /></label>
-            <label className="kyc-field"><span>Work experience (years)</span><input required type="number" min="0" max="80" step="0.5" value={employment.experienceYears ?? ''} onChange={(event) => setEmployment({ ...employment, experienceYears: event.target.value })} /></label>
-            <label className="kyc-field"><span>Monthly income</span><input required type="number" min="1" step="0.01" value={employment.monthlyIncome ?? ''} onChange={(event) => setEmployment({ ...employment, monthlyIncome: event.target.value })} /></label>
-            <label className="kyc-field"><span>Other monthly income</span><input type="number" min="0" step="0.01" value={employment.otherMonthlyIncome ?? 0} onChange={(event) => setEmployment({ ...employment, otherMonthlyIncome: event.target.value })} /></label>
-            <label className="kyc-field"><span>Existing monthly EMIs / obligations</span><input type="number" min="0" step="0.01" value={employment.monthlyObligations ?? 0} onChange={(event) => setEmployment({ ...employment, monthlyObligations: event.target.value })} /></label>
-            <label className="kyc-field kyc-field-wide"><span>Work address</span><input required maxLength={300} value={employment.workAddress || ''} onChange={(event) => setEmployment({ ...employment, workAddress: event.target.value })} /></label>
+            <label className="kyc-field"><span>ఉద్యోగ రకం</span><select required value={employment.type} onChange={(event) => setEmployment({ ...employment, type: event.target.value })}><option value="">ఎంచుకోండి</option><option value="SALARIED">జీతభత్య ఉద్యోగి</option><option value="SELF_EMPLOYED">స్వయం ఉపాధి</option><option value="BUSINESS">వ్యాపారం</option><option value="STUDENT">విద్యార్థి</option><option value="OTHER">ఇతర</option></select></label>
+            <label className="kyc-field"><span>యజమాని / వ్యాపారం పేరు</span><input required maxLength={120} value={employment.employerName || ''} onChange={(event) => setEmployment({ ...employment, employerName: event.target.value })} /></label>
+            <label className="kyc-field"><span>హోదా</span><input maxLength={100} value={employment.designation || ''} onChange={(event) => setEmployment({ ...employment, designation: event.target.value })} /></label>
+            <label className="kyc-field"><span>పని అనుభవం (సంవత్సరాలు)</span><input required type="number" min="0" max="80" step="0.5" value={employment.experienceYears ?? ''} onChange={(event) => setEmployment({ ...employment, experienceYears: event.target.value })} /></label>
+            <label className="kyc-field"><span>నెలవారీ ఆదాయం</span><input required type="number" min="1" step="0.01" value={employment.monthlyIncome ?? ''} onChange={(event) => setEmployment({ ...employment, monthlyIncome: event.target.value })} /></label>
+            <label className="kyc-field"><span>ఇతర నెలవారీ ఆదాయం</span><input type="number" min="0" step="0.01" value={employment.otherMonthlyIncome ?? 0} onChange={(event) => setEmployment({ ...employment, otherMonthlyIncome: event.target.value })} /></label>
+            <label className="kyc-field"><span>ప్రస్తుత నెలవారీ EMIలు / బాధ్యతలు</span><input type="number" min="0" step="0.01" value={employment.monthlyObligations ?? 0} onChange={(event) => setEmployment({ ...employment, monthlyObligations: event.target.value })} /></label>
+            <label className="kyc-field kyc-field-wide"><span>పని చిరునామా</span><input required maxLength={300} value={employment.workAddress || ''} onChange={(event) => setEmployment({ ...employment, workAddress: event.target.value })} /></label>
           </div>
-          <div className="kyc-dti-card"><span>Debt-to-income ratio</span><strong>{debtRatio === null ? 'Enter income to calculate' : `${debtRatio}%`}</strong><small>Existing monthly obligations ÷ total monthly income</small></div>
-          <p className="kyc-step-intro">Upload salary slips, bank statement, ITR, or business proof in the Identity documents step under Income proof.</p>
+          <div className="kyc-dti-card"><span>ఆదాయం-బాధ్యతల నిష్పత్తి</span><strong>{debtRatio === null ? 'లెక్కించడానికి ఆదాయాన్ని నమోదు చేయండి' : `${debtRatio}%`}</strong><small>ప్రస్తుత నెలవారీ బాధ్యతలు ÷ మొత్తం నెలవారీ ఆదాయం</small></div>
+          <p className="kyc-step-intro">జీతపు స్లిప్‌లు, బ్యాంక్ స్టేట్‌మెంట్, ITR లేదా వ్యాపార రుజువును గుర్తింపు పత్రాల దశలో ఆదాయ రుజువు కింద అప్‌లోడ్ చేయండి.</p>
         </div>
       )
     }
     if (step === 5) {
       return (
         <div className="kyc-step-content">
-          {application?.bank?.accountNumberMasked && <p className="kyc-security-note">Saved account: <strong>{application.bank.accountNumberMasked}</strong>. Enter a new account number only if you want to replace it.</p>}
+          {application?.bank?.accountNumberMasked && <p className="kyc-security-note">సేవ్ చేసిన ఖాతా: <strong>{application.bank.accountNumberMasked}</strong>. మార్చాలనుకుంటే మాత్రమే కొత్త ఖాతా నంబర్ నమోదు చేయండి.</p>}
           <div className="kyc-form-grid">
-            <label className="kyc-field"><span>Account holder name</span><input required maxLength={100} value={bank.accountHolderName} onChange={(event) => setBank({ ...bank, accountHolderName: event.target.value })} /></label>
-            <label className="kyc-field"><span>Bank name</span><input required maxLength={100} value={bank.bankName} onChange={(event) => setBank({ ...bank, bankName: event.target.value })} /></label>
-            <label className="kyc-field"><span>Account number</span><input autoComplete="off" inputMode="numeric" maxLength={20} value={bank.accountNumber} onChange={(event) => setBank({ ...bank, accountNumber: event.target.value.replace(/\D/g, '').slice(0, 20) })} /></label>
-            <label className="kyc-field"><span>Confirm account number</span><input autoComplete="off" inputMode="numeric" maxLength={20} value={bank.confirmAccountNumber} onChange={(event) => setBank({ ...bank, confirmAccountNumber: event.target.value.replace(/\D/g, '').slice(0, 20) })} /></label>
-            <label className="kyc-field"><span>IFSC code</span><input maxLength={11} autoCapitalize="characters" value={bank.ifsc} onChange={(event) => setBank({ ...bank, ifsc: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11) })} /></label>
-            <button className="kyc-secondary-button kyc-ifsc-button" type="button" disabled={ifscBusy || bank.ifsc.length !== 11} onClick={lookupIfsc}>{ifscBusy ? 'Looking up…' : 'Find bank & branch'}</button>
-            <label className="kyc-field kyc-field-wide"><span>Branch name</span><input maxLength={120} value={bank.branchName} onChange={(event) => setBank({ ...bank, branchName: event.target.value })} /></label>
+            <label className="kyc-field"><span>ఖాతాదారుడి పేరు</span><input required maxLength={100} value={bank.accountHolderName} onChange={(event) => setBank({ ...bank, accountHolderName: event.target.value })} /></label>
+            <label className="kyc-field"><span>బ్యాంక్ పేరు</span><input required maxLength={100} value={bank.bankName} onChange={(event) => setBank({ ...bank, bankName: event.target.value })} /></label>
+            <label className="kyc-field"><span>ఖాతా నంబర్</span><input autoComplete="off" inputMode="numeric" maxLength={20} value={bank.accountNumber} onChange={(event) => setBank({ ...bank, accountNumber: event.target.value.replace(/\D/g, '').slice(0, 20) })} /></label>
+            <label className="kyc-field"><span>ఖాతా నంబర్‌ను నిర్ధారించండి</span><input autoComplete="off" inputMode="numeric" maxLength={20} value={bank.confirmAccountNumber} onChange={(event) => setBank({ ...bank, confirmAccountNumber: event.target.value.replace(/\D/g, '').slice(0, 20) })} /></label>
+            <label className="kyc-field"><span>IFSC కోడ్</span><input maxLength={11} autoCapitalize="characters" value={bank.ifsc} onChange={(event) => setBank({ ...bank, ifsc: event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11) })} /></label>
+            <button className="kyc-secondary-button kyc-ifsc-button" type="button" disabled={ifscBusy || bank.ifsc.length !== 11} onClick={lookupIfsc}>{ifscBusy ? 'వెతుకుతోంది…' : 'బ్యాంక్ & శాఖ కనుగొనండి'}</button>
+            <label className="kyc-field kyc-field-wide"><span>శాఖ పేరు</span><input maxLength={120} value={bank.branchName} onChange={(event) => setBank({ ...bank, branchName: event.target.value })} /></label>
           </div>
           {ifscMessage && <p className="kyc-security-note" role="status">{ifscMessage}</p>}
-          <p className="kyc-step-intro">Upload your cancelled cheque or passbook in the Identity documents step. Account number is encrypted at rest; only its masked form is returned.</p>
+          <p className="kyc-step-intro">మీ రద్దు చేసిన చెక్కు లేదా పాస్‌బుక్‌ను గుర్తింపు పత్రాల దశలో అప్‌లోడ్ చేయండి. ఖాతా నంబర్ నిల్వ సమయంలో ఎన్‌క్రిప్ట్ చేయబడుతుంది; దాని మాస్క్ చేసిన రూపమే తిరిగి చూపబడుతుంది.</p>
         </div>
       )
     }
     if (step === 6) {
       return (
         <div className="kyc-step-content">
-          <h3 className="kyc-subheading">Two references</h3>
+          <h3 className="kyc-subheading">రెండు సూచనలు</h3>
           {references.map((reference, index) => (
             <fieldset className="kyc-fieldset" key={`reference-${index}`}>
-              <legend>Reference {index + 1}</legend>
+              <legend>సూచన {index + 1}</legend>
               <div className="kyc-form-grid">
-                <label className="kyc-field"><span>Name</span><input required value={reference.name} onChange={(event) => setReferences((current) => current.map((item, position) => position === index ? { ...item, name: event.target.value } : item))} /></label>
-                <label className="kyc-field"><span>Relationship</span><input required value={reference.relationship} onChange={(event) => setReferences((current) => current.map((item, position) => position === index ? { ...item, relationship: event.target.value } : item))} /></label>
-                <label className="kyc-field"><span>Phone number</span><input required inputMode="numeric" maxLength={10} value={reference.phone} onChange={(event) => setReferences((current) => current.map((item, position) => position === index ? { ...item, phone: event.target.value.replace(/\D/g, '').slice(0, 10) } : item))} /></label>
+                <label className="kyc-field"><span>పేరు</span><input required value={reference.name} onChange={(event) => setReferences((current) => current.map((item, position) => position === index ? { ...item, name: event.target.value } : item))} /></label>
+                <label className="kyc-field"><span>సంబంధం</span><input required value={reference.relationship} onChange={(event) => setReferences((current) => current.map((item, position) => position === index ? { ...item, relationship: event.target.value } : item))} /></label>
+                <label className="kyc-field"><span>ఫోన్ నంబర్</span><input required inputMode="numeric" maxLength={10} value={reference.phone} onChange={(event) => setReferences((current) => current.map((item, position) => position === index ? { ...item, phone: event.target.value.replace(/\D/g, '').slice(0, 10) } : item))} /></label>
               </div>
             </fieldset>
           ))}
           <div className="kyc-declarations">
             {[
-              ['informationAccurate', 'I confirm the information provided is true and complete.'],
-              ['creditCheckConsent', 'I consent to a credit and repayment-history check.'],
-              ['termsAccepted', 'I accept the PeerLend terms of service.'],
-              ['privacyAccepted', 'I accept the privacy policy and document handling notice.'],
+              ['informationAccurate', 'నేను అందించిన సమాచారం నిజమైనది, పూర్తయినదని ధృవీకరిస్తున్నాను.'],
+              ['creditCheckConsent', 'క్రెడిట్, తిరిగి చెల్లింపు చరిత్ర తనిఖీకి సమ్మతిస్తున్నాను.'],
+              ['termsAccepted', 'PeerLend సేవా నిబంధనలను అంగీకరిస్తున్నాను.'],
+              ['privacyAccepted', 'గోప్యతా విధానం, పత్రాల నిర్వహణ నోటీసును అంగీకరిస్తున్నాను.'],
             ].map(([field, label]) => <label className="kyc-check" key={field}><input type="checkbox" checked={Boolean(declarations[field])} onChange={(event) => setDeclarations({ ...declarations, [field]: event.target.checked })} /><span>{label}</span></label>)}
           </div>
         </div>
@@ -514,89 +691,114 @@ function BorrowerOnboardingPage() {
     }
     return (
       <div className="kyc-step-content kyc-review-summary">
-        <p>Review your saved information. Sensitive identifiers are shown only in masked form.</p>
-        <section><div><h3>Contact verification</h3><button type="button" onClick={() => setStep(1)}>Edit</button></div><p>{user.name} · {contactVerification.emailVerified ? 'Email verified' : 'Email not verified'} · {contactVerification.phoneVerified ? 'Mobile verified' : 'Mobile not verified'}</p></section>
-        <section><div><h3>Personal details</h3><button type="button" onClick={() => setStep(2)}>Edit</button></div><p>{personal.dateOfBirth || 'Date of birth not saved'} · {personal.currentAddress?.city}, {personal.currentAddress?.state}</p></section>
-        <section><div><h3>Identity & documents</h3><button type="button" onClick={() => setStep(3)}>Edit</button></div><p>{application?.identity?.panMasked || 'PAN pending'} · {application?.identity?.aadhaarMasked || 'Aadhaar pending'} · {documents.length} documents uploaded</p></section>
-        <section><div><h3>Employment & income</h3><button type="button" onClick={() => setStep(4)}>Edit</button></div><p>{employment.type || 'Employment type pending'} · Monthly income {employment.monthlyIncome || '—'} · DTI {debtRatio === null ? '—' : `${debtRatio}%`}</p></section>
-        <section><div><h3>Bank details</h3><button type="button" onClick={() => setStep(5)}>Edit</button></div><p>{bank.bankName || 'Bank pending'} · {bank.ifsc || 'IFSC pending'} · {application?.bank?.accountNumberMasked || 'Account pending'}</p></section>
-        <section><div><h3>References & declaration</h3><button type="button" onClick={() => setStep(6)}>Edit</button></div><p>{references.length} references · Consent {application?.declarations?.declaredAt ? 'recorded' : 'pending'}</p></section>
-        <p className="kyc-test-note"><strong>TEST MODE:</strong> Sandbox identity format checks do not replace a real PAN/Aadhaar verification provider.</p>
+        <p>మీరు సేవ్ చేసిన సమాచారాన్ని సమీక్షించండి. సున్నితమైన గుర్తింపు వివరాలు మాస్క్ చేసిన రూపంలో మాత్రమే చూపబడతాయి.</p>
+        <section><div><h3>సంప్రదింపు ధృవీకరణ</h3><button type="button" onClick={() => changeStep(1)}>సవరించండి</button></div><p>{user.name} · {contactVerification.emailVerified ? 'ఈమెయిల్ ధృవీకరించబడింది' : 'ఈమెయిల్ ధృవీకరించలేదు'} · {contactVerification.phoneVerified ? 'మొబైల్ ధృవీకరించబడింది' : 'మొబైల్ ధృవీకరించలేదు'}</p></section>
+        <section><div><h3>వ్యక్తిగత వివరాలు</h3><button type="button" onClick={() => changeStep(2)}>సవరించండి</button></div><p>{personal.dateOfBirth || 'పుట్టిన తేదీ సేవ్ చేయలేదు'} · {personal.currentAddress?.city}, {personal.currentAddress?.state}</p></section>
+        <section><div><h3>గుర్తింపు & పత్రాలు</h3><button type="button" onClick={() => changeStep(3)}>సవరించండి</button></div><p>{application?.identity?.panMasked || 'PAN పెండింగ్‌లో ఉంది'} · {application?.identity?.aadhaarMasked || 'Aadhaar పెండింగ్‌లో ఉంది'} · {documents.length} పత్రాలు అప్‌లోడ్ చేయబడ్డాయి</p></section>
+        <section><div><h3>ఉద్యోగం & ఆదాయం</h3><button type="button" onClick={() => changeStep(4)}>సవరించండి</button></div><p>{employment.type || 'ఉద్యోగ రకం పెండింగ్‌లో ఉంది'} · నెలవారీ ఆదాయం {employment.monthlyIncome || '—'} · DTI {debtRatio === null ? '—' : `${debtRatio}%`}</p></section>
+        <section><div><h3>బ్యాంక్ వివరాలు</h3><button type="button" onClick={() => changeStep(5)}>సవరించండి</button></div><p>{bank.bankName || 'బ్యాంక్ పెండింగ్‌లో ఉంది'} · {bank.ifsc || 'IFSC పెండింగ్‌లో ఉంది'} · {application?.bank?.accountNumberMasked || 'ఖాతా పెండింగ్‌లో ఉంది'}</p></section>
+        <section><div><h3>సూచనలు & ప్రకటన</h3><button type="button" onClick={() => changeStep(6)}>సవరించండి</button></div><p>{references.length} సూచనలు · సమ్మతి {application?.declarations?.declaredAt ? 'నమోదైంది' : 'పెండింగ్‌లో ఉంది'}</p></section>
+        <p className="kyc-test-note"><strong>పరీక్ష మోడ్:</strong> సాండ్‌బాక్స్ గుర్తింపు ఆకృతి తనిఖీలు నిజమైన PAN/Aadhaar ధృవీకరణ సేవకు ప్రత్యామ్నాయం కావు.</p>
       </div>
     )
   }
 
-  if (loading) return <main className="kyc-loading">Loading your saved KYC draft…</main>
+  if (loading) return <main className="kyc-loading">మీరు సేవ్ చేసిన KYC ముసాయిదా లోడ్ అవుతోంది…</main>
 
   return (
     <main className="kyc-onboarding-page">
       <header className="kyc-topbar">
         <Logo home />
-        <nav aria-label="Account navigation"><Link to={workspaceHome}>Dashboard</Link><NotificationBell /></nav>
+        <nav aria-label="ఖాతా నావిగేషన్"><Link to={workspaceHome}>డాష్‌బోర్డ్</Link><NotificationBell /></nav>
       </header>
       <div className="kyc-shell">
-        <Link className="kyc-back" to={workspaceHome}>← Back to dashboard</Link>
+        <Link className="kyc-back" to={workspaceHome}>← డాష్‌బోర్డ్‌కు తిరిగి వెళ్లండి</Link>
         <div className="kyc-heading">
-          <p className="kyc-eyebrow">{isLender ? 'Lender onboarding' : 'Borrower onboarding'}</p>
-          <h1>{isLender ? 'Lender identity & KYC application' : 'Identity & KYC application'}</h1>
-          <p>{isLender ? 'Complete each step to verify your lender account. Your progress is saved securely as you continue.' : 'Complete each step once before applying for your first loan. Your progress is saved securely as you continue.'}</p>
+          <p className="kyc-eyebrow">{isLender ? 'రుణదాత నమోదు' : 'రుణగ్రహీత నమోదు'}</p>
+          <h1>{isLender ? 'రుణదాత గుర్తింపు & KYC దరఖాస్తు' : 'గుర్తింపు & KYC దరఖాస్తు'}</h1>
+          <p>{isLender ? 'మీ రుణదాత ఖాతాను ధృవీకరించడానికి ప్రతి దశను పూర్తి చేయండి. కొనసాగుతున్నప్పుడు మీ పురోగతి సురక్షితంగా సేవ్ అవుతుంది.' : 'మొదటి రుణానికి దరఖాస్తు చేసే ముందు ప్రతి దశను ఒకసారి పూర్తి చేయండి. కొనసాగుతున్నప్పుడు మీ పురోగతి సురక్షితంగా సేవ్ అవుతుంది.'}</p>
         </div>
-        {application?.reviewReason && <div className="kyc-review-reason"><strong>Review note:</strong> {application.reviewReason}{application.requiredFixes?.length > 0 && <ul>{application.requiredFixes.map((item) => <li key={item}>{item.replace(/^DOC:/, '').replace(/^SECTION:/, '').replaceAll('_', ' ')}</li>)}</ul>}</div>}
+        {application?.reviewReason && <div className="kyc-review-reason"><strong>సమీక్ష గమనిక:</strong> {application.reviewReason}{application.requiredFixes?.length > 0 && <ul>{application.requiredFixes.map((item) => <li key={item}>{displayCorrectionFix(item)}</li>)}</ul>}</div>}
         {error && <AuthMessage>{error}</AuthMessage>}
         {notice && <AuthMessage type="notice">{notice}</AuthMessage>}
         {locked ? (
           <section className="kyc-locked-card">
-            <strong>KYC status: {application.status.replaceAll('_', ' ')}</strong>
-            <p>{application.status === 'VERIFIED' ? 'Your identity has been verified. You can now submit a loan application.' : 'Your application is locked while the administrator reviews it.'}</p>
-            <Link className="kyc-primary-button" to={application.status === 'VERIFIED' ? '/loans/new' : '/borrower/dashboard'}>{application.status === 'VERIFIED' ? 'Continue to loan application' : 'Return to dashboard'}</Link>
+            <strong>KYC స్థితి: {displayStatus(application.status)}</strong>
+            <p>{application.status === 'VERIFIED' ? 'మీ గుర్తింపు ధృవీకరించబడింది. ఇప్పుడు రుణ దరఖాస్తు సమర్పించవచ్చు.' : 'నిర్వాహకుడు సమీక్షిస్తున్నందున మీ దరఖాస్తు లాక్ చేయబడింది.'}</p>
+            <Link className="kyc-primary-button" to={application.status === 'VERIFIED' ? '/loans/new' : '/borrower/dashboard'}>{application.status === 'VERIFIED' ? 'రుణ దరఖాస్తుకు కొనసాగించండి' : 'డాష్‌బోర్డ్‌కు తిరిగి వెళ్లండి'}</Link>
           </section>
         ) : correctionMode ? (
           <section className="kyc-card kyc-correction-card">
             <div className="kyc-step-title">
-              <h2>Update only the returned sections</h2>
-              <p>Save the requested changes, then submit them for KYC review before resubmitting your loan request.</p>
+              <h2>తిరిగి పంపిన విభాగాలను మాత్రమే నవీకరించండి</h2>
+              <p>కోరిన మార్పులను సేవ్ చేసి, రుణ అభ్యర్థనను మళ్లీ సమర్పించే ముందు KYC సమీక్షకు పంపండి.</p>
             </div>
-            <div className="kyc-correction-tabs" aria-label="Sections needing correction">
+            <div className="kyc-correction-tabs" aria-label="దిద్దుబాటు అవసరమైన విభాగాలు">
               {correctionSteps.map((correctionStep) => (
-                <button type="button" className={step === correctionStep ? 'is-current' : ''} key={correctionStep} onClick={() => setStep(correctionStep)}>
+                <button type="button" className={step === correctionStep ? 'is-current' : ''} key={correctionStep} onClick={() => changeStep(correctionStep)}>
                   {stepNames[correctionStep - 1]}
                 </button>
               ))}
             </div>
             {step === 3 && !correctionFixes.includes('SECTION:IDENTITY') ? (
               <div className="kyc-step-content">
-                <p className="kyc-step-intro">Replace only the documents selected by the reviewer.</p>
+                <p className="kyc-step-intro">సమీక్షకుడు ఎంచుకున్న పత్రాలను మాత్రమే మార్చండి.</p>
                 {renderDocuments()}
               </div>
             ) : step === 2 ? (
               <div className="kyc-step-content">
-                {renderAddress(personal.currentAddress || emptyAddress, 'currentAddress', 'Current address')}
-                <label className="kyc-check"><input type="checkbox" checked={Boolean(personal.permanentSameAsCurrent)} onChange={(event) => setPersonal({ ...personal, permanentSameAsCurrent: event.target.checked })} /><span>Permanent address is the same as current address</span></label>
-                {!personal.permanentSameAsCurrent && renderAddress(personal.permanentAddress || emptyAddress, 'permanentAddress', 'Permanent address')}
+                {renderAddress(personal.currentAddress || emptyAddress, 'currentAddress', 'ప్రస్తుత చిరునామా')}
+                <label className="kyc-check"><input type="checkbox" checked={Boolean(personal.permanentSameAsCurrent)} onChange={(event) => setPersonal({ ...personal, permanentSameAsCurrent: event.target.checked })} /><span>శాశ్వత చిరునామా ప్రస్తుత చిరునామానే</span></label>
+                {!personal.permanentSameAsCurrent && renderAddress(personal.permanentAddress || emptyAddress, 'permanentAddress', 'శాశ్వత చిరునామా')}
               </div>
             ) : renderStep()}
             <div className="kyc-actions">
-              <button type="button" className="kyc-secondary-button" disabled={busy || Boolean(uploading)} onClick={saveAndExit}>Save & continue later</button>
-              <button type="button" className="kyc-primary-button" disabled={busy || Boolean(uploading)} onClick={submitApplication}>{busy ? 'Submitting…' : 'Submit corrected KYC'}</button>
+              <button type="button" className="kyc-secondary-button" disabled={busy || Boolean(uploading)} onClick={saveAndExit}>సేవ్ చేసి తర్వాత కొనసాగించండి</button>
+              <button type="button" className="kyc-primary-button" disabled={busy || Boolean(uploading)} onClick={submitApplication}>{busy ? 'సమర్పిస్తోంది…' : 'సవరించిన KYC సమర్పించండి'}</button>
             </div>
           </section>
         ) : (
           <section className="kyc-card">
-            <div className="kyc-progress-heading"><span>Step {step} of 7</span><strong>{stepNames[step - 1]}</strong></div>
-            <div className="kyc-progress-track" role="progressbar" aria-label="KYC application progress" aria-valuenow={step} aria-valuemin="1" aria-valuemax="7"><span style={{ width: `${(step / 7) * 100}%` }} /></div>
-            <div className="kyc-step-indicators">{stepNames.map((name, index) => <button type="button" key={name} className={index + 1 === step ? 'is-current' : index + 1 < step ? 'is-complete' : ''} onClick={() => index + 1 < step && setStep(index + 1)} aria-label={`Step ${index + 1}: ${name}`}>{index + 1}</button>)}</div>
-            <div className="kyc-step-title"><h2>{stepNames[step - 1]}</h2><p>{step === 1 ? 'Contact verification' : `Step ${step} information`}</p></div>
+            <div className="kyc-progress-heading"><span>దశ {step} / 7</span><strong>{stepNames[step - 1]}</strong></div>
+            <div className="kyc-progress-track" role="progressbar" aria-label="KYC దరఖాస్తు పురోగతి" aria-valuenow={step} aria-valuemin="1" aria-valuemax="7"><span style={{ width: `${(step / 7) * 100}%` }} /></div>
+            <div className="kyc-step-indicators">{stepNames.map((name, index) => <button type="button" key={name} className={index + 1 === step ? 'is-current' : index + 1 < step ? 'is-complete' : ''} onClick={() => index + 1 < step && changeStep(index + 1)} aria-label={`దశ ${index + 1}: ${name}`}>{index + 1}</button>)}</div>
+            <div className="kyc-step-title"><h2>{stepNames[step - 1]}</h2><p>{step === 1 ? 'సంప్రదింపు ధృవీకరణ' : `దశ ${step} వివరాలు`}</p></div>
             {renderStep()}
             <div className="kyc-actions">
-              <button type="button" className="kyc-secondary-button" disabled={step === 1 || busy} onClick={() => setStep((current) => Math.max(1, current - 1))}>Back</button>
-              <button type="button" className="kyc-secondary-button kyc-save-button" disabled={busy} onClick={saveAndExit}>{busy ? 'Saving…' : 'Save & continue later'}</button>
+              <button type="button" className="kyc-secondary-button" disabled={step === 1 || busy} onClick={() => changeStep((current) => Math.max(1, current - 1))}>వెనుకకు</button>
+              <button type="button" className="kyc-secondary-button kyc-save-button" disabled={busy} onClick={saveAndExit}>{busy ? 'సేవ్ అవుతోంది…' : 'సేవ్ చేసి తర్వాత కొనసాగించండి'}</button>
               {step < 7
-                ? <button type="button" className="kyc-primary-button" disabled={busy || Boolean(uploading) || (step === 1 && (!contactVerification.emailVerified || !contactVerification.phoneVerified))} onClick={continueStep}>{busy ? 'Saving…' : 'Continue'} <span aria-hidden="true">→</span></button>
-                : <button type="button" className="kyc-primary-button" disabled={busy} onClick={submitApplication}>{busy ? 'Submitting…' : 'Submit KYC for review'}</button>}
+                ? <button type="button" className="kyc-primary-button" disabled={busy || Boolean(uploading) || (step === 1 && (!contactVerification.emailVerified || !contactVerification.phoneVerified))} onClick={continueStep}>{busy ? 'సేవ్ అవుతోంది…' : 'కొనసాగించండి'} <span aria-hidden="true">→</span></button>
+                : <button type="button" className="kyc-primary-button" disabled={busy} onClick={submitApplication}>{busy ? 'సమర్పిస్తోంది…' : 'KYC సమీక్షకు సమర్పించండి'}</button>}
             </div>
           </section>
         )}
       </div>
+      {cameraType && (
+        <div className="kyc-camera-backdrop">
+          <section className="kyc-camera-dialog" role="dialog" aria-modal="true" aria-labelledby="kyc-camera-title" aria-describedby="kyc-camera-description">
+            <div className="kyc-camera-heading">
+              <div>
+                <h2 id="kyc-camera-title">{documentTypes.find(([type]) => type === cameraType)?.[1] || 'పత్రం'} ఫోటో తీయండి</h2>
+                <p id="kyc-camera-description">స్పష్టమైన ఫోటో తీయడానికి కెమెరా అనుమతి ఇవ్వండి. తీసిన చిత్రం మీ ప్రైవేట్ KYC దరఖాస్తుకు అప్‌లోడ్ అవుతుంది.</p>
+              </div>
+              <button type="button" className="kyc-camera-close" onClick={closeCamera} aria-label="కెమెరా మూసివేయండి">×</button>
+            </div>
+            {cameraError && <p className="kyc-camera-error" role="alert">{cameraError}</p>}
+            <div className="kyc-camera-preview">
+              {cameraStream
+                ? <video ref={videoRef} autoPlay muted playsInline aria-label="లైవ్ కెమెరా ప్రివ్యూ" />
+                : <p>{cameraBusy ? 'కెమెరా అనుమతి కోసం వేచి ఉంది…' : 'కెమెరా ప్రివ్యూ అందుబాటులో లేదు. ఈ విండోను మూసి ఫైల్ అప్‌లోడ్ చేయవచ్చు.'}</p>}
+            </div>
+            <div className="kyc-camera-actions">
+              <button type="button" className="kyc-primary-button" disabled={!cameraStream || cameraBusy || Boolean(uploading)} onClick={capturePhoto}>
+                {cameraBusy ? 'సిద్ధం చేస్తోంది…' : 'ఫోటో తీసి అప్‌లోడ్ చేయండి'}
+              </button>
+              <button type="button" className="kyc-secondary-button" onClick={closeCamera}>రద్దు చేయండి</button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }

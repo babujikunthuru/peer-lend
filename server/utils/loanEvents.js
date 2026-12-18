@@ -120,6 +120,15 @@ export async function emitLoanCreated(io, loan, borrowerId) {
   }, loan._id)
 }
 
+export function emitAdminActivity(io, { type, targetType, targetId, createdAt = new Date() }) {
+  io?.to('role:admin').emit('adminActivity', {
+    type,
+    targetType,
+    targetId: String(targetId),
+    createdAt,
+  })
+}
+
 export async function emitLoanApproved(io, loan) {
   const borrowerId = loan.borrower?._id?.toString() ?? loan.borrower?.toString()
   if (!borrowerId) return

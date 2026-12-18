@@ -16,7 +16,7 @@ function createMonthlySeries(monthlyValues, count, referenceDate = new Date()) {
     const year = monthDate.getFullYear()
     const month = monthDate.getMonth() + 1
     return {
-      label: monthDate.toLocaleString(undefined, { month: 'short' }),
+      label: monthDate.toLocaleString('te-IN', { month: 'short' }),
       key: `${year}-${month}`,
       value: valuesByMonth.get(`${year}-${month}`) || 0,
     }

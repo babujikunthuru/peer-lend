@@ -27,10 +27,10 @@ function chartGrid() {
   })
 }
 
-function LineChart({ data = [], valueFormatter = (value) => String(value), ariaLabel = 'Monthly values' }) {
+function LineChart({ data = [], valueFormatter = (value) => String(value), ariaLabel = 'నెలవారీ విలువలు' }) {
   const points = chartPoints(data)
 
-  if (!points.length) return <p className="ui-chart-empty">No chart data is available.</p>
+  if (!points.length) return <p className="ui-chart-empty">చార్ట్ సమాచారం అందుబాటులో లేదు.</p>
 
   const baseline = chartHeight - chartPadding.bottom
   const linePath = points.map(({ x, y }, index) => `${index ? 'L' : 'M'} ${x} ${y}`).join(' ')
@@ -60,8 +60,8 @@ function LineChart({ data = [], valueFormatter = (value) => String(value), ariaL
 
 function DonutChart({
   data = [],
-  totalLabel = 'loans',
-  ariaLabel = 'Risk grade distribution',
+  totalLabel = 'రుణాలు',
+  ariaLabel = 'ప్రమాద స్థాయి విభజన',
   valueFormatter = (value) => String(value),
 }) {
   const total = data.reduce((sum, item) => {
@@ -105,7 +105,7 @@ function DonutChart({
           <text className="ui-donut-label" x="60" y="74" textAnchor="middle">{totalLabel}</text>
         </svg>
       </figure>
-      <ul className="ui-donut-legend" aria-label="Risk grade counts">
+      <ul className="ui-donut-legend" aria-label="ప్రమాద స్థాయి సంఖ్యలు">
         {data.map((item) => (
           <li key={item.label}>
             <span className={`ui-donut-key ui-donut-key--${String(item.label).toLowerCase()}`} aria-hidden="true" />
@@ -118,10 +118,10 @@ function DonutChart({
   )
 }
 
-function BarChart({ data = [], valueFormatter = (value) => String(value), ariaLabel = 'Recent monthly values' }) {
+function BarChart({ data = [], valueFormatter = (value) => String(value), ariaLabel = 'ఇటీవలి నెలవారీ విలువలు' }) {
   const points = chartPoints(data)
 
-  if (!points.length) return <p className="ui-chart-empty">No chart data is available.</p>
+  if (!points.length) return <p className="ui-chart-empty">చార్ట్ సమాచారం అందుబాటులో లేదు.</p>
 
   const plotWidth = chartWidth - chartPadding.left - chartPadding.right
   const step = plotWidth / points.length

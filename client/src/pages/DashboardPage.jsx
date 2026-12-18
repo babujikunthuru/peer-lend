@@ -18,51 +18,74 @@ import createMonthlySeries from '../utils/monthlyChartData.js'
 import './LenderDashboard.css'
 
 const formatMoney = formatINR
+const statusLabels = {
+  ACTIVE: 'క్రియాశీలం',
+  APPROVED: 'ఆమోదించబడింది',
+  COMPLETED: 'పూర్తయింది',
+  FAILED: 'విఫలమైంది',
+  FUNDED: 'నిధులు అందించబడ్డాయి',
+  OVERDUE: 'గడువు దాటింది',
+  PENDING: 'పెండింగ్‌లో ఉంది',
+  REJECTED: 'తిరస్కరించబడింది',
+  unknown: 'తెలియదు',
+}
+const transactionTypeLabels = {
+  FUNDING: 'నిధుల పంపిణీ',
+  DISBURSEMENT: 'రుణ పంపిణీ',
+  REPAYMENT: 'తిరిగి చెల్లింపు',
+  REPAYMENT_RECEIVED: 'అందిన తిరిగి చెల్లింపు',
+  INTEREST: 'వడ్డీ',
+  DEPOSIT: 'డిపాజిట్',
+  WITHDRAWAL: 'విత్‌డ్రాయల్',
+  REFUND: 'రీఫండ్',
+  PLATFORM_FEE: 'ప్లాట్‌ఫారమ్ ఫీజు',
+}
+const statusLabel = (value) => statusLabels[value] || value
 
 const transactionColumns = [
-  { key: 'date', header: 'Date', render: (transaction) => new Date(transaction.createdAt).toLocaleDateString() },
+  { key: 'date', header: 'తేదీ', render: (transaction) => new Date(transaction.createdAt).toLocaleDateString('te-IN') },
   {
     key: 'description',
-    header: 'Description',
-    render: (transaction) => `${transaction.type.replaceAll('_', ' ').toLowerCase()} · ${transaction.loan?.purpose || 'Account activity'}`,
+    header: 'వివరణ',
+    render: (transaction) => `${transactionTypeLabels[transaction.type] || 'ఇతర లావాదేవీ'} · ${transaction.loan?.purpose || 'ఖాతా కార్యకలాపం'}`,
   },
-  { key: 'amount', header: 'Amount', render: (transaction) => formatMoney(transaction.amount) },
-  { key: 'status', header: 'Status', render: (transaction) => <Badge value={transaction.status} /> },
+  { key: 'amount', header: 'మొత్తం', render: (transaction) => formatMoney(transaction.amount) },
+  { key: 'status', header: 'స్థితి', render: (transaction) => <Badge value={transaction.status} /> },
 ]
 
 const investmentColumns = [
   {
     key: 'loan',
-    header: 'Loan',
+    header: 'రుణం',
     render: (investment) => (
       <Link to={`/lender/investments/${investment._id}`}>
-        {investment.loan?.purpose || 'Loan investment'}
+        {investment.loan?.purpose || 'రుణ పెట్టుబడి'}
       </Link>
     ),
   },
   {
     key: 'status',
-    header: 'Status',
+    header: 'స్థితి',
     render: (investment) => <Badge value={investment.status} />,
   },
   {
     key: 'term',
-    header: 'Term',
-    render: (investment) => `${investment.loan?.duration || 0} months`,
+    header: 'కాలవ్యవధి',
+    render: (investment) => `${investment.loan?.duration || 0} నెలలు`,
   },
   {
     key: 'amountInvested',
-    header: 'Invested',
+    header: 'పెట్టుబడి',
     render: (investment) => formatMoney(investment.amountInvested),
   },
   {
     key: 'principalRepaid',
-    header: 'Principal repaid',
+    header: 'తిరిగి చెల్లించిన అసలు',
     render: (investment) => formatMoney(investment.principalRepaid),
   },
   {
     key: 'interestEarned',
-    header: 'Interest earned',
+    header: 'ఆర్జించిన వడ్డీ',
     render: (investment) => formatMoney(investment.interestEarned),
   },
 ]
@@ -111,33 +134,33 @@ function LenderDashboardPage() {
       setOverview(overviewResult.value.data.data)
       setError('')
     } else {
-      setError(getApiErrorMessage(overviewResult.reason, 'Could not load your investment records.'))
+      setError(getApiErrorMessage(overviewResult.reason, 'మీ పెట్టుబడి రికార్డులను లోడ్ చేయలేకపోయాం.'))
     }
     if (requestsResult.status === 'fulfilled') {
       setRequests(requestsResult.value.data.data.requests)
       setRequestCount(requestsResult.value.data.data.pagination.total)
       setRequestError('')
     } else {
-      setRequestError(getApiErrorMessage(requestsResult.reason, 'Could not load borrower requests.'))
+      setRequestError(getApiErrorMessage(requestsResult.reason, 'రుణగ్రహీత అభ్యర్థనలను లోడ్ చేయలేకపోయాం.'))
     }
     if (approvedLoansResult.status === 'fulfilled') {
       setApprovedLoans(approvedLoansResult.value.data.data.loans)
       setApprovedLoanCount(approvedLoansResult.value.data.data.pagination.total)
       setApprovedLoanError('')
     } else {
-      setApprovedLoanError(getApiErrorMessage(approvedLoansResult.reason, 'Could not load administrator-approved loans.'))
+      setApprovedLoanError(getApiErrorMessage(approvedLoansResult.reason, 'నిర్వాహకుడు ఆమోదించిన రుణాలను లోడ్ చేయలేకపోయాం.'))
     }
     if (transactionResult.status === 'fulfilled') {
       setTransactions(transactionResult.value.data.data.transactions || [])
       setTransactionError('')
     } else {
-      setTransactionError(getApiErrorMessage(transactionResult.reason, 'Could not load recent transactions.'))
+      setTransactionError(getApiErrorMessage(transactionResult.reason, 'ఇటీవలి లావాదేవీలను లోడ్ చేయలేకపోయాం.'))
     }
     if (repaymentResult.status === 'fulfilled') {
       setRepaymentsDue(repaymentResult.value.data.data.upcoming || [])
       setRepaymentError('')
     } else {
-      setRepaymentError(getApiErrorMessage(repaymentResult.reason, 'Could not load repayment dates.'))
+      setRepaymentError(getApiErrorMessage(repaymentResult.reason, 'తిరిగి చెల్లింపు తేదీలను లోడ్ చేయలేకపోయాం.'))
     }
     setLoading(false)
   }, [])
@@ -145,7 +168,7 @@ function LenderDashboardPage() {
   useEffect(() => {
     let active = true
     Promise.resolve().then(loadOverview).catch((requestError) => {
-      if (active) setError(getApiErrorMessage(requestError, 'Could not load your lender dashboard.'))
+      if (active) setError(getApiErrorMessage(requestError, 'మీ రుణదాత డ్యాష్‌బోర్డ్‌ను లోడ్ చేయలేకపోయాం.'))
     })
     return () => { active = false }
   }, [loadOverview])
@@ -161,7 +184,7 @@ function LenderDashboardPage() {
 
   function signOut() {
     logout()
-    navigate('/login', { replace: true, state: { notice: 'You have been signed out.' } })
+    navigate('/login', { replace: true, state: { notice: 'మీరు లాగ్ అవుట్ అయ్యారు.' } })
   }
 
   const stats = overview?.stats
@@ -199,71 +222,71 @@ function LenderDashboardPage() {
         <LenderNavigation />
         <div className="dashboard-user">
           <span className="dashboard-profile-avatar">{initials}</span>
-          <div className="dashboard-user-copy"><strong>{user.name}</strong><span>Lender {user.lenderId || ''}</span></div>
-          <button className="button dashboard-logout" type="button" onClick={signOut}>Log out</button>
+          <div className="dashboard-user-copy"><strong>{user.name}</strong><span>రుణదాత {user.lenderId || ''}</span></div>
+          <button className="button dashboard-logout" type="button" onClick={signOut}>లాగ్ అవుట్</button>
         </div>
       </header>
       <section className="lender-live-main">
         <div className="lender-live-heading">
-          <div><p className="section-eyebrow">Lender workspace</p><h1>Good to see you, {user.name.split(' ')[0]}.</h1><p>Your portfolio and repayments, updated from your account records.</p></div>
-          <Link className="button button-primary" to="/marketplace">Explore marketplace →</Link>
+          <div><p className="section-eyebrow">రుణదాత కార్యస్థలం</p><h1>మిమ్మల్ని చూడటం సంతోషంగా ఉంది, {user.name.split(' ')[0]}.</h1><p>మీ ఖాతా రికార్డుల ఆధారంగా నవీకరించిన పెట్టుబడులు, తిరిగి చెల్లింపుల వివరాలు.</p></div>
+          <Link className="button button-primary" to="/marketplace">మార్కెట్‌ప్లేస్‌ను అన్వేషించండి →</Link>
         </div>
         {error && <AuthMessage>{error}</AuthMessage>}
-        {loading ? <div className="lender-live-skeleton" role="status">Loading your portfolio…</div> : stats && (
+        {loading ? <div className="lender-live-skeleton" role="status">మీ పెట్టుబడుల వివరాలు లోడ్ అవుతున్నాయి…</div> : stats && (
           <>
             <LenderHero user={user} portfolioValue={portfolioValue} />
             <div className="role-dashboard-stat-grid">
-              <StatCard label="Total invested" value={formatMoney(stats.totalInvested)} />
-              <StatCard label="Returns earned" value={formatMoney(stats.totalInterestEarned)} />
+              <StatCard label="మొత్తం పెట్టుబడి" value={formatMoney(stats.totalInvested)} />
+              <StatCard label="ఆర్జించిన రాబడి" value={formatMoney(stats.totalInterestEarned)} />
               <StatCard
-                label="Active loans"
+                label="క్రియాశీల రుణాలు"
                 value={stats.activeInvestments}
-                footer={repaymentError ? 'Repayment dates unavailable' : `${repaymentsDue.length} repayments due`}
+                footer={repaymentError ? 'తిరిగి చెల్లింపు తేదీలు అందుబాటులో లేవు' : `${repaymentsDue.length} చెల్లింపులు గడువు సమీపంలో ఉన్నాయి`}
               />
               <StatCard
-                label="Wallet balance"
+                label="వాలెట్ నిల్వ"
                 value={formatMoney(stats.availableBalance)}
-                footer={<Link to="/lender/wallet">+ Add money</Link>}
+                footer={<Link to="/lender/wallet">+ డబ్బు జమ చేయండి</Link>}
               />
             </div>
             {repaymentError && <AuthMessage>{repaymentError}</AuthMessage>}
             <div className="role-dashboard-two-col role-dashboard-earnings">
               <Card as="section" className="role-dashboard-panel">
                 <div className="ui-chart-heading">
-                  <h2>Earnings over time</h2>
-                  <p>Interest transactions recorded in your lender account.</p>
+                  <h2>కాలక్రమంలో ఆదాయం</h2>
+                  <p>మీ రుణదాత ఖాతాలో నమోదైన వడ్డీ లావాదేవీలు.</p>
                 </div>
-                <LineChart data={monthlySeries} valueFormatter={formatMoney} ariaLabel="Monthly interest earnings for the last 12 months" />
-                {!monthlyEarnings.length && <p className="ui-chart-caption">No interest transactions have been recorded yet.</p>}
+                <LineChart data={monthlySeries} valueFormatter={formatMoney} ariaLabel="గత 12 నెలల నెలవారీ వడ్డీ ఆదాయం" />
+                {!monthlyEarnings.length && <p className="ui-chart-caption">ఇంకా వడ్డీ లావాదేవీలు నమోదు కాలేదు.</p>}
               </Card>
               <Card as="section" className="role-dashboard-panel">
                 <div className="ui-chart-heading">
-                  <h2>Portfolio by risk grade</h2>
-                  <p>A–D graded investments from your saved loan records.</p>
+                  <h2>రిస్క్ గ్రేడ్‌ ఆధారంగా పెట్టుబడులు</h2>
+                  <p>మీరు భద్రపరచిన రుణ రికార్డులలోని A–D గ్రేడ్ పెట్టుబడులు.</p>
                 </div>
                 <DonutChart
-                  ariaLabel="Lender investment portfolio by risk grade"
+                  ariaLabel="రిస్క్ గ్రేడ్‌ ఆధారంగా రుణదాత పెట్టుబడులు"
                   data={riskGradeData}
-                  totalLabel="graded"
+                  totalLabel="గ్రేడ్ చేసినవి"
                   valueFormatter={(value, total) => total ? `${Math.round(value / total * 100)}%` : '0%'}
                 />
-                {!gradedLoanCount && <p className="ui-chart-caption">Risk grades appear after investments are recorded.</p>}
+                {!gradedLoanCount && <p className="ui-chart-caption">పెట్టుబడులు నమోదు చేసిన తర్వాత రిస్క్ గ్రేడ్‌లు కనిపిస్తాయి.</p>}
               </Card>
             </div>
             <Card as="section" className="role-dashboard-panel role-dashboard-marketplace">
               <div className="role-dashboard-section-heading">
                 <div>
-                  <h2>Loan marketplace</h2>
-                  <p>{approvedLoanCount} administrator-approved loans available to fund.</p>
+                  <h2>రుణ మార్కెట్‌ప్లేస్</h2>
+                  <p>నిధులు అందించడానికి {approvedLoanCount} నిర్వాహకుడు ఆమోదించిన రుణాలు అందుబాటులో ఉన్నాయి.</p>
                 </div>
-                <Link to="/marketplace">View marketplace →</Link>
+                <Link to="/marketplace">మార్కెట్‌ప్లేస్ చూడండి →</Link>
               </div>
-              <div className="ui-chip-group" role="group" aria-label="Filter available loans by grade">
+              <div className="ui-chip-group" role="group" aria-label="గ్రేడ్ ఆధారంగా అందుబాటులో ఉన్న రుణాలను వడపోసండి">
                 {[
-                  { label: 'All', value: '' },
-                  { label: 'Grade A', value: 'A' },
-                  { label: 'Grade B', value: 'B' },
-                  { label: 'Grade C', value: 'C' },
+                  { label: 'అన్నీ', value: '' },
+                  { label: 'గ్రేడ్ A', value: 'A' },
+                  { label: 'గ్రేడ్ B', value: 'B' },
+                  { label: 'గ్రేడ్ C', value: 'C' },
                 ].map(({ label, value }) => (
                   <Button
                     active={marketplaceGrade === value}
@@ -279,7 +302,7 @@ function LenderDashboardPage() {
               {approvedLoanError ? (
                 <div className="role-dashboard-empty">
                   <p>{approvedLoanError}</p>
-                  <Button onClick={loadOverview}>Retry loading loans</Button>
+                  <Button onClick={loadOverview}>రుణాలను మళ్లీ లోడ్ చేయండి</Button>
                 </div>
               ) : marketplaceLoans.length ? (
                 <div className="role-dashboard-loan-grid">
@@ -289,37 +312,37 @@ function LenderDashboardPage() {
                 </div>
               ) : (
                 <div className="role-dashboard-empty">
-                  <p>{approvedLoans.length ? 'No loans match this risk grade.' : 'No administrator-approved loans are ready to fund.'}</p>
+                  <p>{approvedLoans.length ? 'ఈ రిస్క్ గ్రేడ్‌కు సరిపడే రుణాలు లేవు.' : 'నిధులు అందించడానికి నిర్వాహకుడు ఆమోదించిన రుణాలు సిద్ధంగా లేవు.'}</p>
                 </div>
               )}
             </Card>
             <Card as="section" className="role-dashboard-panel">
               <div className="role-dashboard-section-heading">
-                <h2>Recent transactions</h2>
-                <Link to="/transactions">View all →</Link>
+                <h2>ఇటీవలి లావాదేవీలు</h2>
+                <Link to="/transactions">అన్నీ చూడండి →</Link>
               </div>
               {transactionError ? <AuthMessage>{transactionError}</AuthMessage> : (
                 <DataTable
-                  ariaLabel="Recent lender transactions"
+                  ariaLabel="ఇటీవలి రుణదాత లావాదేవీలు"
                   columns={transactionColumns}
                   rows={transactions}
-                  emptyMessage="No lender transactions have been recorded yet."
+                  emptyMessage="ఇంకా రుణదాత లావాదేవీలు నమోదు కాలేదు."
                 />
               )}
             </Card>
             <section className="lender-live-card lender-request-inbox">
               <div className="lender-card-heading">
                 <div>
-                  <p className="lender-request-eyebrow">Action needed</p>
-                  <h2>Borrower requests to review <span>{requestCount}</span></h2>
-                  <p>Check the request details and contact the borrower if anything needs clarification.</p>
+                  <p className="lender-request-eyebrow">చర్య అవసరం</p>
+                  <h2>సమీక్షించాల్సిన రుణగ్రహీత అభ్యర్థనలు <span>{requestCount}</span></h2>
+                  <p>అభ్యర్థన వివరాలను తనిఖీ చేయండి. ఏదైనా స్పష్టత అవసరమైతే రుణగ్రహీతను సంప్రదించండి.</p>
                 </div>
-                <Link className="button button-primary" to="/lender/requests">Open request inbox →</Link>
+                <Link className="button button-primary" to="/lender/requests">అభ్యర్థనల పెట్టె తెరవండి →</Link>
               </div>
               {requestError ? (
                 <div className="lender-live-empty">
                   <p>{requestError}</p>
-                  <button className="button button-outline" type="button" onClick={loadOverview}>Retry loading requests</button>
+                  <button className="button button-outline" type="button" onClick={loadOverview}>అభ్యర్థనలను మళ్లీ లోడ్ చేయండి</button>
                 </div>
               ) : requests.length ? (
                 <div className="lender-request-preview-list">
@@ -327,7 +350,7 @@ function LenderDashboardPage() {
                     <Link className="lender-request-preview" key={request._id} to={`/lender/requests/${request._id}`}>
                       <span>
                         <strong>{request.purpose}</strong>
-                        <small>{request.applicationNumber} · {request.borrower?.name || 'Borrower'} · KYC {request.borrower?.kycStatus || 'unknown'}</small>
+                        <small>{request.applicationNumber} · {request.borrower?.name || 'రుణగ్రహీత'} · KYC {statusLabel(request.borrower?.kycStatus || 'unknown')}</small>
                       </span>
                       <b>{formatMoney(request.amount)} <span aria-hidden="true">→</span></b>
                     </Link>
@@ -335,30 +358,30 @@ function LenderDashboardPage() {
                 </div>
               ) : (
                 <div className="lender-live-empty">
-                  <p>No borrower requests are waiting for review. New requests will appear here and in your notifications.</p>
+                  <p>సమీక్ష కోసం రుణగ్రహీత అభ్యర్థనలు ఏవీ లేవు. కొత్త అభ్యర్థనలు ఇక్కడ, మీ నోటిఫికేషన్‌లలో కనిపిస్తాయి.</p>
                 </div>
               )}
-              <p className="lender-request-boundary">Lender review can request corrections; final loan approval remains with the PeerLend administrator.</p>
+              <p className="lender-request-boundary">రుణదాత సమీక్షలో సవరణలు కోరవచ్చు; తుది రుణ ఆమోదం PeerLend నిర్వాహకుడి బాధ్యత.</p>
             </section>
             <section className="lender-live-card">
-              <div className="lender-card-heading"><h2>My investments</h2><Link to="/lender/investments">View all →</Link></div>
+              <div className="lender-card-heading"><h2>నా పెట్టుబడులు</h2><Link to="/lender/investments">అన్నీ చూడండి →</Link></div>
               {investments.length ? (
                 <DataTable
-                  ariaLabel="Recent lender investments"
+                  ariaLabel="ఇటీవలి రుణదాత పెట్టుబడులు"
                   columns={investmentColumns}
                   rows={investments}
                 />
               ) : (
-                <div className="lender-live-empty"><h3>Your portfolio starts here.</h3><p>You haven’t funded a loan yet. Review approved requests in the marketplace.</p><Link to="/marketplace">Browse approved requests →</Link></div>
+                <div className="lender-live-empty"><h3>మీ పెట్టుబడుల ప్రయాణం ఇక్కడ మొదలవుతుంది.</h3><p>మీరు ఇంకా ఏ రుణానికీ నిధులు అందించలేదు. మార్కెట్‌ప్లేస్‌లో ఆమోదించిన అభ్యర్థనలను చూడండి.</p><Link to="/marketplace">ఆమోదించిన అభ్యర్థనలను చూడండి →</Link></div>
               )}
             </section>
           </>
         )}
         {!loading && !stats && !error && (
           <div className="lender-live-empty">
-            <h2>Portfolio summary unavailable</h2>
-            <p>Your lender summary could not be calculated from the account records.</p>
-            <button type="button" className="button button-outline" onClick={loadOverview}>Try again</button>
+            <h2>పెట్టుబడుల సారాంశం అందుబాటులో లేదు</h2>
+            <p>ఖాతా రికార్డుల ఆధారంగా మీ రుణదాత సారాంశాన్ని లెక్కించలేకపోయాం.</p>
+            <button type="button" className="button button-outline" onClick={loadOverview}>మళ్లీ ప్రయత్నించండి</button>
           </div>
         )}
       </section>

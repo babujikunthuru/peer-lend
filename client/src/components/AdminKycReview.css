@@ -1,9 +1,11 @@
 .admin-kyc-workspace{display:grid;gap:14px;color:var(--primary)}
 .admin-kyc-toolbar{display:flex;align-items:end;justify-content:space-between;gap:12px}
 .admin-kyc-toolbar label,.admin-kyc-final-review label{display:grid;gap:6px;color:var(--warn);font-size:14px;font-weight:700}
-.admin-kyc-toolbar select,.admin-kyc-final-review textarea{min-height:40px;border:1px solid var(--warn);border-radius:7px;padding:8px 10px;background:var(--warn);color:var(--warn);font:inherit}
-.admin-kyc-toolbar>button,.admin-kyc-final-review button{min-height:38px;border:0;border-radius:7px;padding:8px 12px;background:var(--warn);color:var(--warn);font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.admin-kyc-toolbar select,.admin-kyc-final-review textarea{min-height:40px;border:1px solid var(--primary-strong);border-radius:7px;padding:8px 10px;background:var(--card);color:var(--text);font:inherit}
+.admin-kyc-toolbar select option{background:var(--card);color:var(--text)}
+.admin-kyc-toolbar>button,.admin-kyc-final-review button{min-height:38px;border:0;border-radius:7px;padding:8px 12px;background:var(--primary-strong);color:var(--button-primary-text);font:inherit;font-size:14px;font-weight:800;cursor:pointer}
 .admin-kyc-toolbar>button:disabled,.admin-kyc-final-review button:disabled{opacity:.6;cursor:not-allowed}
+.admin-kyc-toolbar>button:hover:not(:disabled),.admin-kyc-final-review button:hover:not(:disabled),.admin-kyc-doc-actions button:hover:not(:disabled){background:#075d50}
 .admin-kyc-layout{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:14px;align-items:start}
 .admin-kyc-queue,.admin-kyc-details{min-width:0;border:1px solid var(--primary);border-radius:11px;background:var(--card);padding:14px}
 .admin-kyc-queue h2,.admin-kyc-details h2{margin:0 0 12px;color:var(--primary);font-size:18px}
@@ -32,11 +34,13 @@
 .admin-kyc-preview-loading,.admin-kyc-inline-error{display:grid;place-items:center;min-height:100px;padding:12px;color:var(--bad);font-size:13px}
 .admin-kyc-review-reason{padding:0 10px;color:var(--warn);font-size:13px}
 .admin-kyc-doc-actions{display:flex;gap:8px;padding:10px}
-.admin-kyc-doc-actions button,.admin-kyc-final-review button{border:0;border-radius:7px;padding:8px 11px;background:var(--warn);color:var(--warn);font-size:13px;font-weight:800;cursor:pointer}
-.admin-kyc-doc-actions .is-reject,.admin-kyc-final-review .is-reject{background:var(--bad)}
+.admin-kyc-doc-actions button,.admin-kyc-final-review button{border:0;border-radius:7px;padding:8px 11px;background:var(--primary-strong);color:var(--button-primary-text);font-size:13px;font-weight:800;cursor:pointer}
+.admin-kyc-doc-actions .is-reject,.admin-kyc-final-review .is-reject{background:#a83238}
+.admin-kyc-doc-actions .is-reject:hover:not(:disabled),.admin-kyc-final-review .is-reject:hover:not(:disabled){background:#84262b}
 .admin-kyc-final-review{display:grid;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--warn)}
 .admin-kyc-final-review>div{display:flex;gap:8px;flex-wrap:wrap}
-.admin-kyc-final-review .is-warning{background:var(--warn)}
+.admin-kyc-final-review .is-warning{background:#7a4f00}
+.admin-kyc-final-review .is-warning:hover:not(:disabled){background:#603d00}
 .admin-kyc-error,.admin-kyc-notice{padding:12px;border-radius:8px;background:color-mix(in srgb, var(--bad) 14%, var(--card));color:var(--bad);font-size:14px}
 .admin-kyc-notice{background:color-mix(in srgb, var(--primary) 14%, var(--card));color:var(--primary)}
 .admin-kyc-inline-error{color:var(--bad)}

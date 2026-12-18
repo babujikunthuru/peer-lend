@@ -4,18 +4,18 @@ import useAuth from '../hooks/useAuth.js'
 function AppBottomNav() {
   const { user } = useAuth()
   const links = [
-    { to: '/dashboard', label: 'Home', icon: '⌂' },
+    { to: '/dashboard', label: 'హోమ్', icon: '⌂' },
     ...(['BORROWER', 'BOTH'].includes(user.role?.toUpperCase())
-      ? [{ to: '/my-loans', label: 'My Loans', icon: '◉' }]
+      ? [{ to: '/my-loans', label: 'నా రుణాలు', icon: '◉' }]
       : []),
     ...(['LENDER', 'BOTH'].includes(user.role?.toUpperCase())
-      ? [{ to: '/marketplace', label: 'Explore', icon: '↗' }]
+      ? [{ to: '/marketplace', label: 'అన్వేషించండి', icon: '↗' }]
       : []),
-    { to: '/transactions', label: 'Activity', icon: '≡' },
+    { to: '/transactions', label: 'కార్యకలాపాలు', icon: '≡' },
   ]
 
   return (
-    <nav className="app-bottom-nav" aria-label="Main account navigation">
+    <nav className="app-bottom-nav" aria-label="ప్రధాన ఖాతా నావిగేషన్">
       {links.map(({ to, label, icon }) => (
         <NavLink
           key={to}

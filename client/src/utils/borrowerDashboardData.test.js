@@ -9,16 +9,16 @@ import {
 
 test('requires a valid loans array in the borrower API response', () => {
   assert.deepEqual(parseBorrowerLoans({ data: { loans: [] } }), [])
-  assert.throws(() => parseBorrowerLoans({ data: {} }), /invalid borrower loan list/)
-  assert.throws(() => parseBorrowerLoans({ data: { loans: null } }), /invalid borrower loan list/)
-  assert.throws(() => parseBorrowerLoans({ data: { loans: [null] } }), /invalid borrower loan list/)
+  assert.throws(() => parseBorrowerLoans({ data: {} }), /చెల్లని రుణ జాబితా/)
+  assert.throws(() => parseBorrowerLoans({ data: { loans: null } }), /చెల్లని రుణ జాబితా/)
+  assert.throws(() => parseBorrowerLoans({ data: { loans: [null] } }), /చెల్లని రుణ జాబితా/)
 })
 
 test('formats missing and supported repayment frequencies safely', () => {
-  assert.equal(formatRepaymentFrequency(null), 'Not specified')
-  assert.equal(formatRepaymentFrequency(undefined), 'Not specified')
-  assert.equal(formatRepaymentFrequency('MONTHLY'), 'monthly')
-  assert.equal(formatRepaymentFrequency('BIWEEKLY'), 'every two weeks')
+  assert.equal(formatRepaymentFrequency(null), 'పేర్కొనలేదు')
+  assert.equal(formatRepaymentFrequency(undefined), 'పేర్కొనలేదు')
+  assert.equal(formatRepaymentFrequency('MONTHLY'), 'ప్రతి నెల')
+  assert.equal(formatRepaymentFrequency('BIWEEKLY'), 'ప్రతి రెండు వారాలకు')
 })
 
 test('normalizes known loan statuses without inventing a value for missing status', () => {

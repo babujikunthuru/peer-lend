@@ -29,7 +29,7 @@ function usePeerLendSocket(handlers) {
       onDisconnect: () => setConnected(false),
       onError: (error) => {
         setConnected(false)
-        setConnectionError(error.message || 'Live updates are temporarily unavailable.')
+        setConnectionError(error.message || 'ప్రత్యక్ష అప్‌డేట్‌లు తాత్కాలికంగా అందుబాటులో లేవు.')
       },
     })
   }, [eventKey])

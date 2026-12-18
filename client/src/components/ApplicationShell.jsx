@@ -4,53 +4,53 @@ import useDashboardPointerEffects from '../hooks/useDashboardPointerEffects.js'
 import { getRoleHomePath } from '../utils/roleRoutes.js'
 
 const borrowerLinks = [
-  { label: 'Dashboard', to: '/borrower' },
-  { label: 'Marketplace', to: '/marketplace' },
-  { label: 'Portfolio', to: '/borrower?section=applications' },
-  { label: 'Repayments', to: '/borrower?section=repayments' },
+  { label: 'డాష్‌బోర్డ్', to: '/borrower' },
+  { label: 'మార్కెట్‌ప్లేస్', to: '/marketplace' },
+  { label: 'పోర్ట్‌ఫోలియో', to: '/borrower?section=applications' },
+  { label: 'చెల్లింపులు', to: '/borrower?section=repayments' },
   { label: 'KYC', to: '/borrower/onboarding' },
-  { label: 'Settings', to: '/borrower?section=profile' },
+  { label: 'సెట్టింగ్‌లు', to: '/borrower?section=profile' },
 ]
 
 const lenderLinks = [
-  { label: 'Dashboard', to: '/lender' },
-  { label: 'Marketplace', to: '/marketplace' },
-  { label: 'Portfolio', to: '/lender/investments' },
-  { label: 'Repayments', to: '/lender/repayments' },
+  { label: 'డాష్‌బోర్డ్', to: '/lender' },
+  { label: 'మార్కెట్‌ప్లేస్', to: '/marketplace' },
+  { label: 'పోర్ట్‌ఫోలియో', to: '/lender/investments' },
+  { label: 'చెల్లింపులు', to: '/lender/repayments' },
   { label: 'KYC', to: '/lender/kyc' },
-  { label: 'Settings', to: '/lender/profile' },
+  { label: 'సెట్టింగ్‌లు', to: '/lender/profile' },
 ]
 
 const extraLinks = {
   BORROWER: [
-    { label: 'Apply for a loan', to: '/loans/new' },
-    { label: 'Documents', to: '/borrower?section=documents' },
-    { label: 'Notifications', to: '/borrower?section=notifications' },
-    { label: 'Transactions', to: '/borrower?section=transactions' },
+    { label: 'రుణం కోసం దరఖాస్తు', to: '/loans/new' },
+    { label: 'పత్రాలు', to: '/borrower?section=documents' },
+    { label: 'నోటిఫికేషన్లు', to: '/borrower?section=notifications' },
+    { label: 'లావాదేవీలు', to: '/borrower?section=transactions' },
   ],
   LENDER: [
-    { label: 'Requests', to: '/lender/requests' },
-    { label: 'Wallet', to: '/lender/wallet' },
-    { label: 'Transactions', to: '/transactions' },
+    { label: 'అభ్యర్థనలు', to: '/lender/requests' },
+    { label: 'వాలెట్', to: '/lender/wallet' },
+    { label: 'లావాదేవీలు', to: '/transactions' },
   ],
 }
 
 const pageDetails = [
-  { match: (path) => path.startsWith('/admin'), title: 'Admin workspace', subtitle: 'Manage platform operations and account activity.' },
-  { match: (path) => path.startsWith('/marketplace'), title: 'Marketplace', subtitle: 'Explore approved borrower loan requests.' },
-  { match: (path) => path.startsWith('/lender/requests'), title: 'Loan requests', subtitle: 'Review borrower loan applications.' },
-  { match: (path) => path.startsWith('/lender/investments'), title: 'Portfolio', subtitle: 'Track your investments and returns.' },
-  { match: (path) => path.startsWith('/lender/repayments'), title: 'Repayments', subtitle: 'Follow repayments across your investments.' },
-  { match: (path) => path.startsWith('/lender/wallet'), title: 'Wallet', subtitle: 'Manage your available lender balance.' },
-  { match: (path) => path.startsWith('/lender/kyc'), title: 'KYC verification', subtitle: 'Complete your lender identity verification.' },
-  { match: (path) => path.startsWith('/lender/profile'), title: 'Settings', subtitle: 'Manage your lender profile.' },
-  { match: (path) => path.startsWith('/lender'), title: 'Lender dashboard', subtitle: 'Your lending activity at a glance.' },
-  { match: (path) => path.startsWith('/borrower/onboarding'), title: 'KYC verification', subtitle: 'Review your identity verification details.' },
-  { match: (path) => path.startsWith('/loans/new'), title: 'Loan application', subtitle: 'Complete your borrower application.' },
-  { match: (path) => path.startsWith('/loans/'), title: 'Repayment schedule', subtitle: 'Review your loan repayment details.' },
-  { match: (path) => path.startsWith('/transactions'), title: 'Transactions', subtitle: 'Review your account transaction history.' },
-  { match: (path) => path.startsWith('/borrower'), title: 'Borrower dashboard', subtitle: 'Manage your loan and account activity.' },
-  { match: (path) => path.startsWith('/my-loans'), title: 'My loans', subtitle: 'Review your loan applications.' },
+  { match: (path) => path.startsWith('/admin'), title: 'అడ్మిన్ వర్క్‌స్పేస్', subtitle: 'ప్లాట్‌ఫారమ్ కార్యకలాపాలు, ఖాతా వివరాలను నిర్వహించండి.' },
+  { match: (path) => path.startsWith('/marketplace'), title: 'మార్కెట్‌ప్లేస్', subtitle: 'ఆమోదించిన రుణగ్రహీతల అభ్యర్థనలను పరిశీలించండి.' },
+  { match: (path) => path.startsWith('/lender/requests'), title: 'రుణ అభ్యర్థనలు', subtitle: 'రుణగ్రహీతల దరఖాస్తులను పరిశీలించండి.' },
+  { match: (path) => path.startsWith('/lender/investments'), title: 'పోర్ట్‌ఫోలియో', subtitle: 'మీ పెట్టుబడులు, రాబడులను గమనించండి.' },
+  { match: (path) => path.startsWith('/lender/repayments'), title: 'తిరిగి చెల్లింపులు', subtitle: 'మీ పెట్టుబడులపై వచ్చే చెల్లింపులను గమనించండి.' },
+  { match: (path) => path.startsWith('/lender/wallet'), title: 'వాలెట్', subtitle: 'రుణదాతగా మీ అందుబాటులో ఉన్న నిల్వను నిర్వహించండి.' },
+  { match: (path) => path.startsWith('/lender/kyc'), title: 'KYC ధృవీకరణ', subtitle: 'మీ గుర్తింపు ధృవీకరణను పూర్తి చేయండి.' },
+  { match: (path) => path.startsWith('/lender/profile'), title: 'సెట్టింగ్‌లు', subtitle: 'మీ రుణదాత ప్రొఫైల్‌ను నిర్వహించండి.' },
+  { match: (path) => path.startsWith('/lender'), title: 'రుణదాత డాష్‌బోర్డ్', subtitle: 'మీ రుణ కార్యకలాపాలను ఒకే చోట చూడండి.' },
+  { match: (path) => path.startsWith('/borrower/onboarding'), title: 'KYC ధృవీకరణ', subtitle: 'మీ గుర్తింపు ధృవీకరణ వివరాలను పరిశీలించండి.' },
+  { match: (path) => path.startsWith('/loans/new'), title: 'రుణ దరఖాస్తు', subtitle: 'మీ రుణగ్రహీత దరఖాస్తును పూర్తి చేయండి.' },
+  { match: (path) => path.startsWith('/loans/'), title: 'తిరిగి చెల్లింపు షెడ్యూల్', subtitle: 'మీ రుణ చెల్లింపు వివరాలను పరిశీలించండి.' },
+  { match: (path) => path.startsWith('/transactions'), title: 'లావాదేవీలు', subtitle: 'మీ ఖాతా లావాదేవీల చరిత్రను పరిశీలించండి.' },
+  { match: (path) => path.startsWith('/borrower'), title: 'రుణగ్రహీత డాష్‌బోర్డ్', subtitle: 'మీ రుణం, ఖాతా కార్యకలాపాలను నిర్వహించండి.' },
+  { match: (path) => path.startsWith('/my-loans'), title: 'నా రుణాలు', subtitle: 'మీ రుణ దరఖాస్తులను పరిశీలించండి.' },
 ]
 
 function getActiveRole(pathname, role, preferredRole) {
@@ -108,9 +108,9 @@ function ApplicationShell({ children }) {
 
   const roleSwitcher = allowedRoles.length > 1 && (
     <div className="royal-app-controls">
-      <div className="royal-role-switcher" role="group" aria-label={`Switch workspace role from ${activePage?.title || 'current workspace'}`}>
+      <div className="royal-role-switcher" role="group" aria-label={`${activePage?.title || 'ప్రస్తుత వర్క్‌స్పేస్'} పాత్రను మార్చండి`}>
         {allowedRoles.map((item) => {
-          const label = item.charAt(0) + item.slice(1).toLowerCase()
+          const label = item === 'BORROWER' ? 'రుణగ్రహీత' : 'రుణదాత'
           return (
             <button
               className={activeRole === item ? 'is-active' : ''}
@@ -130,13 +130,13 @@ function ApplicationShell({ children }) {
   return (
     <div className={`royal-app-shell${showPrimarySidebar ? ' has-primary-sidebar' : ''}`}>
       {showPrimarySidebar && (
-        <aside className="royal-app-sidebar" aria-label="Main navigation">
+        <aside className="royal-app-sidebar" aria-label="ప్రధాన నావిగేషన్">
           <Link className="royal-app-brand" to={getRoleHomePath(role, user.preferredRole)}>
             <span className="royal-app-brand-mark" aria-hidden="true" />
             <span>PeerLend</span>
           </Link>
-          <nav className="royal-app-nav" aria-label="Workspace pages">
-            {primaryLinks.map((item) => (item.unavailable || (item.label === 'Marketplace' && role === 'BORROWER'))
+          <nav className="royal-app-nav" aria-label="వర్క్‌స్పేస్ పేజీలు">
+            {primaryLinks.map((item) => (item.unavailable || (item.label === 'మార్కెట్‌ప్లేస్' && role === 'BORROWER'))
               ? <span className="royal-app-nav-link is-unavailable" key={item.label} aria-disabled="true">{item.label}</span>
               : (
                 <Link
@@ -151,8 +151,8 @@ function ApplicationShell({ children }) {
           </nav>
           {secondaryLinks.length > 0 && (
             <details className="royal-app-more">
-              <summary>More workspace links</summary>
-              <nav aria-label="More workspace pages">
+              <summary>మరిన్ని వర్క్‌స్పేస్ లింకులు</summary>
+              <nav aria-label="మరిన్ని వర్క్‌స్పేస్ పేజీలు">
                 {secondaryLinks.map(({ label, to }) => (
                   <Link className="royal-app-nav-link" key={label} to={to}>{label}</Link>
                 ))}

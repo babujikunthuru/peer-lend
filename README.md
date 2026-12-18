@@ -4,6 +4,8 @@ PeerLend is a React/Vite, Express, and MongoDB lending application with separate
 
 > **Test-mode only:** wallet deposits, withdrawals, funding, and repayments create ledger records for development and verification. No real money or payment gateway is connected. Lender returns and EMI amounts are estimates generated from the APR approved by an administrator. This is not a lending offer or financial advice.
 
+For a presentation-ready project overview, architecture, end-to-end role workflows, technology stack, demo plan, and known limitations, see the [PeerLend Project Presentation Guide](docs/PROJECT_PRESENTATION_GUIDE.md) and its [PDF version](docs/PROJECT_PRESENTATION_GUIDE.pdf).
+
 ## Requirements
 
 - Node.js 20.19+ or 22.12+

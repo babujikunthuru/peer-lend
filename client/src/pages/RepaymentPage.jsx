@@ -7,25 +7,38 @@ import NotificationBell from '../components/NotificationBell.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { getApiErrorMessage, loanApi } from '../services/api.js'
+import translateApiMessage from '../utils/translateApiMessage.js'
 import './LoanPages.css'
 import './RepaymentPage.css'
 
-const currencyFormatter = new Intl.NumberFormat(undefined, {
+const currencyFormatter = new Intl.NumberFormat('te-IN', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'INR',
   maximumFractionDigits: 2,
 })
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
+const dateFormatter = new Intl.DateTimeFormat('te-IN', {
   year: 'numeric',
   month: 'short',
   day: 'numeric',
 })
 
+const statusLabels = {
+  PENDING: 'పెండింగ్‌లో ఉంది',
+  PAID: 'చెల్లించబడింది',
+  OVERDUE: 'గడువు దాటింది',
+  COMPLETED: 'పూర్తయింది',
+  DEFAULTED: 'ఎగవేత',
+  FAILED: 'విఫలమైంది',
+  PROCESSING: 'ప్రాసెస్ అవుతోంది',
+  ACTIVE: 'క్రియాశీలం',
+  FUNDED: 'నిధులు సమకూరాయి',
+}
+
 function formatDate(value) {
-  if (!value) return 'Not scheduled'
+  if (!value) return 'షెడ్యూల్ చేయలేదు'
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? 'Not scheduled' : dateFormatter.format(date)
+  return Number.isNaN(date.getTime()) ? 'షెడ్యూల్ చేయలేదు' : dateFormatter.format(date)
 }
 
 function getSuggestedAmount(repayments) {
@@ -90,7 +103,7 @@ function RepaymentPage() {
         if (active) {
           setError(getApiErrorMessage(
             requestError,
-            'We couldn’t load this loan’s repayment details. Please try again.',
+            'ఈ రుణం తిరిగి చెల్లింపు వివరాలను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.',
           ))
         }
       })
@@ -120,7 +133,7 @@ function RepaymentPage() {
 
   function handleLogout() {
     logout()
-    navigate('/login', { replace: true, state: { notice: 'You have been signed out.' } })
+    navigate('/login', { replace: true, state: { notice: 'మీరు లాగ్ అవుట్ అయ్యారు.' } })
   }
 
   async function handleSubmit(event) {
@@ -130,19 +143,19 @@ function RepaymentPage() {
 
     const repaymentAmount = Number(amount)
     if (!Number.isFinite(repaymentAmount) || repaymentAmount < 0.01) {
-      setError('Enter a repayment amount of at least $0.01.')
+      setError('కనీసం ₹0.01 తిరిగి చెల్లింపు మొత్తాన్ని నమోదు చేయండి.')
       return
     }
     if (Math.round(repaymentAmount * 100) !== repaymentAmount * 100) {
-      setError('Enter an amount with no more than two decimal places.')
+      setError('రెండు దశాంశ స్థానాలకు మించని మొత్తాన్ని నమోదు చేయండి.')
       return
     }
     if (repaymentAmount > remainingAmount) {
-      setError(`Your repayment cannot exceed the remaining balance of ${currencyFormatter.format(remainingAmount)}.`)
+      setError(`మీరు తిరిగి చెల్లించే మొత్తం మిగిలిన బాకీ ${currencyFormatter.format(remainingAmount)} కంటే ఎక్కువ ఉండకూడదు.`)
       return
     }
     if (repaymentAmount > walletBalance) {
-      setError(`Your test wallet has ${currencyFormatter.format(walletBalance)} available. Add test funds or enter a smaller payment.`)
+      setError(`మీ పరీక్ష వాలెట్‌లో ${currencyFormatter.format(walletBalance)} అందుబాటులో ఉంది. పరీక్ష నిధులు జోడించండి లేదా తక్కువ మొత్తం నమోదు చేయండి.`)
       return
     }
 
@@ -158,9 +171,9 @@ function RepaymentPage() {
       setRepayments(data.data.repayments || [])
       setWalletBalance(Number(data.data.availableBalance) || 0)
       setAmount(getSuggestedAmount(data.data.repayments || []))
-      setNotice(data.message || 'Simulated repayment successful.')
+      setNotice(data.message ? translateApiMessage(data.message) : 'నమూనా తిరిగి చెల్లింపు విజయవంతమైంది.')
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'We couldn’t process this repayment. Please try again.'))
+      setError(getApiErrorMessage(requestError, 'ఈ తిరిగి చెల్లింపును ప్రాసెస్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.'))
     } finally {
       setSubmitting(false)
     }
@@ -172,7 +185,7 @@ function RepaymentPage() {
     setNotice('')
     const value = Number(depositAmount)
     if (!Number.isFinite(value) || value < 0.01 || Math.round(value * 100) !== value * 100) {
-      setError('Enter an amount of at least $0.01 with no more than two decimal places.')
+      setError('కనీసం ₹0.01, రెండు దశాంశ స్థానాలకు మించని మొత్తాన్ని నమోదు చేయండి.')
       return
     }
 
@@ -180,9 +193,9 @@ function RepaymentPage() {
     try {
       const { data } = await loanApi.addBorrowerWalletFunds(value)
       setWalletBalance(Number(data.data.availableBalance) || 0)
-      setNotice(data.message || 'Test-mode funds added to your wallet.')
+      setNotice(data.message ? translateApiMessage(data.message) : 'పరీక్ష మోడ్ నిధులు మీ వాలెట్‌కు జోడించబడ్డాయి.')
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'We couldn’t add test funds. Please try again.'))
+      setError(getApiErrorMessage(requestError, 'పరీక్ష నిధులు జోడించలేకపోయాం. మళ్లీ ప్రయత్నించండి.'))
     } finally {
       setAddingFunds(false)
     }
@@ -192,67 +205,67 @@ function RepaymentPage() {
     <main className="loan-app-page">
       <header className="dashboard-nav">
         <Logo home />
-        <nav className="loan-nav-links" aria-label="Account navigation">
-          <Link to="/dashboard">Dashboard</Link>
-          <Link className="loan-nav-active" to="/my-loans">My Loans</Link>
-          <Link to="/transactions">Transactions</Link>
+        <nav className="loan-nav-links" aria-label="ఖాతా నావిగేషన్">
+          <Link to="/dashboard">డాష్‌బోర్డ్</Link>
+          <Link className="loan-nav-active" to="/my-loans">నా రుణాలు</Link>
+          <Link to="/transactions">లావాదేవీలు</Link>
           <NotificationBell />
-          <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
+          <button className="button dashboard-logout" type="button" onClick={handleLogout}>లాగ్ అవుట్</button>
         </nav>
       </header>
 
       <div className="loan-page-shell repayment-shell">
-        <Link className="loan-back-link" to="/my-loans">← Back to my loans</Link>
+        <Link className="loan-back-link" to="/my-loans">← నా రుణాలకు తిరిగి వెళ్లండి</Link>
 
         {loading ? (
           <div className="loan-list-loading" role="status">
             <span className="loading-spinner" aria-hidden="true" />
-            <p>Loading your repayment details…</p>
+            <p>మీ తిరిగి చెల్లింపు వివరాలు లోడ్ అవుతున్నాయి…</p>
           </div>
         ) : error && !loan ? (
           <div className="loan-empty-state">
             <AuthMessage>{error}</AuthMessage>
-            <h1>Repayment details unavailable</h1>
-            <p>We couldn’t load this loan. Return to My Loans and try again.</p>
-            <Link className="button button-outline" to="/my-loans">Return to My Loans</Link>
+            <h1>తిరిగి చెల్లింపు వివరాలు అందుబాటులో లేవు</h1>
+            <p>ఈ రుణాన్ని లోడ్ చేయలేకపోయాం. నా రుణాలకు తిరిగి వెళ్లి మళ్లీ ప్రయత్నించండి.</p>
+            <Link className="button button-outline" to="/my-loans">నా రుణాలకు తిరిగి వెళ్లండి</Link>
           </div>
         ) : loan && (
           <>
             <div className="repayment-heading">
               <div className="loan-page-heading">
-                <p className="section-eyebrow">Borrower account</p>
-                <h1>Loan repayment</h1>
-                <p>{loan.purpose} · Hi {user.name.split(' ')[0]}, track your progress and payment history.</p>
+                <p className="section-eyebrow">రుణగ్రహీత ఖాతా</p>
+                <h1>రుణ చెల్లింపు</h1>
+                <p>{loan.purpose} · నమస్కారం {user.name.split(' ')[0]}, మీ పురోగతి, చెల్లింపు చరిత్రను చూడండి.</p>
               </div>
-              <span className={`loan-status status-${loan.status.toLowerCase()}`}>{loan.status.toLowerCase()}</span>
+              <span className={`loan-status status-${loan.status.toLowerCase()}`}>{statusLabels[loan.status] || 'తెలియని స్థితి'}</span>
             </div>
 
             <AuthMessage type="notice">{notice}</AuthMessage>
             <AuthMessage>{error}</AuthMessage>
 
-            <section className="repayment-summary" aria-label="Loan repayment summary">
+            <section className="repayment-summary" aria-label="రుణ తిరిగి చెల్లింపు సారాంశం">
               <div className="repayment-total">
-                <span>Total repayable</span>
+                <span>మొత్తం తిరిగి చెల్లించాల్సినది</span>
                 <strong>{currencyFormatter.format(totalAmount)}</strong>
-                <div className="repayment-progress" role="progressbar" aria-label="Repayment progress" aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100">
+                <div className="repayment-progress" role="progressbar" aria-label="తిరిగి చెల్లింపు పురోగతి" aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100">
                   <span style={{ width: `${progress}%` }} />
                 </div>
-                <small>{progress}% repaid</small>
+                <small>{progress}% చెల్లించబడింది</small>
               </div>
               <div className="repayment-summary-item">
-                <span>Paid amount</span>
+                <span>చెల్లించిన మొత్తం</span>
                 <strong>{currencyFormatter.format(paidAmount)}</strong>
               </div>
               <div className="repayment-summary-item">
-                <span>Remaining amount</span>
+                <span>మిగిలిన మొత్తం</span>
                 <strong>{currencyFormatter.format(remainingAmount)}</strong>
               </div>
               <div className="repayment-summary-item">
-                <span>Next payment</span>
+                <span>తదుపరి చెల్లింపు</span>
                 <strong>{formatDate(nextPaymentDate)}</strong>
               </div>
               <div className="repayment-summary-item">
-                <span>Due date</span>
+                <span>గడువు తేదీ</span>
                 <strong>{formatDate(dueDate)}</strong>
               </div>
             </section>
@@ -261,17 +274,17 @@ function RepaymentPage() {
               <section className="repayment-history-card">
                 <div className="repayment-section-heading">
                   <div>
-                    <p className="section-eyebrow">Your activity</p>
-                    <h2>Repayment history</h2>
+                    <p className="section-eyebrow">మీ లావాదేవీలు</p>
+                    <h2>తిరిగి చెల్లింపు చరిత్ర</h2>
                   </div>
                   <section className="repayment-history-card repayment-schedule-card">
                     <div className="repayment-section-heading">
-                      <div><p className="section-eyebrow">Scheduled installments</p><h2>EMI schedule</h2></div>
+                      <div><p className="section-eyebrow">షెడ్యూల్ చేసిన వాయిదాలు</p><h2>EMI షెడ్యూల్</h2></div>
                     </div>
                     {repayments.length ? (
                       <div className="lender-workflow-table-wrap">
                         <table className="lender-workflow-table">
-                          <thead><tr><th>Installment</th><th>Due date</th><th>Principal</th><th>Interest</th><th>Total</th><th>Paid</th><th>Status</th></tr></thead>
+                          <thead><tr><th>వాయిదా</th><th>గడువు తేదీ</th><th>అసలు</th><th>వడ్డీ</th><th>మొత్తం</th><th>చెల్లించినది</th><th>స్థితి</th></tr></thead>
                           <tbody>{repayments.map((repayment) => <tr key={repayment._id}>
                             <td>EMI {repayment.installmentNumber}</td>
                             <td>{formatDate(repayment.dueDate)}</td>
@@ -279,18 +292,18 @@ function RepaymentPage() {
                             <td>{currencyFormatter.format(repayment.interestAmount)}</td>
                             <td>{currencyFormatter.format(repayment.amount)}</td>
                             <td>{currencyFormatter.format(repayment.paidAmount)}</td>
-                            <td>{repayment.status}</td>
+                            <td>{statusLabels[repayment.status] || 'తెలియని స్థితి'}</td>
                           </tr>)}</tbody>
                         </table>
                       </div>
-                    ) : <p>No EMI schedule is available until the loan is fully funded.</p>}
+                    ) : <p>రుణానికి పూర్తిగా నిధులు సమకూరే వరకు EMI షెడ్యూల్ అందుబాటులో ఉండదు.</p>}
                   </section>
-                  <span>{transactions.length} {transactions.length === 1 ? 'payment' : 'payments'}</span>
+                  <span>{transactions.length} {transactions.length === 1 ? 'చెల్లింపు' : 'చెల్లింపులు'}</span>
                 </div>
                 {transactions.length === 0 ? (
                   <div className="repayment-history-empty">
                     <span aria-hidden="true">↗</span>
-                    <p>Your completed EMI payments will appear here.</p>
+                    <p>మీరు చేసిన EMI చెల్లింపులు ఇక్కడ కనిపిస్తాయి.</p>
                   </div>
                 ) : (
                   <div className="repayment-history-list">
@@ -298,13 +311,13 @@ function RepaymentPage() {
                       <article className="repayment-history-row" key={transaction._id}>
                         <span className="repayment-history-icon" aria-hidden="true">✓</span>
                         <div className="repayment-history-copy">
-                          <strong>Loan repayment</strong>
-                          <span>{formatDate(transaction.createdAt)} · Ref {transaction.reference}</span>
+                          <strong>రుణ తిరిగి చెల్లింపు</strong>
+                          <span>{formatDate(transaction.createdAt)} · సూచన {transaction.reference}</span>
                         </div>
                         <div className="repayment-history-amount">
                           <strong>−{currencyFormatter.format(transaction.amount)}</strong>
                           <span className={`repayment-transaction-status transaction-${transaction.status.toLowerCase()}`}>
-                            {transaction.status.toLowerCase()}
+                            {statusLabels[transaction.status] || 'తెలియని స్థితి'}
                           </span>
                         </div>
                       </article>
@@ -314,16 +327,16 @@ function RepaymentPage() {
               </section>
 
               <aside className="repayment-form-card">
-                <p className="section-eyebrow">Test-mode wallet</p>
-                <h2>{canRepay ? 'Make a repayment' : loan.status === 'DEFAULTED' ? 'Payment unavailable' : 'Repayment complete'}</h2>
+                <p className="section-eyebrow">పరీక్ష మోడ్ వాలెట్</p>
+                <h2>{canRepay ? 'చెల్లింపు చేయండి' : loan.status === 'DEFAULTED' ? 'చెల్లింపు అందుబాటులో లేదు' : 'తిరిగి చెల్లింపు పూర్తయింది'}</h2>
                 <div className="repayment-wallet-balance">
-                  <span>Available balance</span>
+                  <span>అందుబాటులో ఉన్న నిల్వ</span>
                   <strong>{currencyFormatter.format(walletBalance)}</strong>
                 </div>
                 {canRepay && (
                   <form className="repayment-wallet-deposit" onSubmit={handleAddFunds}>
                     <label className="auth-field" htmlFor="test-wallet-deposit">
-                      <span>Add test funds</span>
+                      <span>పరీక్ష నిధులు జోడించండి</span>
                       <div className="amount-input-wrap repayment-amount-wrap">
                         <span aria-hidden="true">$</span>
                         <input
@@ -339,14 +352,14 @@ function RepaymentPage() {
                       </div>
                     </label>
                     <button className="button button-outline" type="submit" disabled={addingFunds}>
-                      {addingFunds ? 'Adding…' : 'Add test funds'}
+                      {addingFunds ? 'జోడిస్తోంది…' : 'పరీక్ష నిధులు జోడించండి'}
                     </button>
                   </form>
                 )}
                 {canRepay ? (
                   <form onSubmit={handleSubmit}>
                     <label className="auth-field" htmlFor="repayment-amount">
-                      <span>Repayment amount</span>
+                      <span>తిరిగి చెల్లింపు మొత్తం</span>
                       <div className="amount-input-wrap repayment-amount-wrap">
                         <span aria-hidden="true">$</span>
                         <input
@@ -361,25 +374,25 @@ function RepaymentPage() {
                           required
                         />
                       </div>
-                      <small>Up to {currencyFormatter.format(remainingAmount)} remaining</small>
+                      <small>మిగిలిన మొత్తం {currencyFormatter.format(remainingAmount)} వరకు</small>
                     </label>
                     <button className="button button-primary repayment-submit" type="submit" disabled={submitting}>
                       {submitting ? (
-                        <><span className="loading-spinner" aria-hidden="true" /> Processing…</>
+                        <><span className="loading-spinner" aria-hidden="true" /> ప్రాసెస్ అవుతోంది…</>
                       ) : (
-                        <>Make Repayment <span aria-hidden="true">→</span></>
+                        <>చెల్లించండి <span aria-hidden="true">→</span></>
                       )}
                     </button>
                   </form>
                 ) : loan.status === 'DEFAULTED' ? (
-                  <p className="repayment-complete-copy">This loan is marked defaulted. Contact the administrator for next steps.</p>
+                  <p className="repayment-complete-copy">ఈ రుణం ఎగవేతగా గుర్తించబడింది. తదుపరి చర్యల కోసం నిర్వాహకుడిని సంప్రదించండి.</p>
                 ) : (
                   <p className="repayment-complete-copy">
-                    This loan is fully repaid. You can still review its transaction history.
+                    ఈ రుణం పూర్తిగా చెల్లించబడింది. దీని లావాదేవీ చరిత్రను చూడవచ్చు.
                   </p>
                 )}
                 <p className="repayment-demo-note">
-                  Test mode: payments debit this wallet, allocate principal and interest, and credit lender wallets. No real money moves.
+                  పరీక్ష మోడ్: చెల్లింపులు ఈ వాలెట్ నుంచి తగ్గించి, అసలు, వడ్డీని కేటాయించి, రుణదాతల వాలెట్‌లకు జమ చేస్తాయి. నిజమైన డబ్బు బదిలీ కాదు.
                 </p>
               </aside>
             </div>

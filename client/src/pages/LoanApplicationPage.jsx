@@ -9,13 +9,40 @@ import { validateLoanApplicationSignature } from '../utils/loanApplicationSignat
 import './LoanApplicationPage.css'
 
 const categories = [
-  ['EDUCATION', 'Education'],
-  ['MEDICAL', 'Medical'],
-  ['BUSINESS', 'Business'],
-  ['HOME_IMPROVEMENT', 'Home improvement'],
-  ['PERSONAL', 'Personal'],
-  ['OTHER', 'Other'],
+  ['EDUCATION', 'విద్య'],
+  ['MEDICAL', 'వైద్యం'],
+  ['BUSINESS', 'వ్యాపారం'],
+  ['HOME_IMPROVEMENT', 'ఇంటి మెరుగుదల'],
+  ['PERSONAL', 'వ్యక్తిగత అవసరాలు'],
+  ['OTHER', 'ఇతర'],
 ]
+
+const loanStatuses = {
+  DRAFT: 'ముసాయిదా',
+  SUBMITTED: 'సమర్పించబడింది',
+  PENDING: 'పెండింగ్‌లో ఉంది',
+  UNDER_REVIEW: 'సమీక్షలో ఉంది',
+  VERIFIED: 'ధృవీకరించబడింది',
+  APPROVED: 'ఆమోదించబడింది',
+  MORE_INFO_REQUIRED: 'మరింత సమాచారం అవసరం',
+  REJECTED: 'తిరస్కరించబడింది',
+}
+
+function localizeSignatureError(message, accountName) {
+  if (message === 'Type your full account name as your electronic signature.') {
+    return 'ఎలక్ట్రానిక్ సంతకంగా మీ పూర్తి ఖాతా పేరును టైప్ చేయండి.'
+  }
+  if (message === 'Your account name could not be verified. Reload the page and try again.') {
+    return 'మీ ఖాతా పేరును ధృవీకరించలేకపోయాం. పేజీని మళ్లీ లోడ్ చేసి ప్రయత్నించండి.'
+  }
+  if (message.startsWith('Type your full account name as registered:')) {
+    return `నమోదైన మీ పూర్తి ఖాతా పేరును టైప్ చేయండి: ${String(accountName).trim()}.`
+  }
+  if (message === 'Accept the electronic signature declaration before submitting.') {
+    return 'సమర్పించే ముందు ఎలక్ట్రానిక్ సంతక ప్రకటనకు సమ్మతించండి.'
+  }
+  return message
+}
 
 function monthlyPayment(amount, rate, months) {
   if (!amount || !months) return 0
@@ -26,7 +53,7 @@ function monthlyPayment(amount, rate, months) {
 }
 
 function currency(value) {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Number(value) || 0)
+  return new Intl.NumberFormat('te-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value) || 0)
 }
 
 function LoanApplicationPage() {
@@ -81,7 +108,7 @@ function LoanApplicationPage() {
         }
         setSupportDocument(application.documents?.find((document) => document.type === 'LOAN_SUPPORT') || null)
       })
-      .catch((requestError) => setError(getApiErrorMessage(requestError, 'Could not load your verified profile or loan settings.')))
+      .catch((requestError) => setError(getApiErrorMessage(requestError, 'మీ ధృవీకరించిన ప్రొఫైల్ లేదా రుణ సెట్టింగ్‌లను లోడ్ చేయలేకపోయాం.')))
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
@@ -130,17 +157,17 @@ function LoanApplicationPage() {
 
   function validateDetails() {
     if (!Number.isFinite(amount) || amount < (settings?.minimumLoanAmount || 100) || amount > (settings?.maximumLoanAmount || 100000)) {
-      return `Request an amount between ${settings?.minimumLoanAmount || 100} and ${settings?.maximumLoanAmount || 100000}.`
+      return `${settings?.minimumLoanAmount || 100} నుంచి ${settings?.maximumLoanAmount || 100000} మధ్య మొత్తాన్ని కోరండి.`
     }
     if (!values.purposeCategory || values.purpose.trim().length < 2 || values.description.trim().length < 20) {
-      return 'Choose a purpose and provide a description of at least 20 characters.'
+      return 'ఉద్దేశ్యాన్ని ఎంచుకుని, కనీసం 20 అక్షరాల వివరణ ఇవ్వండి.'
     }
-    if (!Number.isInteger(duration) || duration < 1 || duration > 60) return 'Choose a loan term from 1 to 60 months.'
+    if (!Number.isInteger(duration) || duration < 1 || duration > 60) return '1 నుంచి 60 నెలల మధ్య రుణ కాలాన్ని ఎంచుకోండి.'
     if (!Number.isFinite(rate) || rate < settings.minimumInterestRate || rate > settings.maximumInterestRate) {
-      return `Choose a preferred annual interest rate from ${settings.minimumInterestRate}% to ${settings.maximumInterestRate}%.`
+      return `${settings.minimumInterestRate}% నుంచి ${settings.maximumInterestRate}% మధ్య వార్షిక వడ్డీ రేటును ఎంచుకోండి.`
     }
     if (payment > Math.max(0, income * maxDti / 100 - obligations)) {
-      return `This monthly payment exceeds your ${maxDti}% income-based limit. At this term and rate, the maximum eligible amount is ${Math.floor(maximumEligibleAmount)}.`
+      return `ఈ నెలవారీ చెల్లింపు మీ ఆదాయంలో ${maxDti}% పరిమితిని మించుతోంది. ఈ కాలవ్యవధి, వడ్డీ రేటుతో అర్హమైన గరిష్ఠ మొత్తం ${Math.floor(maximumEligibleAmount)}.`
     }
     return ''
   }
@@ -153,7 +180,7 @@ function LoanApplicationPage() {
     }, draftId)
     const loan = data.data.loan
     setDraftId(loan._id)
-    setNotice(`Draft saved as ${loan.applicationNumber}.`)
+    setNotice(`ముసాయిదా ${loan.applicationNumber}గా సేవ్ చేయబడింది.`)
     return loan
   }
 
@@ -162,9 +189,9 @@ function LoanApplicationPage() {
     try {
       const { data } = await kycApi.getMine()
       setKyc(data.data.application)
-      setError('Your KYC application is no longer submitted. Submit it again before continuing with this loan.')
+      setError('మీ KYC దరఖాస్తు సమర్పించిన స్థితిలో లేదు. ఈ రుణ దరఖాస్తును కొనసాగించే ముందు KYCని మళ్లీ సమర్పించండి.')
     } catch (refreshError) {
-      setError(getApiErrorMessage(refreshError, 'Your KYC status could not be refreshed. Please reload and try again.'))
+      setError(getApiErrorMessage(refreshError, 'మీ KYC స్థితిని తాజా చేయలేకపోయాం. పేజీని మళ్లీ లోడ్ చేసి ప్రయత్నించండి.'))
     }
     return true
   }
@@ -177,7 +204,7 @@ function LoanApplicationPage() {
       navigate('/borrower/dashboard')
     } catch (requestError) {
       if (!await refreshKycIfRequired(requestError)) {
-        setError(getApiErrorMessage(requestError, 'Could not save your loan application draft.'))
+        setError(getApiErrorMessage(requestError, 'మీ రుణ దరఖాస్తు ముసాయిదాను సేవ్ చేయలేకపోయాం.'))
       }
     } finally {
       setBusy(false)
@@ -197,7 +224,7 @@ function LoanApplicationPage() {
       setStep(2)
     } catch (requestError) {
       if (!await refreshKycIfRequired(requestError)) {
-        setError(getApiErrorMessage(requestError, 'Could not save your application details.'))
+        setError(getApiErrorMessage(requestError, 'మీ దరఖాస్తు వివరాలను సేవ్ చేయలేకపోయాం.'))
       }
     } finally {
       setBusy(false)
@@ -212,9 +239,9 @@ function LoanApplicationPage() {
       const { data } = await kycApi.uploadDocument('LOAN_SUPPORT', file)
       setSupportDocument(data.data.document)
       setSupportFile(file)
-      setNotice('Supporting document uploaded securely.')
+      setNotice('సహాయక పత్రం సురక్షితంగా అప్‌లోడ్ చేయబడింది.')
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Upload a JPG, PNG, or PDF file up to 5 MB.'))
+      setError(getApiErrorMessage(requestError, '5 MB వరకు ఉన్న JPG, PNG లేదా PDF ఫైల్‌ను అప్‌లోడ్ చేయండి.'))
     } finally {
       setBusy(false)
     }
@@ -229,7 +256,7 @@ function LoanApplicationPage() {
       return
     }
     if (supportRequired && !supportDocument) {
-      setError('Upload a supporting document for medical or business loan applications.')
+      setError('వైద్య లేదా వ్యాపార రుణ దరఖాస్తులకు సహాయక పత్రాన్ని అప్‌లోడ్ చేయండి.')
       setStep(2)
       return
     }
@@ -238,8 +265,8 @@ function LoanApplicationPage() {
       accountName: user.name,
       consentAccepted: esignConsent,
     })
-    setSignatureError(signatureValidation.signatureError)
-    setConsentError(signatureValidation.consentError)
+    setSignatureError(localizeSignatureError(signatureValidation.signatureError, user.name))
+    setConsentError(localizeSignatureError(signatureValidation.consentError, user.name))
     if (signatureValidation.signatureError || signatureValidation.consentError) {
       return
     }
@@ -251,111 +278,111 @@ function LoanApplicationPage() {
         esignConsent,
         typedName,
       })
-      setNotice(`Application ${data.data.loan.applicationNumber} submitted for review.`)
+      setNotice(`దరఖాస్తు ${data.data.loan.applicationNumber} సమీక్ష కోసం సమర్పించబడింది.`)
       window.setTimeout(() => navigate('/my-loans'), 900)
     } catch (requestError) {
       const fieldErrors = requestError.response?.data?.errors
       if (fieldErrors?.typedName || fieldErrors?.esignConsent) {
-        setSignatureError(fieldErrors.typedName || '')
-        setConsentError(fieldErrors.esignConsent || '')
+        setSignatureError(localizeSignatureError(fieldErrors.typedName || '', user.name))
+        setConsentError(localizeSignatureError(fieldErrors.esignConsent || '', user.name))
       } else if (!await refreshKycIfRequired(requestError)) {
-        setError(getApiErrorMessage(requestError, 'Could not submit your loan application.'))
+        setError(getApiErrorMessage(requestError, 'మీ రుణ దరఖాస్తును సమర్పించలేకపోయాం.'))
       }
     } finally {
       setBusy(false)
     }
   }
 
-  if (loading) return <main className="loan-wizard-loading">Loading your KYC profile…</main>
+  if (loading) return <main className="loan-wizard-loading">మీ KYC ప్రొఫైల్ లోడ్ అవుతోంది…</main>
 
   return (
     <main className="loan-app-page loan-wizard-page">
       <header className="dashboard-nav">
         <Logo home />
-        <nav className="loan-nav-links" aria-label="Account navigation">
-          <Link to="/borrower/dashboard">Dashboard</Link>
-          <Link to="/my-loans">My loans</Link>
+        <nav className="loan-nav-links" aria-label="ఖాతా నావిగేషన్">
+          <Link to="/borrower/dashboard">డాష్‌బోర్డ్</Link>
+          <Link to="/my-loans">నా రుణాలు</Link>
           <NotificationBell />
         </nav>
       </header>
       <div className="loan-page-shell">
-        <Link className="loan-back-link" to="/borrower/dashboard">← Back to dashboard</Link>
+        <Link className="loan-back-link" to="/borrower/dashboard">← డాష్‌బోర్డ్‌కు తిరిగి వెళ్లండి</Link>
         <div className="loan-page-heading">
-          <p className="section-eyebrow">Borrower application</p>
-          <h1>Apply for a loan</h1>
-          <p>Loan requests use your submitted KYC profile, receive lender review, and require verified KYC before administrator approval.</p>
+          <p className="section-eyebrow">రుణగ్రహీత దరఖాస్తు</p>
+          <h1>రుణం కోసం దరఖాస్తు చేయండి</h1>
+          <p>రుణ అభ్యర్థనకు మీరు సమర్పించిన KYC ప్రొఫైల్ ఉపయోగించబడుతుంది, రుణదాత సమీక్షిస్తారు, నిర్వాహకుడి ఆమోదానికి KYC ధృవీకరణ అవసరం.</p>
         </div>
         {error && <AuthMessage>{error}</AuthMessage>}
         {notice && <AuthMessage type="notice">{notice}</AuthMessage>}
         {!kycSubmitted ? (
           <section className="loan-wizard-card">
-            <h2>Submit your KYC first</h2>
-            <p>Complete and submit your KYC application before you can apply for a loan. Current status: <strong>{kyc?.status || 'NOT STARTED'}</strong></p>
-            <Link className="button button-primary" to="/borrower/onboarding">Complete KYC</Link>
+            <h2>ముందుగా మీ KYC సమర్పించండి</h2>
+            <p>రుణానికి దరఖాస్తు చేసే ముందు KYC దరఖాస్తును పూర్తి చేసి సమర్పించండి. ప్రస్తుత స్థితి: <strong>{loanStatuses[kyc?.status] || 'ప్రారంభించలేదు'}</strong></p>
+            <Link className="button button-primary" to="/borrower/onboarding">KYC పూర్తి చేయండి</Link>
           </section>
         ) : (
           <section className="loan-wizard-card">
             <div className="loan-wizard-progress">
-              <span>Step {step} of 3</span>
-              <strong>{['Loan details', 'Supporting documents', 'Review & e-sign'][step - 1]}</strong>
+              <span>దశ {step} / 3</span>
+              <strong>{['రుణ వివరాలు', 'సహాయక పత్రాలు', 'సమీక్ష & ఇ-సంతకం'][step - 1]}</strong>
             </div>
             <div className="loan-wizard-track"><span style={{ width: `${(step / 3) * 100}%` }} /></div>
             {step === 1 && (
               <div className="loan-wizard-content">
                 <div className="loan-wizard-fields">
-                  <label className="auth-field"><span>Loan amount</span><input name="amount" type="number" min={settings.minimumLoanAmount} max={settings.maximumLoanAmount} step="0.01" value={values.amount} onChange={update} placeholder={`${settings.minimumLoanAmount}–${settings.maximumLoanAmount}`} /></label>
-                  <label className="auth-field"><span>Purpose</span><select name="purposeCategory" value={values.purposeCategory} onChange={update}><option value="">Choose purpose</option>{categories.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-                  <label className="auth-field"><span>Purpose title</span><input name="purpose" maxLength={100} value={values.purpose} onChange={update} placeholder="e.g. Nursing course tuition" /></label>
-                  <label className="auth-field"><span>Tenure (months)</span><select name="duration" value={values.duration} onChange={update}>{[3, 6, 9, 12, 18, 24, 36, 48, 60].map((months) => <option value={months} key={months}>{months} months</option>)}</select></label>
-                  <label className="auth-field"><span>Preferred annual interest rate (%)</span><input name="preferredInterestRate" type="number" min={settings.minimumInterestRate} max={settings.maximumInterestRate} step="0.01" value={values.preferredInterestRate} onChange={update} placeholder={`${settings.minimumInterestRate}–${settings.maximumInterestRate}`} /></label>
-                  <label className="auth-field loan-wizard-wide"><span>Describe how the loan will be used</span><textarea name="description" rows="4" minLength="20" maxLength="2000" value={values.description} onChange={update} placeholder="Explain the expense, timing, and how you plan to repay." /></label>
+                  <label className="auth-field"><span>రుణ మొత్తం</span><input name="amount" type="number" min={settings.minimumLoanAmount} max={settings.maximumLoanAmount} step="0.01" value={values.amount} onChange={update} placeholder={`${settings.minimumLoanAmount}–${settings.maximumLoanAmount}`} /></label>
+                  <label className="auth-field"><span>ఉద్దేశ్యం</span><select name="purposeCategory" value={values.purposeCategory} onChange={update}><option value="">ఉద్దేశ్యాన్ని ఎంచుకోండి</option>{categories.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+                  <label className="auth-field"><span>ఉద్దేశ్య శీర్షిక</span><input name="purpose" maxLength={100} value={values.purpose} onChange={update} placeholder="ఉదా: నర్సింగ్ కోర్సు ఫీజు" /></label>
+                  <label className="auth-field"><span>కాలవ్యవధి (నెలలు)</span><select name="duration" value={values.duration} onChange={update}>{[3, 6, 9, 12, 18, 24, 36, 48, 60].map((months) => <option value={months} key={months}>{months} నెలలు</option>)}</select></label>
+                  <label className="auth-field"><span>కోరుకున్న వార్షిక వడ్డీ రేటు (%)</span><input name="preferredInterestRate" type="number" min={settings.minimumInterestRate} max={settings.maximumInterestRate} step="0.01" value={values.preferredInterestRate} onChange={update} placeholder={`${settings.minimumInterestRate}–${settings.maximumInterestRate}`} /></label>
+                  <label className="auth-field loan-wizard-wide"><span>రుణాన్ని ఎలా ఉపయోగిస్తారో వివరించండి</span><textarea name="description" rows="4" minLength="20" maxLength="2000" value={values.description} onChange={update} placeholder="ఖర్చు, సమయం, తిరిగి చెల్లించే విధానాన్ని వివరించండి." /></label>
                 </div>
                 <div className="loan-calculator-card">
-                  <div><span>Estimated monthly EMI</span><strong>{currency(payment)}</strong></div>
-                  <div><span>Total interest</span><strong>{currency(totalInterest)}</strong></div>
-                  <div><span>Total repayable</span><strong>{currency(totalRepayable)}</strong></div>
+                  <div><span>అంచనా నెలవారీ EMI</span><strong>{currency(payment)}</strong></div>
+                  <div><span>మొత్తం వడ్డీ</span><strong>{currency(totalInterest)}</strong></div>
+                  <div><span>మొత్తం తిరిగి చెల్లించాల్సినది</span><strong>{currency(totalRepayable)}</strong></div>
                 </div>
                 <p className={`loan-eligibility-note${amount > maximumEligibleAmount ? ' is-warning' : ''}`}>
                   {income > 0
-                    ? `Eligibility uses verified income and obligations with an EMI limit of ${maxDti}% of income. Estimated maximum for this term: ${currency(maximumEligibleAmount)}.`
-                    : 'Verified income data is required for eligibility calculations.'}
+                    ? `ధృవీకరించిన ఆదాయం, బాధ్యతల ఆధారంగా అర్హత లెక్కిస్తాం; EMI పరిమితి ఆదాయంలో ${maxDti}%. ఈ కాలానికి అంచనా గరిష్ఠ మొత్తం: ${currency(maximumEligibleAmount)}.`
+                    : 'అర్హత లెక్కించడానికి ధృవీకరించిన ఆదాయ వివరాలు అవసరం.'}
                 </p>
                 <details className="loan-schedule-preview">
-                  <summary>View monthly repayment schedule preview (first 12 months)</summary>
-                  <div className="loan-schedule-scroll"><table><thead><tr><th>Month</th><th>Due</th><th>EMI</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody>
-                    {schedule.map((row) => <tr key={row.month}><td>{row.month}</td><td>{row.dueDate.toLocaleDateString()}</td><td>{currency(row.installment)}</td><td>{currency(row.principal)}</td><td>{currency(row.interest)}</td><td>{currency(row.balance)}</td></tr>)}
-                    {!schedule.length && <tr><td colSpan="6">Enter an amount and term to preview the schedule.</td></tr>}
+                  <summary>నెలవారీ తిరిగి చెల్లింపు షెడ్యూల్ ప్రివ్యూ చూడండి (మొదటి 12 నెలలు)</summary>
+                  <div className="loan-schedule-scroll"><table><thead><tr><th>నెల</th><th>గడువు</th><th>EMI</th><th>అసలు</th><th>వడ్డీ</th><th>బాకీ</th></tr></thead><tbody>
+                    {schedule.map((row) => <tr key={row.month}><td>{row.month}</td><td>{row.dueDate.toLocaleDateString('te-IN')}</td><td>{currency(row.installment)}</td><td>{currency(row.principal)}</td><td>{currency(row.interest)}</td><td>{currency(row.balance)}</td></tr>)}
+                    {!schedule.length && <tr><td colSpan="6">షెడ్యూల్ ప్రివ్యూ చూడటానికి మొత్తం, కాలవ్యవధి నమోదు చేయండి.</td></tr>}
                   </tbody></table></div>
                 </details>
               </div>
             )}
             {step === 2 && (
               <div className="loan-wizard-content">
-                <h2>Supporting documents</h2>
-                <p>Medical and business applications require a document that supports the stated purpose. Other purposes may add one if available.</p>
+                <h2>సహాయక పత్రాలు</h2>
+                <p>వైద్య, వ్యాపార దరఖాస్తులకు పేర్కొన్న ఉద్దేశ్యానికి మద్దతిచ్చే పత్రం అవసరం. ఇతర ఉద్దేశ్యాలకు అందుబాటులో ఉంటే జతచేయవచ్చు.</p>
                 <label className="loan-support-upload">
-                  <strong>{supportDocument ? 'Supporting document uploaded' : 'Choose a supporting document'}</strong>
-                  <span>{supportFile?.name || 'JPG, PNG, or PDF · maximum 5 MB'}</span>
+                  <strong>{supportDocument ? 'సహాయక పత్రం అప్‌లోడ్ చేయబడింది' : 'సహాయక పత్రాన్ని ఎంచుకోండి'}</strong>
+                  <span>{supportFile?.name || 'JPG, PNG లేదా PDF · గరిష్ఠం 5 MB'}</span>
                   <input type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" disabled={busy} onChange={(event) => uploadSupport(event.target.files?.[0])} />
                 </label>
-                {supportRequired && !supportDocument && <p className="loan-eligibility-note is-warning">Required for this loan purpose.</p>}
-                <p className="loan-data-note">The server calculates the risk score and grade from your verified income, obligations, employment and repayment history when you submit.</p>
+                {supportRequired && !supportDocument && <p className="loan-eligibility-note is-warning">ఈ రుణ ఉద్దేశ్యానికి ఇది తప్పనిసరి.</p>}
+                <p className="loan-data-note">మీరు సమర్పించినప్పుడు ధృవీకరించిన ఆదాయం, బాధ్యతలు, ఉద్యోగం, తిరిగి చెల్లింపు చరిత్ర ఆధారంగా సర్వర్ రిస్క్ స్కోరు, గ్రేడ్‌ను లెక్కిస్తుంది.</p>
               </div>
             )}
             {step === 3 && (
               <div className="loan-wizard-content">
-                <h2>Review and electronic signature</h2>
+                <h2>సమీక్ష మరియు ఎలక్ట్రానిక్ సంతకం</h2>
                 <dl className="loan-review-list">
-                  <div><dt>Application number</dt><dd>{draftId ? 'Assigned to saved draft' : 'Assigned when saved'}</dd></div>
-                  <div><dt>Requested</dt><dd>{currency(amount)}</dd></div>
-                  <div><dt>Purpose</dt><dd>{categories.find(([key]) => key === values.purposeCategory)?.[1] || '—'} · {values.purpose || '—'}</dd></div>
-                  <div><dt>Term / preferred rate</dt><dd>{duration} months · {rate}% APR</dd></div>
-                  <div><dt>Estimated EMI / total interest</dt><dd>{currency(payment)} / {currency(totalInterest)}</dd></div>
-                  <div><dt>Repayment account</dt><dd>{kyc?.bank?.accountNumberMasked || 'Verified account on file'}</dd></div>
-                  <div><dt>Risk assessment</dt><dd>Calculated by the server on submission</dd></div>
+                  <div><dt>దరఖాస్తు సంఖ్య</dt><dd>{draftId ? 'సేవ్ చేసిన ముసాయిదాకు కేటాయించబడింది' : 'సేవ్ చేసినప్పుడు కేటాయించబడుతుంది'}</dd></div>
+                  <div><dt>కోరిన మొత్తం</dt><dd>{currency(amount)}</dd></div>
+                  <div><dt>ఉద్దేశ్యం</dt><dd>{categories.find(([key]) => key === values.purposeCategory)?.[1] || '—'} · {values.purpose || '—'}</dd></div>
+                  <div><dt>కాలవ్యవధి / కోరిన రేటు</dt><dd>{duration} నెలలు · {rate}% APR</dd></div>
+                  <div><dt>అంచనా EMI / మొత్తం వడ్డీ</dt><dd>{currency(payment)} / {currency(totalInterest)}</dd></div>
+                  <div><dt>తిరిగి చెల్లింపు ఖాతా</dt><dd>{kyc?.bank?.accountNumberMasked || 'ధృవీకరించిన ఖాతా నమోదు చేయబడింది'}</dd></div>
+                  <div><dt>రిస్క్ అంచనా</dt><dd>సమర్పించినప్పుడు సర్వర్ లెక్కిస్తుంది</dd></div>
                 </dl>
                 <label className="auth-field loan-esign-name">
-                  <span>Type your full account name as electronic signature: <strong>{user.name}</strong></span>
+                  <span>ఎలక్ట్రానిక్ సంతకంగా మీ పూర్తి ఖాతా పేరును టైప్ చేయండి: <strong>{user.name}</strong></span>
                   <input
                     value={typedName}
                     onChange={(event) => {
@@ -382,17 +409,17 @@ function LoanApplicationPage() {
                     aria-invalid={Boolean(consentError)}
                     aria-describedby={consentError ? 'loan-consent-error' : undefined}
                   />
-                  <span>I authorize PeerLend to submit this application for admin review and confirm the details are accurate.</span>
+                  <span>ఈ దరఖాస్తును నిర్వాహక సమీక్షకు సమర్పించడానికి PeerLend‌కు అనుమతిస్తున్నాను; వివరాలు సరైనవని నిర్ధారిస్తున్నాను.</span>
                 </label>
                 {consentError && <p className="loan-esign-field-error loan-consent-error" id="loan-consent-error" role="alert">{consentError}</p>}
               </div>
             )}
             <div className="loan-wizard-actions">
-              <button type="button" className="button button-outline" disabled={step === 1 || busy} onClick={() => setStep((current) => Math.max(1, current - 1))}>Back</button>
-              <button type="button" className="button button-outline loan-wizard-save" disabled={busy} onClick={saveAndExit}>{busy ? 'Saving…' : 'Save & continue later'}</button>
+              <button type="button" className="button button-outline" disabled={step === 1 || busy} onClick={() => setStep((current) => Math.max(1, current - 1))}>వెనుకకు</button>
+              <button type="button" className="button button-outline loan-wizard-save" disabled={busy} onClick={saveAndExit}>{busy ? 'సేవ్ అవుతోంది…' : 'సేవ్ చేసి తర్వాత కొనసాగించండి'}</button>
               {step < 3
-                ? <button type="button" className="button button-primary" disabled={busy} onClick={step === 1 ? continueFromDetails : () => setStep(3)}>{busy ? 'Saving…' : 'Continue'} →</button>
-                : <button type="button" className="button button-primary" disabled={busy} onClick={submitApplication}>{busy ? 'Submitting…' : 'Submit application'} →</button>}
+                ? <button type="button" className="button button-primary" disabled={busy} onClick={step === 1 ? continueFromDetails : () => setStep(3)}>{busy ? 'సేవ్ అవుతోంది…' : 'కొనసాగించండి'} →</button>
+                : <button type="button" className="button button-primary" disabled={busy} onClick={submitApplication}>{busy ? 'సమర్పిస్తోంది…' : 'దరఖాస్తు సమర్పించండి'} →</button>}
             </div>
           </section>
         )}

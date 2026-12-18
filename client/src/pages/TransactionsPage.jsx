@@ -9,38 +9,53 @@ import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { getApiErrorMessage, transactionApi } from '../services/api.js'
 import './TransactionsPage.css'
 
-const currencyFormatter = new Intl.NumberFormat(undefined, {
+const currencyFormatter = new Intl.NumberFormat('te-IN', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'INR',
   maximumFractionDigits: 2,
 })
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
+const dateFormatter = new Intl.DateTimeFormat('te-IN', {
   year: 'numeric',
   month: 'short',
   day: 'numeric',
 })
 
 const filters = [
-  { label: 'All', value: 'ALL' },
-  { label: 'Funding', value: 'FUNDING' },
-  { label: 'Loan disbursement', value: 'DISBURSEMENT' },
-  { label: 'Repayment', value: 'REPAYMENT' },
-  { label: 'Interest', value: 'INTEREST' },
-  { label: 'Deposit', value: 'DEPOSIT' },
-  { label: 'Withdrawal', value: 'WITHDRAWAL' },
-  { label: 'Refund', value: 'REFUND' },
+  { label: 'అన్నీ', value: 'ALL' },
+  { label: 'నిధుల సమీకరణ', value: 'FUNDING' },
+  { label: 'రుణ పంపిణీ', value: 'DISBURSEMENT' },
+  { label: 'తిరిగి చెల్లింపు', value: 'REPAYMENT' },
+  { label: 'వడ్డీ', value: 'INTEREST' },
+  { label: 'డిపాజిట్', value: 'DEPOSIT' },
+  { label: 'విత్‌డ్రా', value: 'WITHDRAWAL' },
+  { label: 'వాపసు', value: 'REFUND' },
 ]
 
 function formatDate(value) {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : dateFormatter.format(date)
+  return Number.isNaN(date.getTime()) ? 'తేదీ అందుబాటులో లేదు' : dateFormatter.format(date)
 }
 
 function displayType(type) {
-  if (type === 'SIMULATED_FUNDING') return 'Funding'
-  if (type === 'DISBURSEMENT') return 'Loan disbursement'
-  return type.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
+  const labels = {
+    SIMULATED_FUNDING: 'నిధుల సమీకరణ',
+    FUNDING: 'నిధుల సమీకరణ',
+    DISBURSEMENT: 'రుణ పంపిణీ',
+    REPAYMENT: 'తిరిగి చెల్లింపు',
+    REPAYMENT_RECEIVED: 'అందిన తిరిగి చెల్లింపు',
+    INTEREST: 'వడ్డీ',
+    DEPOSIT: 'డిపాజిట్',
+    WITHDRAWAL: 'విత్‌డ్రా',
+    REFUND: 'వాపసు',
+    PLATFORM_FEE: 'ప్లాట్‌ఫారమ్ రుసుము',
+  }
+  return labels[type] || 'ఇతర లావాదేవీ'
+}
+
+function displayStatus(status) {
+  const labels = { PENDING: 'పెండింగ్‌లో ఉంది', COMPLETED: 'పూర్తయింది', FAILED: 'విఫలమైంది', APPROVED: 'ఆమోదించబడింది', REJECTED: 'తిరస్కరించబడింది' }
+  return labels[status] || (status ? 'ఇతర స్థితి' : '')
 }
 
 function TransactionsPage() {
@@ -101,7 +116,7 @@ function TransactionsPage() {
           if (active) {
             setError(getApiErrorMessage(
               requestError,
-              'We couldn’t load your transactions. Please try again.',
+              'మీ లావాదేవీలను లోడ్ చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.',
             ))
           }
         })
@@ -128,7 +143,7 @@ function TransactionsPage() {
 
   function handleLogout() {
     logout()
-    navigate('/login', { replace: true, state: { notice: 'You have been signed out.' } })
+    navigate('/login', { replace: true, state: { notice: 'మీరు సైన్ అవుట్ అయ్యారు.' } })
   }
 
   function exportTransactions() {
@@ -154,17 +169,17 @@ function TransactionsPage() {
         <Logo home />
         {['LENDER', 'BOTH'].includes(user.role?.toUpperCase())
           ? <LenderNavigation />
-          : <nav className="loan-nav-links" aria-label="Account navigation">
-            <Link to="/dashboard">Dashboard</Link>
-            <Link to="/my-loans">My Loans</Link>
-            <Link className="loan-nav-active" to="/transactions">Transactions</Link>
+          : <nav className="loan-nav-links" aria-label="ఖాతా నావిగేషన్">
+            <Link to="/dashboard">డాష్‌బోర్డ్</Link>
+            <Link to="/my-loans">నా రుణాలు</Link>
+            <Link className="loan-nav-active" to="/transactions">లావాదేవీలు</Link>
             <NotificationBell />
-            <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
+            <button className="button dashboard-logout" type="button" onClick={handleLogout}>లాగ్ అవుట్</button>
           </nav>}
         {['LENDER', 'BOTH'].includes(user.role?.toUpperCase()) && (
           <div className="lender-workflow-user">
             <strong>{user.name}</strong>
-            <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
+            <button className="button dashboard-logout" type="button" onClick={handleLogout}>లాగ్ అవుట్</button>
           </div>
         )}
       </header>
@@ -172,19 +187,19 @@ function TransactionsPage() {
       <div className="transaction-shell">
         <div className="transaction-page-heading">
           <div>
-            <p className="section-eyebrow">Your account activity</p>
-            <h1>Transactions</h1>
-            <p>Review the funding, repayments, and refunds linked to your PeerLend account.</p>
+            <p className="section-eyebrow">మీ ఖాతా కార్యకలాపాలు</p>
+            <h1>లావాదేవీలు</h1>
+            <p>మీ PeerLend ఖాతాకు సంబంధించిన నిధుల సమీకరణ, తిరిగి చెల్లింపులు, వాపసులను పరిశీలించండి.</p>
           </div>
           {!loading && !error && (
             <span className="transaction-total-count">
-              {pagination.total} {pagination.total === 1 ? 'transaction' : 'transactions'}
+              {pagination.total} {pagination.total === 1 ? 'లావాదేవీ' : 'లావాదేవీలు'}
             </span>
           )}
         </div>
 
-        <section className="transaction-toolbar" aria-label="Transaction filters">
-          <div className="transaction-filters" role="group" aria-label="Filter transaction type">
+        <section className="transaction-toolbar" aria-label="లావాదేవీ వడపోతలు">
+          <div className="transaction-filters" role="group" aria-label="లావాదేవీ రకాన్ని వడపోసండి">
             {filters.map((filter) => (
               <button
                 className={`transaction-filter${type === filter.value ? ' transaction-filter-active' : ''}`}
@@ -199,7 +214,7 @@ function TransactionsPage() {
           </div>
           <div className="transaction-controls">
             <label className="transaction-search">
-              <span className="sr-only">Search transactions</span>
+              <span className="sr-only">లావాదేవీలను వెతకండి</span>
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle cx="10.8" cy="10.8" r="6.5" stroke="currentColor" strokeWidth="1.7" />
                 <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -208,12 +223,12 @@ function TransactionsPage() {
                 type="search"
                 value={search}
                 onChange={handleSearch}
-                placeholder="Search ID or loan"
+                placeholder="ID లేదా రుణాన్ని వెతకండి"
                 maxLength={100}
               />
             </label>
             <label className="transaction-sort">
-              <span className="sr-only">Sort transactions</span>
+              <span className="sr-only">లావాదేవీలను క్రమబద్ధీకరించండి</span>
               <select
                 value={`${sortBy}:${sortOrder}`}
                 onChange={(event) => {
@@ -223,34 +238,34 @@ function TransactionsPage() {
                   setPagination((current) => ({ ...current, page: 1 }))
                 }}
               >
-                <option value="date:desc">Newest first</option>
-                <option value="date:asc">Oldest first</option>
-                <option value="amount:desc">Amount: high to low</option>
-                <option value="amount:asc">Amount: low to high</option>
+                <option value="date:desc">కొత్తవి ముందు</option>
+                <option value="date:asc">పాతవి ముందు</option>
+                <option value="amount:desc">మొత్తం: ఎక్కువ నుంచి తక్కువకు</option>
+                <option value="amount:asc">మొత్తం: తక్కువ నుంచి ఎక్కువకు</option>
               </select>
             </label>
             <label className="transaction-sort">
-              <span className="sr-only">Filter transaction status</span>
+              <span className="sr-only">లావాదేవీ స్థితిని వడపోసండి</span>
               <select value={status} onChange={(event) => { setStatus(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }}>
-                <option value="ALL">All statuses</option>
-                <option value="PENDING">Pending</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="FAILED">Failed</option>
+                <option value="ALL">అన్ని స్థితులు</option>
+                <option value="PENDING">పెండింగ్‌లో ఉంది</option>
+                <option value="COMPLETED">పూర్తయింది</option>
+                <option value="FAILED">విఫలమైంది</option>
               </select>
             </label>
-            <label className="transaction-date-filter">From <input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }} /></label>
-            <label className="transaction-date-filter">To <input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }} /></label>
-            <button className="button button-outline" type="button" onClick={exportTransactions} disabled={!transactions.length}>Export page CSV</button>
+            <label className="transaction-date-filter">నుండి <input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }} /></label>
+            <label className="transaction-date-filter">వరకు <input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPagination((current) => ({ ...current, page: 1 })) }} /></label>
+            <button className="button button-outline" type="button" onClick={exportTransactions} disabled={!transactions.length}>ఈ పేజీ CSV ఎగుమతి</button>
           </div>
         </section>
 
         {error && (
           <div className="transaction-state transaction-error" role="alert">
             <span className="transaction-state-icon" aria-hidden="true">!</span>
-            <h2>Transactions unavailable</h2>
+            <h2>లావాదేవీలు అందుబాటులో లేవు</h2>
             <p>{error}</p>
             <button className="button button-outline" type="button" onClick={() => setRequestVersion((v) => v + 1)}>
-              Try again
+              మళ్లీ ప్రయత్నించండి
             </button>
           </div>
         )}
@@ -258,16 +273,16 @@ function TransactionsPage() {
         {!error && loading ? (
           <div className="transaction-state" role="status">
             <span className="loading-spinner" aria-hidden="true" />
-            <p>Loading your transactions…</p>
+            <p>మీ లావాదేవీలను లోడ్ చేస్తున్నాం…</p>
           </div>
         ) : !error && transactions.length === 0 ? (
           <div className="transaction-state transaction-empty">
             <span className="transaction-state-icon" aria-hidden="true">↗</span>
-            <h2>{search || type !== 'ALL' || status !== 'ALL' || from || to ? 'No matching transactions' : 'No transactions yet'}</h2>
+            <h2>{search || type !== 'ALL' || status !== 'ALL' || from || to ? 'సరిపోలే లావాదేవీలు లేవు' : 'ఇంకా లావాదేవీలు లేవు'}</h2>
             <p>
               {search || type !== 'ALL' || status !== 'ALL' || from || to
-                ? 'Try changing the transaction type or search terms.'
-                : 'Your funding and repayment activity will appear here when available.'}
+                ? 'లావాదేవీ రకాన్ని లేదా శోధన పదాలను మార్చి చూడండి.'
+                : 'నిధుల సమీకరణ, తిరిగి చెల్లింపు కార్యకలాపాలు అందుబాటులోకి వచ్చినప్పుడు ఇక్కడ కనిపిస్తాయి.'}
             </p>
             {(search || type !== 'ALL' || status !== 'ALL' || from || to) && (
               <button
@@ -281,7 +296,7 @@ function TransactionsPage() {
                   setTo('')
                 }}
               >
-                Clear filters
+                వడపోతలను తొలగించండి
               </button>
             )}
           </div>
@@ -291,12 +306,12 @@ function TransactionsPage() {
               <table className="transaction-table">
                 <thead>
                   <tr>
-                    <th scope="col">Transaction ID</th>
-                    <th scope="col">Date</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Loan</th>
-                    <th scope="col">Amount</th>
-                    <th scope="col">Status</th>
+                    <th scope="col">లావాదేవీ ID</th>
+                    <th scope="col">తేదీ</th>
+                    <th scope="col">రకం</th>
+                    <th scope="col">రుణం</th>
+                    <th scope="col">మొత్తం</th>
+                    <th scope="col">స్థితి</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -315,16 +330,16 @@ function TransactionsPage() {
                       </td>
                       <td>
                         <span className="transaction-loan-title">
-                          {transaction.loan?.purpose || 'Loan request'}
+                          {transaction.loan?.purpose || 'రుణ అభ్యర్థన'}
                         </span>
                         {transaction.loan?._id && (
-                          <span className="transaction-loan-id">Loan {transaction.loan._id.slice(-8)}</span>
+                          <span className="transaction-loan-id">రుణం {transaction.loan._id.slice(-8)}</span>
                         )}
                       </td>
                       <td className="transaction-amount">{currencyFormatter.format(transaction.amount)}</td>
                       <td>
                         <span className={`transaction-status transaction-status-${transaction.status.toLowerCase()}`}>
-                          {transaction.status.toLowerCase()}
+                          {displayStatus(transaction.status)}
                         </span>
                       </td>
                     </tr>
@@ -333,8 +348,8 @@ function TransactionsPage() {
               </table>
             </div>
             {pagination.totalPages > 1 && (
-              <nav className="transaction-pagination" aria-label="Transaction pages">
-                <span>Page {pagination.page} of {pagination.totalPages}</span>
+              <nav className="transaction-pagination" aria-label="లావాదేవీ పేజీలు">
+                <span>పేజీ {pagination.page} / {pagination.totalPages}</span>
                 <div>
                   <button
                     className="button button-outline"
@@ -342,7 +357,7 @@ function TransactionsPage() {
                     disabled={pagination.page <= 1 || loading}
                     onClick={() => setPagination((current) => ({ ...current, page: current.page - 1 }))}
                   >
-                    Previous
+                    మునుపటి
                   </button>
                   <button
                     className="button button-outline"
@@ -350,14 +365,14 @@ function TransactionsPage() {
                     disabled={pagination.page >= pagination.totalPages || loading}
                     onClick={() => setPagination((current) => ({ ...current, page: current.page + 1 }))}
                   >
-                    Next
+                    తదుపరి
                   </button>
                 </div>
               </nav>
             )}
           </>
         )}
-        <p className="transaction-demo-note">Transaction history is provided for PeerLend demo activity. No real payments are processed.</p>
+        <p className="transaction-demo-note">PeerLend డెమో కార్యకలాపాల కోసం లావాదేవీ చరిత్ర అందించబడింది. నిజమైన చెల్లింపులు ప్రాసెస్ చేయబడవు.</p>
       </div>
       <AppBottomNav />
     </main>

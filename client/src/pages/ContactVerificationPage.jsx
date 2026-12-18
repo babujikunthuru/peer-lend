@@ -7,8 +7,8 @@ import { authApi, getApiErrorMessage } from '../services/api.js'
 import { getRoleHomePath } from '../utils/roleRoutes.js'
 
 const channels = [
-  { key: 'email', label: 'Email address' },
-  { key: 'phone', label: 'Mobile number' },
+  { key: 'email', label: 'ఇమెయిల్ చిరునామా' },
+  { key: 'phone', label: 'మొబైల్ నంబర్' },
 ]
 
 function ContactVerificationPage() {
@@ -48,15 +48,17 @@ function ContactVerificationPage() {
       setDemoMode(Boolean(data.demoMode))
       setDemoCode(data.demoCode || '')
       setCooldowns((current) => ({ ...current, [channel]: data.demoMode ? 0 : 60 }))
-      setNotice(data.message)
+      setNotice(`${channel === 'email' ? 'ఇమెయిల్ చిరునామాకు' : 'మొబైల్ నంబర్‌కు'} ధృవీకరణ కోడ్ పంపించాం.`)
     } catch (requestError) {
-      const message = getApiErrorMessage(requestError, 'Could not send the verification code.')
+      const message = getApiErrorMessage(requestError, 'ధృవీకరణ కోడ్‌ను పంపలేకపోయాం.')
       const cooldown = message.match(/Wait (\d+) seconds/)
       if (cooldown) {
         setSent((current) => ({ ...current, [channel]: true }))
         setCooldowns((current) => ({ ...current, [channel]: Number(cooldown[1]) }))
       }
-      setError(message)
+      setError(cooldown
+        ? `ఈ కోడ్‌ను మళ్లీ పంపడానికి ${cooldown[1]} సెకన్లు వేచి ఉండండి.`
+        : message)
     } finally {
       setBusy((current) => ({ ...current, [channel]: false }))
     }
@@ -67,10 +69,10 @@ function ContactVerificationPage() {
     setNotice('')
     setBusy((current) => ({ ...current, [channel]: true }))
     try {
-      const { data } = await authApi.verifyContactOtp(channel, codes[channel])
+      await authApi.verifyContactOtp(channel, codes[channel])
       const nextVerified = { ...verified, [channel]: true }
       setVerified(nextVerified)
-      setNotice(data.message)
+      setNotice(`${channel === 'email' ? 'ఇమెయిల్ చిరునామా' : 'మొబైల్ నంబర్'} ధృవీకరించబడింది.`)
       if (nextVerified.email && nextVerified.phone) {
         const currentUser = await refreshUser()
         const destination = currentUser.role?.toUpperCase() === 'BORROWER'
@@ -79,7 +81,7 @@ function ContactVerificationPage() {
         navigate(destination, { replace: true })
       }
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'The verification code could not be checked.'))
+      setError(getApiErrorMessage(requestError, 'ధృవీకరణ కోడ్‌ను తనిఖీ చేయలేకపోయాం.'))
     } finally {
       setBusy((current) => ({ ...current, [channel]: false }))
     }
@@ -87,22 +89,22 @@ function ContactVerificationPage() {
 
   return (
     <AuthLayout
-      eyebrow="Account verification"
-      title="Verify your contact details."
-      description="Use a one-time code to confirm the email address and mobile number registered to your PeerLend account."
+      eyebrow="ఖాతా ధృవీకరణ"
+      title="మీ సంప్రదింపు వివరాలను ధృవీకరించండి."
+      description="మీ PeerLend ఖాతాకు నమోదు చేసిన ఇమెయిల్ చిరునామా, మొబైల్ నంబర్‌ను నిర్ధారించడానికి ఒకసారి ఉపయోగించే కోడ్‌ను ఉపయోగించండి."
     >
-      {demoMode && demoCode && <AuthMessage type="notice">DEMO MODE: Use OTP {demoCode} for email and mobile verification.</AuthMessage>}
+      {demoMode && demoCode && <AuthMessage type="notice">డెమో మోడ్: ఇమెయిల్, మొబైల్ ధృవీకరణకు OTP {demoCode} ఉపయోగించండి.</AuthMessage>}
       <AuthMessage type="notice">{notice}</AuthMessage>
       <AuthMessage>{error}</AuthMessage>
       <div className="auth-form">
         {channels.map(({ key, label }) => {
           const destination = key === 'email' ? user.email : user.phone
           return (
-            <section className="auth-field" key={key} aria-label={`${label} verification`}>
+            <section className="auth-field" key={key} aria-label={`${label} ధృవీకరణ`}>
               <strong>{label}</strong>
               <span>{destination}</span>
               {verified[key] ? (
-                <AuthMessage type="success">{label} verified.</AuthMessage>
+                <AuthMessage type="success">{label} ధృవీకరించబడింది.</AuthMessage>
               ) : (
                 <>
                   {sent[key] && (
@@ -111,8 +113,8 @@ function ContactVerificationPage() {
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       maxLength={6}
-                      aria-label={`${label} verification code`}
-                      placeholder="Enter 6-digit code"
+                      aria-label={`${label} ధృవీకరణ కోడ్`}
+                      placeholder="6 అంకెల కోడ్ నమోదు చేయండి"
                       value={codes[key]}
                       onChange={(event) => setCodes((current) => ({
                         ...current,
@@ -128,7 +130,7 @@ function ContactVerificationPage() {
                         disabled={busy[key] || codes[key].length !== 6}
                         onClick={() => verifyCode(key)}
                       >
-                        {busy[key] ? 'Verifying…' : 'Verify'}
+                        {busy[key] ? 'ధృవీకరిస్తోంది…' : 'ధృవీకరించండి'}
                       </button>
                     )}
                     <button
@@ -138,10 +140,10 @@ function ContactVerificationPage() {
                       onClick={() => sendCode(key)}
                     >
                       {busy[key]
-                        ? 'Sending…'
+                        ? 'పంపుతోంది…'
                         : cooldowns[key] > 0
-                          ? `Resend in ${cooldowns[key]}s`
-                          : sent[key] ? 'Resend code' : 'Send code'}
+                          ? `${cooldowns[key]} సెకన్లలో మళ్లీ పంపండి`
+                          : sent[key] ? 'కోడ్ మళ్లీ పంపండి' : 'కోడ్ పంపండి'}
                     </button>
                   </div>
                 </>
@@ -150,7 +152,7 @@ function ContactVerificationPage() {
           )
         })}
       </div>
-      <p className="auth-switch"><Link to={getRoleHomePath(user.role)}>Return to your dashboard</Link></p>
+      <p className="auth-switch"><Link to={getRoleHomePath(user.role)}>మీ డ్యాష్‌బోర్డ్‌కు తిరిగి వెళ్లండి</Link></p>
     </AuthLayout>
   )
 }

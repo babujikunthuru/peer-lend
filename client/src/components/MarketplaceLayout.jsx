@@ -10,7 +10,7 @@ function MarketplaceLayout({ children }) {
 
   function handleLogout() {
     logout()
-    navigate('/login', { replace: true, state: { notice: 'You have been signed out.' } })
+    navigate('/login', { replace: true, state: { notice: 'మీరు సైన్ అవుట్ అయ్యారు.' } })
   }
 
   return (
@@ -20,7 +20,7 @@ function MarketplaceLayout({ children }) {
         <LenderNavigation />
         <div className="lender-workflow-user">
           <strong>{user?.name}</strong>
-          <button className="button dashboard-logout" type="button" onClick={handleLogout}>Log out</button>
+          <button className="button dashboard-logout" type="button" onClick={handleLogout}>లాగ్ అవుట్</button>
         </div>
       </header>
       {children}

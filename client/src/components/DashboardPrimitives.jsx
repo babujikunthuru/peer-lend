@@ -16,7 +16,7 @@ function StatCard({ label, value, delta, trend = 'neutral', footer }) {
       <span className="ui-stat-label">{label}</span>
       <strong className="ui-stat-value">{value}</strong>
       <span className={`ui-stat-delta ${trendClass}`}>
-        {delta ?? 'No prior-period comparison'}
+        {delta ?? 'మునుపటి కాలంతో పోలిక లేదు'}
       </span>
       {footer && <span className="ui-stat-footer">{footer}</span>}
     </Card>
@@ -80,10 +80,43 @@ function CountUp({ value, formatValue = (amount) => String(Math.round(amount)), 
 
 function Badge({ kind = 'status', value }) {
   const normalizedValue = String(value ?? 'unknown').trim().toUpperCase()
+  const rawValue = String(value ?? '').trim()
   const classValue = normalizedValue.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-  const label = kind === 'grade'
-    ? normalizedValue
-    : normalizedValue.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+  const statusLabels = {
+    ACTIVE: 'క్రియాశీలం',
+    APPROVED: 'ఆమోదించబడింది',
+    CANCELLED: 'రద్దు చేయబడింది',
+    COMPLETED: 'పూర్తయింది',
+    DEFAULTED: 'చెల్లింపులో విఫలం',
+    DISBURSED: 'విడుదల చేయబడింది',
+    FAILED: 'విఫలమైంది',
+    FUNDED: 'నిధులు సమకూరాయి',
+    FUNDING: 'నిధుల సమీకరణలో ఉంది',
+    IN_PROGRESS: 'ప్రగతిలో ఉంది',
+    MORE_INFO_REQUIRED: 'మరింత సమాచారం అవసరం',
+    OPEN: 'తెరిచి ఉంది',
+    OVERDUE: 'గడువు దాటింది',
+    PAID: 'చెల్లించబడింది',
+    PENDING: 'పెండింగ్‌లో ఉంది',
+    PENDING_APPROVAL: 'ఆమోదం కోసం వేచి ఉంది',
+    PROCESSING: 'ప్రాసెస్ అవుతోంది',
+    REJECTED: 'తిరస్కరించబడింది',
+    REFUNDED: 'తిరిగి చెల్లించబడింది',
+    REPAID: 'తిరిగి చెల్లించబడింది',
+    SETTLED: 'పరిష్కరించబడింది',
+    SUBMITTED: 'సమర్పించబడింది',
+    SUCCESS: 'విజయవంతం',
+    UNDER_REVIEW: 'పరిశీలనలో ఉంది',
+    UPCOMING: 'రాబోతోంది',
+    UNKNOWN: 'తెలియదు',
+    WITHDRAWAL_REQUESTED: 'డబ్బు ఉపసంహరణ అభ్యర్థించబడింది',
+  }
+  let label
+  if (kind === 'grade') {
+    label = normalizedValue === 'UNRATED' ? 'రేటింగ్ లేదు' : normalizedValue
+  } else {
+    label = statusLabels[normalizedValue] || (/[ఀ-౿]/u.test(rawValue) ? rawValue : 'తెలియని స్థితి')
+  }
 
   return (
     <span className={`ui-badge ui-badge--${kind} ui-badge--${classValue}`}>
@@ -115,7 +148,7 @@ function Button({
   )
 }
 
-function ProgressBar({ value, label = 'Progress' }) {
+function ProgressBar({ value, label = 'పురోగతి' }) {
   const numericValue = Number(value)
   const progress = Number.isFinite(numericValue)
     ? Math.min(100, Math.max(0, numericValue))
@@ -135,7 +168,7 @@ function ProgressBar({ value, label = 'Progress' }) {
   )
 }
 
-function DataTable({ columns = [], rows = [], ariaLabel, emptyMessage = 'No records available.' }) {
+function DataTable({ columns = [], rows = [], ariaLabel, emptyMessage = 'రికార్డులు అందుబాటులో లేవు.' }) {
   return (
     <div className="ui-table-wrap">
       <table className="ui-table" aria-label={ariaLabel}>

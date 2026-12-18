@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getApiErrorMessage, notificationApi } from '../services/api.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
+import translateApiMessage from '../utils/translateApiMessage.js'
 import './NotificationBell.css'
 
-const timestampFormatter = new Intl.DateTimeFormat(undefined, {
+const timestampFormatter = new Intl.DateTimeFormat('te-IN', {
   dateStyle: 'medium',
   timeStyle: 'short',
 })
@@ -41,7 +42,7 @@ function NotificationBell() {
         if (active) {
           setError(getApiErrorMessage(
             requestError,
-            'Notifications are temporarily unavailable.',
+            'నోటిఫికేషన్‌లు తాత్కాలికంగా అందుబాటులో లేవు.',
           ))
         }
       })
@@ -119,7 +120,7 @@ function NotificationBell() {
     } catch (requestError) {
       setError(getApiErrorMessage(
         requestError,
-        'We couldn’t update this notification. Please try again.',
+        'ఈ నోటిఫికేషన్‌ను నవీకరించలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.',
       ))
     }
   }
@@ -129,7 +130,7 @@ function NotificationBell() {
       <button
         className="notification-bell-button"
         type="button"
-        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+        aria-label={unreadCount > 0 ? `నోటిఫికేషన్‌లు, చదవనివి ${unreadCount}` : 'నోటిఫికేషన్‌లు'}
         aria-expanded={open}
         aria-controls="notification-panel"
         onClick={() => setOpen((current) => !current)}
@@ -145,16 +146,16 @@ function NotificationBell() {
       </button>
 
       {open && (
-        <section className="notification-panel" id="notification-panel" aria-label="Notifications">
+        <section className="notification-panel" id="notification-panel" aria-label="నోటిఫికేషన్‌లు">
           <header className="notification-panel-heading">
             <div>
-              <h2>Notifications</h2>
-              <span>{unreadCount} unread</span>
+              <h2>నోటిఫికేషన్‌లు</h2>
+              <span>చదవనివి {unreadCount}</span>
             </div>
             <button
               className="notification-panel-close"
               type="button"
-              aria-label="Close notifications"
+              aria-label="నోటిఫికేషన్‌లను మూసివేయండి"
               onClick={() => setOpen(false)}
             >
               ×
@@ -162,9 +163,9 @@ function NotificationBell() {
           </header>
           {error && <p className="notification-panel-error" role="alert">{error}</p>}
           {loading ? (
-            <div className="notification-panel-empty" role="status">Loading notifications…</div>
+            <div className="notification-panel-empty" role="status">నోటిఫికేషన్‌లు లోడ్ అవుతున్నాయి…</div>
           ) : notifications.length === 0 ? (
-            <div className="notification-panel-empty">You’re all caught up. New activity will show up here.</div>
+            <div className="notification-panel-empty">మీరు అన్ని నోటిఫికేషన్‌లను చూశారు. కొత్త కార్యకలాపాలు ఇక్కడ కనిపిస్తాయి.</div>
           ) : (
             <ul className="notification-list">
               {notifications.map((notification) => (
@@ -174,16 +175,16 @@ function NotificationBell() {
                       className={`notification-item${notification.isRead ? ' notification-item-read' : ''}`}
                       type="button"
                       onClick={() => toggleRead(notification)}
-                      aria-label={`${notification.isRead ? 'Read' : 'Unread'} notification: ${notification.title}. Mark as ${notification.isRead ? 'unread' : 'read'}`}
+                      aria-label={`${notification.isRead ? 'చదివిన' : 'చదవని'} నోటిఫికేషన్: ${translateApiMessage(notification.title)}. ${notification.isRead ? 'చదవనిదిగా' : 'చదివినదిగా'} గుర్తించండి`}
                     >
                       <span className="notification-item-indicator" aria-hidden="true" />
                       <span className="notification-item-content">
-                        <strong>{notification.title}</strong>
-                        <span>{notification.message}</span>
+                        <strong>{translateApiMessage(notification.title)}</strong>
+                        <span>{translateApiMessage(notification.message)}</span>
                         <time dateTime={notification.createdAt}>{formatTimestamp(notification.createdAt)}</time>
                       </span>
                       <span className="notification-item-status">
-                        {notification.isRead ? 'Read · mark unread' : 'Unread · mark read'}
+                        {notification.isRead ? 'చదివినది · చదవనిదిగా గుర్తించండి' : 'చదవనిది · చదివినదిగా గుర్తించండి'}
                       </span>
                     </button>
                     {notification.type === 'LOAN_SUBMITTED' && (notification.loanId || notification.loan) && (
@@ -195,7 +196,7 @@ function NotificationBell() {
                           setOpen(false)
                         }}
                       >
-                        Review borrower request →
+                        రుణగ్రహీత అభ్యర్థనను సమీక్షించండి →
                       </Link>
                     )}
                   </>

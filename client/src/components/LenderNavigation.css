@@ -9,18 +9,23 @@
 }
 
 .lender-workflow-nav > a {
+  display: inline-flex;
+  align-items: center;
   flex: 0 0 auto;
   border-radius: 8px;
   padding: 9px 10px;
-  color: var(--primary);
+  color: var(--text);
   font-size: 14px;
   font-weight: 650;
   text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .lender-workflow-nav > a:hover,
+.lender-workflow-nav > a:focus-visible,
 .lender-workflow-nav > a.is-active {
-  background: var(--primary);
+  background: var(--primary-strong);
   color: var(--button-primary-text);
 }
 

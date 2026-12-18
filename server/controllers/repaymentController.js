@@ -6,7 +6,7 @@ import Repayment from '../models/Repayment.js'
 import Transaction from '../models/Transaction.js'
 import User from '../models/User.js'
 import { roundCurrency } from '../services/repaymentSchedule.js'
-import { emitRepaymentMade } from '../utils/loanEvents.js'
+import { emitAdminActivity, emitRepaymentMade } from '../utils/loanEvents.js'
 
 function fail(response, status, message) {
   return response.status(status).json({ success: false, message })
@@ -340,9 +340,16 @@ export async function addBorrowerWalletFunds(request, response, next) {
       }], { session })
     })
     try {
-      request.app.get('io')?.to(`user:${request.user._id}`).emit('walletUpdated', {
+      const io = request.app.get('io')
+      io?.to(`user:${request.user._id}`).emit('walletUpdated', {
         availableBalance,
         transaction: transaction.toObject(),
+      })
+      emitAdminActivity(io, {
+        type: 'WALLET_DEPOSIT',
+        targetType: 'Transaction',
+        targetId: transaction._id,
+        createdAt: transaction.createdAt,
       })
     } catch (error) {
       console.error(`Wallet deposit ${transaction._id} committed, but wallet status could not be emitted: ${error.message}`)

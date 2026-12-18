@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { getApiErrorMessage, lenderApi } from '../services/api.js'
 import AuthMessage from './AuthMessage.jsx'
+import translateApiMessage from '../utils/translateApiMessage.js'
 
-const currencyFormatter = new Intl.NumberFormat(undefined, {
+const currencyFormatter = new Intl.NumberFormat('te-IN', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'INR',
   maximumFractionDigits: 2,
 })
 
@@ -30,7 +31,7 @@ function FundingModal({ loan, onClose, onFunded }) {
       })
       .catch((requestError) => {
         if (active) {
-          setError(getApiErrorMessage(requestError, 'Your available wallet balance could not be loaded.'))
+          setError(getApiErrorMessage(requestError, 'మీ వాలెట్‌లో అందుబాటులో ఉన్న బ్యాలెన్స్‌ను లోడ్ చేయలేకపోయాం.'))
         }
       })
       .finally(() => {
@@ -55,19 +56,19 @@ function FundingModal({ loan, onClose, onFunded }) {
     const remainingAmount = Number(loan.remainingAmount)
 
     if (!Number.isFinite(fundingAmount) || fundingAmount < 1) {
-      setError('The minimum test-mode investment is $1.00.')
+      setError('పరీక్షా విధానంలో కనీస పెట్టుబడి ₹1.00.')
       return
     }
     if (Math.abs(fundingAmount * 100 - Math.round(fundingAmount * 100)) > 1e-7) {
-      setError('Enter an amount with no more than two decimal places.')
+      setError('రెండు దశాంశ స్థానాలకు మించని మొత్తాన్ని నమోదు చేయండి.')
       return
     }
     if (fundingAmount > remainingAmount) {
-      setError(`The amount can’t be more than the remaining ${currencyFormatter.format(remainingAmount)}.`)
+      setError(`మిగిలిన ${currencyFormatter.format(remainingAmount)} కంటే ఎక్కువ మొత్తాన్ని నమోదు చేయలేరు.`)
       return
     }
     if (walletBalance === null || fundingAmount > walletBalance) {
-      setError('Your available test-wallet balance is too low. Add funds before funding this loan.')
+      setError('మీ పరీక్షా వాలెట్‌లో అందుబాటులో ఉన్న బ్యాలెన్స్ సరిపోదు. ఈ రుణానికి నిధులు ఇవ్వడానికి ముందు వాలెట్‌లో డబ్బు జోడించండి.')
       return
     }
 
@@ -84,9 +85,9 @@ function FundingModal({ loan, onClose, onFunded }) {
       onFunded(data.data.loan)
     } catch (requestError) {
       const fieldError = requestError.response?.data?.errors?.amount
-      setError(fieldError || getApiErrorMessage(
+      setError((fieldError && translateApiMessage(fieldError)) || getApiErrorMessage(
         requestError,
-        'We couldn’t complete the simulated funding. Please try again.',
+        'అనుకరణ నిధుల సమీకరణను పూర్తి చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.',
       ))
     } finally {
       setSubmitting(false)
@@ -111,7 +112,7 @@ function FundingModal({ loan, onClose, onFunded }) {
         <button
           className="funding-modal-close"
           type="button"
-          aria-label="Close funding dialog"
+          aria-label="నిధుల సమీకరణ డైలాగ్‌ను మూసివేయండి"
           onClick={onClose}
           disabled={submitting}
         >
@@ -119,7 +120,7 @@ function FundingModal({ loan, onClose, onFunded }) {
         </button>
         {result ? (
           <div className="funding-complete">
-            <div className="funding-transfer-animation" role="img" aria-label="A simulated contribution moves from lender to borrower">
+            <div className="funding-transfer-animation" role="img" aria-label="అనుకరణ తోడ్పాటు రుణదాత నుంచి రుణగ్రహీతకు చేరుతుంది">
               <div className="funding-transfer-person">
                 <span className="funding-transfer-avatar funding-transfer-lender" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none">
@@ -127,11 +128,11 @@ function FundingModal({ loan, onClose, onFunded }) {
                     <path d="M5.5 20v-1.5a6.5 6.5 0 0113 0V20z" />
                   </svg>
                 </span>
-                <span>Lender</span>
+                <span>రుణదాత</span>
               </div>
               <div className="funding-transfer-track" aria-hidden="true">
                 <span className="funding-transfer-line" />
-                <span className="funding-transfer-coin">$</span>
+                <span className="funding-transfer-coin">₹</span>
               </div>
               <div className="funding-transfer-person">
                 <span className="funding-transfer-avatar funding-transfer-borrower" aria-hidden="true">
@@ -140,35 +141,35 @@ function FundingModal({ loan, onClose, onFunded }) {
                     <path d="M5.5 9.5V20h13V9.5M9.5 20v-6h5v6" />
                   </svg>
                 </span>
-                <span>Borrower</span>
+                <span>రుణగ్రహీత</span>
               </div>
             </div>
             <span className="funding-complete-icon" aria-hidden="true">✓</span>
-            <p className="section-eyebrow">Demo transaction complete</p>
-            <h2 id="funding-title">You showed up.</h2>
+            <p className="section-eyebrow">డెమో లావాదేవీ పూర్తయింది</p>
+            <h2 id="funding-title">మీ తోడ్పాటు అందింది.</h2>
             <p id="funding-description">
-              Your simulated contribution of {currencyFormatter.format(result.data.transaction.amount)}
-              {' '}has been recorded for <strong>{loan.purpose}</strong>.
+              {currencyFormatter.format(result.data.transaction.amount)} అనుకరణ తోడ్పాటు
+              {' '}<strong>{loan.purpose}</strong> కోసం నమోదైంది.
             </p>
-            <p className="funding-demo-warning">No real money moved. This is a simulated funding transaction.</p>
+            <p className="funding-demo-warning">నిజమైన డబ్బు బదిలీ కాలేదు. ఇది అనుకరణ నిధుల లావాదేవీ.</p>
             <button className="button button-primary funding-confirm-button" type="button" onClick={onClose}>
-              Done
+              పూర్తయింది
             </button>
           </div>
         ) : (
           <>
             <div className="funding-modal-icon" aria-hidden="true">↗</div>
-            <p className="section-eyebrow">Community funding · Demo</p>
-            <h2 id="funding-title">Back someone’s next step.</h2>
+            <p className="section-eyebrow">సముదాయ నిధుల సమీకరణ · డెమో</p>
+            <h2 id="funding-title">మరొకరి తదుపరి అడుగుకు తోడ్పడండి.</h2>
             <p className="funding-modal-intro" id="funding-description">
-              Choose a simulated contribution for <strong>{loan.purpose}</strong>.
-              The remaining request is {currencyFormatter.format(Number(loan.remainingAmount))}.
+              <strong>{loan.purpose}</strong> కోసం అనుకరణ తోడ్పాటు మొత్తాన్ని ఎంచుకోండి.
+              {' '}ఇంకా కావాల్సిన మొత్తం {currencyFormatter.format(Number(loan.remainingAmount))}.
             </p>
             <AuthMessage>{error}</AuthMessage>
             <form onSubmit={reviewFunding}>
-              <label className="funding-amount-label" htmlFor="funding-amount">Your contribution</label>
+              <label className="funding-amount-label" htmlFor="funding-amount">మీ తోడ్పాటు</label>
               <div className="funding-amount-input">
-                <span aria-hidden="true">$</span>
+                <span aria-hidden="true">₹</span>
                 <input
                   id="funding-amount"
                   type="number"
@@ -185,33 +186,33 @@ function FundingModal({ loan, onClose, onFunded }) {
               </div>
               <span className="funding-remaining" id="funding-remaining">
                 {walletLoading
-                  ? 'Loading available test-wallet balance…'
-                  : `Available ${currencyFormatter.format(walletBalance || 0)} · ${currencyFormatter.format(Number(loan.remainingAmount))} remaining`}
+                  ? 'అందుబాటులో ఉన్న పరీక్షా వాలెట్ బ్యాలెన్స్‌ను లోడ్ చేస్తున్నాం…'
+                  : `అందుబాటులో ఉంది ${currencyFormatter.format(walletBalance || 0)} · ఇంకా ${currencyFormatter.format(Number(loan.remainingAmount))} కావాలి`}
               </span>
-              <span className="funding-remaining">Minimum investment: $1.00</span>
+              <span className="funding-remaining">కనీస పెట్టుబడి: ₹1.00</span>
               <p className="funding-forecast">
-                Estimated interest: <strong>{currencyFormatter.format(
+                అంచనా వడ్డీ: <strong>{currencyFormatter.format(
                   Number(loan.expectedInterest || 0) * (Number(amount) / Math.max(Number(loan.amount), 1)),
                 )}</strong>
-                <span> · based on the approved rate and repayment schedule</span>
+                <span> · ఆమోదించిన రేటు, తిరిగి చెల్లింపు షెడ్యూల్ ఆధారంగా</span>
               </p>
               {walletBalance === 0 && !walletLoading && (
                 <Link className="funding-wallet-link" to="/lender/wallet" onClick={onClose}>
-                  Add test funds in Wallet →
+                  వాలెట్‌లో పరీక్షా నిధులు జోడించండి →
                 </Link>
               )}
               <div className="funding-demo-note">
                 <span aria-hidden="true">ⓘ</span>
-                <p>Test mode: this records a wallet debit and investment. No real payment method is used.</p>
+                <p>పరీక్షా విధానం: ఇది వాలెట్ డెబిట్‌, పెట్టుబడిని మాత్రమే నమోదు చేస్తుంది. నిజమైన చెల్లింపు పద్ధతి ఉపయోగించబడదు.</p>
               </div>
               {confirming && (
                 <div className="funding-confirmation" role="status">
-                  <strong>Confirm your test-mode investment</strong>
-                  <span>{currencyFormatter.format(Number(amount))} principal · approximately {currencyFormatter.format(
+                  <strong>మీ పరీక్షా పెట్టుబడిని నిర్ధారించండి</strong>
+                  <span>{currencyFormatter.format(Number(amount))} అసలు మొత్తం · అంచనా వడ్డీ {currencyFormatter.format(
                     Number(loan.expectedInterest || 0) * (Number(amount) / Math.max(Number(loan.amount), 1)),
-                  )} expected interest</span>
+                  )}</span>
                   <button type="button" className="button button-outline" onClick={() => setConfirming(false)} disabled={submitting}>
-                    Edit amount
+                    మొత్తాన్ని సవరించండి
                   </button>
                 </div>
               )}
@@ -222,15 +223,15 @@ function FundingModal({ loan, onClose, onFunded }) {
                   onClick={onClose}
                   disabled={submitting}
                 >
-                  Cancel
+                  రద్దు చేయండి
                 </button>
                 {!confirming ? (
                   <button className="button button-primary" type="submit" disabled={submitting || walletLoading || walletBalance === null}>
-                    Review funding
+                    నిధుల వివరాలను పరిశీలించండి
                   </button>
                 ) : (
                   <button className="button button-primary" type="button" onClick={confirmFunding} disabled={submitting || walletLoading || walletBalance === null}>
-                    {submitting ? 'Recording test funding…' : 'Confirm investment'}
+                    {submitting ? 'పరీక్షా నిధులను నమోదు చేస్తున్నాం…' : 'పెట్టుబడిని నిర్ధారించండి'}
                   </button>
                 )}
               </div>

@@ -40,11 +40,11 @@ export const Icon = ({ name, size = 22, className = '' }) => {
 }
 
 const navLinks = [
-  ['How It Works', '#how-it-works'],
-  ['For Borrowers', '#for-borrowers'],
-  ['For Lenders', '#for-lenders'],
-  ['Benefits', '#benefits'],
-  ['FAQ', '#faq'],
+  ['ఎలా పనిచేస్తుంది', '#how-it-works'],
+  ['రుణగ్రహీతలు', '#for-borrowers'],
+  ['రుణదాతలు', '#for-lenders'],
+  ['ప్రయోజనాలు', '#benefits'],
+  ['ప్రశ్నలు', '#faq'],
 ]
 
 function Button({ href, children, variant = 'primary', icon, className = '' }) {
@@ -58,7 +58,7 @@ function Button({ href, children, variant = 'primary', icon, className = '' }) {
 
 function Logo() {
   return (
-    <Link className="brand" to="/#home" aria-label="PeerLend home">
+    <Link className="brand" to="/#home" aria-label="PeerLend హోమ్">
       <span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 32 32" fill="none">
           <path d="M7 24V8h9.5a5.5 5.5 0 0 1 0 11H12" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
@@ -88,14 +88,14 @@ function Navbar() {
       return (
         <>
           <Button href="/dashboard" variant="outline" className={mobile ? 'mobile-dashboard' : 'nav-dashboard'}>
-            Dashboard
+            డాష్‌బోర్డ్
           </Button>
           <button
             className={`button button-primary ${mobile ? 'mobile-logout' : 'nav-logout'}`}
             type="button"
             onClick={handleLogout}
           >
-            Log out
+            లాగ్ అవుట్
           </button>
         </>
       )
@@ -103,9 +103,9 @@ function Navbar() {
 
     return (
       <>
-        <Button href="/login" variant="quiet" className={mobile ? 'mobile-login' : ''}>Login</Button>
+        <Button href="/login" variant="quiet" className={mobile ? 'mobile-login' : ''}>లాగిన్</Button>
         <Button href="/register" className={mobile ? 'mobile-register' : 'nav-register'}>
-          Register <Icon name="arrow" size={14} />
+          నమోదు <Icon name="arrow" size={14} />
         </Button>
       </>
     )
@@ -118,14 +118,14 @@ function Navbar() {
         <button
           className="menu-toggle"
           type="button"
-          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-label={menuOpen ? 'నావిగేషన్ మెనూను మూసివేయండి' : 'నావిగేషన్ మెనూను తెరవండి'}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
         >
           <Icon name={menuOpen ? 'close' : 'menu'} size={22} />
         </button>
-        <nav className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
-          <a className="nav-home" href="#home" onClick={closeMenu}>Home</a>
+        <nav className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="ప్రధాన నావిగేషన్">
+          <a className="nav-home" href="#home" onClick={closeMenu}>హోమ్</a>
           {navLinks.map(([label, href]) => (
             <a href={href} key={href} onClick={closeMenu}>{label}</a>
           ))}
@@ -149,26 +149,26 @@ function Hero() {
       <div className="hero-glow" aria-hidden="true" />
       <div className="hero-layout page-shell">
         <div className="hero-copy">
-          <div className="trust-label"><span className="trust-pulse" /> Lending, with people at the heart</div>
-          <h1>Make room for<br />a <span>brighter</span> next.</h1>
-          <p className="hero-tagline">Small Loans. Real People. Better Futures.</p>
+          <div className="trust-label"><span className="trust-pulse" /> మనుషులే ప్రధానంగా ఉండే రుణ సేవ</div>
+          <h1>మంచి రేపటికి<br /><span>కొత్త దారి</span> తెరవండి.</h1>
+          <p className="hero-tagline">చిన్న రుణాలు. నిజమైన మనుషులు. మెరుగైన భవిష్యత్తు.</p>
           <p className="hero-description">
-            A more human way to move forward. Connect with a community that
-            believes good things happen when we help each other.
+            ముందుకు సాగేందుకు మరింత మానవీయమైన మార్గం. పరస్పరం సహాయం చేసుకుంటే
+            మంచి ఫలితాలు వస్తాయని నమ్మే సమాజంతో కలవండి.
           </p>
           <div className="hero-actions">
             <Button href={user ? '/dashboard' : '/register'} icon="arrowRight">
-              {user ? 'Go to Dashboard' : 'Get Started'}
+              {user ? 'డాష్‌బోర్డ్‌కు వెళ్లండి' : 'ప్రారంభించండి'}
             </Button>
-            <Button href="#for-borrowers" variant="outline">Explore Loans</Button>
+            <Button href="#for-borrowers" variant="outline">రుణాల గురించి తెలుసుకోండి</Button>
           </div>
           {!user && (
-            <nav className="home-role-options" aria-label="Choose your PeerLend account">
-              <p>Sign in to your account</p>
+            <nav className="home-role-options" aria-label="మీ PeerLend ఖాతాను ఎంచుకోండి">
+              <p>మీ ఖాతాలోకి లాగిన్ అవ్వండి</p>
               <div>
-                <Link to="/login?role=borrower">Borrower Login</Link>
-                <Link to="/login?role=lender">Lender Login</Link>
-                <Link to="/login?role=admin">Admin Login</Link>
+                <Link to="/login?role=borrower">రుణగ్రహీత లాగిన్</Link>
+                <Link to="/login?role=lender">రుణదాత లాగిన్</Link>
+                <Link to="/login?role=admin">అడ్మిన్ లాగిన్</Link>
               </div>
             </nav>
           )}
@@ -176,29 +176,29 @@ function Hero() {
             <span className="avatar-stack" aria-hidden="true">
               <span>J</span><span>M</span><span>A</span>
             </span>
-            <span>Built around people, not paperwork.</span>
+            <span>కాగితాల కంటే మనుషులకే ప్రాధాన్యం.</span>
           </div>
         </div>
 
-        <div className="hero-art phone-showcase" role="img" aria-label="Illustrative preview of the PeerLend mobile app, with a community dashboard and a welcoming getting-started screen">
-          <span className="phone-preview-label" aria-hidden="true">ILLUSTRATIVE APP PREVIEW</span>
+        <div className="hero-art phone-showcase" role="img" aria-label="సమాజ డాష్‌బోర్డ్ మరియు స్వాగత ప్రారంభ స్క్రీన్‌తో PeerLend మొబైల్ యాప్ నమూనా">
+          <span className="phone-preview-label" aria-hidden="true">యాప్ నమూనా</span>
           <div className="preview-phone preview-phone-dashboard" aria-hidden="true">
             <div className="preview-phone-screen">
               <div className="preview-status-bar"><span>9:41</span><span>● ︱◖</span></div>
               <div className="preview-phone-greeting">
                 <span className="preview-profile-mark">P</span>
-                <span><small>Good morning,</small><strong>Your next step.</strong></span>
+                <span><small>శుభోదయం,</small><strong>తదుపరి అడుగు.</strong></span>
                 <span className="preview-add-mark">+</span>
               </div>
               <div className="preview-balance-card">
-                <span className="preview-status-pill"><i /> Community</span>
-                <small>Moving forward, together</small>
-                <strong>Small steps.<br />Bright futures.</strong>
+                <span className="preview-status-pill"><i /> సమాజం</span>
+                  <small>కలిసి సాగుదాం</small>
+                  <strong>చిన్న రుణాలు.<br />మంచి రేపు.</strong>
                 <span className="preview-card-pattern" />
               </div>
               <div className="preview-section-heading">
-                <strong>People helping people</strong>
-                <span>See all</span>
+                <strong>మన సమాజం</strong>
+                <span>అన్నీ</span>
               </div>
               <div className="preview-community-row">
                 <span className="preview-community-avatar avatar-sun">✳</span>
@@ -208,54 +208,54 @@ function Hero() {
               </div>
               <div className="preview-activity-card">
                 <div className="preview-section-heading">
-                  <strong>Your journey</strong>
+                  <strong>మీ ప్రయాణం</strong>
                   <span>•••</span>
                 </div>
                 <div className="preview-activity-row">
                   <span className="preview-activity-icon"><Icon name="people" size={14} /></span>
-                  <span><strong>Loan requests</strong><small>Take the next step</small></span>
+                  <span><strong>రుణాలు</strong><small>ముందుకు సాగండి</small></span>
                   <span className="preview-row-arrow">›</span>
                 </div>
                 <div className="preview-activity-row">
                   <span className="preview-activity-icon"><Icon name="heart" size={14} /></span>
-                  <span><strong>Community support</strong><small>Real people, together</small></span>
+                  <span><strong>సహకారం</strong><small>ఒకరికొకరం తోడు</small></span>
                   <span className="preview-row-arrow">›</span>
                 </div>
                 <div className="preview-activity-row">
                   <span className="preview-activity-icon"><Icon name="spark" size={14} /></span>
-                  <span><strong>Brighter futures</strong><small>Built one step at a time</small></span>
+                  <span><strong>మంచి రేపు</strong><small>ఒక్కో అడుగుతో</small></span>
                   <span className="preview-row-arrow">›</span>
                 </div>
               </div>
               <div className="preview-phone-tabs">
-                <span className="is-selected"><i>⌂</i>Home</span>
-                <span><i>♡</i>Community</span>
-                <span><i>◷</i>Activity</span>
+                <span className="is-selected"><i>⌂</i>హోమ్</span>
+                <span><i>♡</i>సమాజం</span>
+                <span><i>◷</i>చర్యలు</span>
               </div>
             </div>
           </div>
           <div className="preview-phone preview-phone-welcome" aria-hidden="true">
             <div className="preview-phone-screen">
               <span className="preview-welcome-mark"><Icon name="people" size={19} /></span>
-              <span className="preview-welcome-eyebrow">PEERLEND COMMUNITY</span>
-              <strong className="preview-welcome-title">Get started.<br />Grow together.</strong>
-              <span className="preview-welcome-copy">A little support can open up a world of possibility.</span>
+              <span className="preview-welcome-eyebrow">PeerLend</span>
+              <strong className="preview-welcome-title">కలిసి ఎదగండి.</strong>
+              <span className="preview-welcome-copy">చిన్న సహాయం, గొప్ప మార్పు.</span>
               <span className="preview-welcome-art">
                 <span className="preview-art-hill preview-art-hill-back" />
                 <span className="preview-art-hill preview-art-hill-front" />
                 <span className="preview-art-spark">✳</span>
                 <span className="preview-art-leaf"><Icon name="leaf" size={30} /></span>
               </span>
-              <span className="preview-welcome-button">Start your journey <span>→</span></span>
-              <span className="preview-welcome-footer">SMALL LOANS. REAL PEOPLE.</span>
+              <span className="preview-welcome-button">ప్రారంభం <span>→</span></span>
+              <span className="preview-welcome-footer">చిన్న రుణాలు · మంచి రేపు</span>
             </div>
           </div>
         </div>
       </div>
       <div className="hero-bottom page-shell">
-        <span>FINANCIAL WELLBEING, BUILT TOGETHER</span>
+        <span>కలిసి నిర్మించే ఆర్థిక శ్రేయస్సు</span>
         <span className="hero-bottom-line" />
-        <span>GOOD PEOPLE. REAL POSSIBILITY.</span>
+        <span>మంచి మనుషులు. నిజమైన అవకాశాలు.</span>
       </div>
     </section>
   )
@@ -265,20 +265,20 @@ const steps = [
   {
     number: '01',
     icon: 'eye',
-    title: 'Find your footing',
-    text: 'Explore lending options and understand the path ahead, at your own pace.',
+    title: 'మీ దారిని తెలుసుకోండి',
+    text: 'మీకు అనువైన వేగంతో రుణ ఎంపికలను పరిశీలించి, ముందున్న మార్గాన్ని అర్థం చేసుకోండి.',
   },
   {
     number: '02',
     icon: 'people',
-    title: 'Meet your community',
-    text: 'Connect with people who want to make a positive difference together.',
+    title: 'మీ సమాజంతో కలవండి',
+    text: 'కలిసి సానుకూల మార్పు తీసుకురావాలనుకునే వ్యక్తులతో అనుసంధానమవ్వండి.',
   },
   {
     number: '03',
     icon: 'spark',
-    title: 'Move forward',
-    text: 'Take the next step with clear expectations and people in your corner.',
+    title: 'ముందుకు సాగండి',
+    text: 'స్పష్టమైన అంచనాలతో, మీకు తోడుగా నిలిచే వ్యక్తులతో తదుపరి అడుగు వేయండి.',
   },
 ]
 
@@ -297,9 +297,9 @@ function HowItWorks() {
     <section className="section how-section" id="how-it-works">
       <div className="page-shell">
         <SectionHeading
-          eyebrow="A clearer way forward"
-          title={<>Good things happen<br className="desktop-break" /> <span>one step at a time.</span></>}
-          description="A straightforward experience designed to put people first at every turn."
+          eyebrow="ముందుకు సాగేందుకు స్పష్టమైన మార్గం"
+          title={<>మంచి మార్పు<br className="desktop-break" /> <span>ఒక్కో అడుగుతోనే.</span></>}
+          description="ప్రతి దశలో మనుషులకు ప్రాధాన్యతనిచ్చే సరళమైన అనుభవం."
         />
         <div className="steps-grid">
           {steps.map((step) => (
@@ -315,7 +315,7 @@ function HowItWorks() {
           ))}
         </div>
         <p className="preview-disclaimer">
-          PeerLend is a development preview. Account and loan workflows are available; payments are simulated.
+          PeerLend ప్రస్తుతం అభివృద్ధి దశలోని నమూనా. ఖాతా, రుణ ప్రక్రియలు అందుబాటులో ఉన్నాయి; చెల్లింపులు అనుకరణ మాత్రమే.
         </p>
       </div>
     </section>
@@ -348,29 +348,29 @@ function ForEveryone() {
     <section className="section audience-section">
       <div className="page-shell">
         <SectionHeading
-          eyebrow="Room for everyone"
-          title={<>Your next step. <span>Your way.</span></>}
-          description="Whether you need a hand or want to lend one, you belong here."
+          eyebrow="ప్రతి ఒక్కరికీ చోటుంది"
+          title={<>మీ తదుపరి అడుగు. <span>మీ ఇష్టం.</span></>}
+          description="మీకు సహాయం కావాలన్నా, ఇతరులకు రుణం ఇవ్వాలన్నా, ఇక్కడ మీకూ చోటుంది."
         />
         <div className="audience-grid">
           <AudienceCard
             id="for-borrowers"
-            label="For borrowers"
-            title={<>A little breathing<br />room can go a long way.</>}
-            description="Explore a more thoughtful borrowing experience, with clarity and community beside you."
-            items={['Understand your options clearly', 'Move at a pace that feels right', 'Be treated like a person, always']}
-            action="Explore Loans"
+            label="రుణగ్రహీతల కోసం"
+            title={<>కొంత వెసులుబాటు<br />చాలా దూరం తీసుకెళ్తుంది.</>}
+            description="స్పష్టత, సమాజ సహకారంతో మరింత ఆలోచనాత్మకమైన రుణ అనుభవాన్ని పొందండి."
+            items={['మీ ఎంపికలను స్పష్టంగా తెలుసుకోండి', 'మీకు సరైన వేగంతో ముందుకు సాగండి', 'ఎల్లప్పుడూ వ్యక్తిగా గౌరవం పొందండి']}
+            action="రుణాలను చూడండి"
             variant="light"
             icon="hand"
             href="#loan-examples"
           />
           <AudienceCard
             id="for-lenders"
-            label="For lenders"
-            title={<>Be part of someone’s<br />next chapter.</>}
-            description="Put the power of community behind real people taking meaningful steps forward."
-            items={['Support real people and goals', 'See the bigger picture', 'Make a difference together']}
-            action="Lender Login"
+            label="రుణదాతల కోసం"
+            title={<>ఎవరి జీవితంలోనైనా<br />కొత్త అధ్యాయానికి తోడవండి.</>}
+            description="అర్థవంతమైన అడుగులు వేస్తున్న వ్యక్తులకు సమాజ బలంతో అండగా నిలవండి."
+            items={['నిజమైన వ్యక్తులు, లక్ష్యాలకు తోడ్పడండి', 'విస్తృత దృక్పథంతో చూడండి', 'కలిసి మార్పు తీసుకురండి']}
+            action="రుణదాత లాగిన్"
             variant="dark"
             icon="heart"
             href="/login?role=lender"
@@ -383,28 +383,28 @@ function ForEveryone() {
 
 const loanExamples = [
   {
-    category: 'Education',
-    amount: '$800',
-    title: 'Course and study materials',
-    description: 'Example: explain the course fees or learning supplies the loan would help cover.',
+    category: 'విద్య',
+    amount: '₹800',
+    title: 'కోర్సు, చదువు సామగ్రి',
+    description: 'ఉదాహరణ: ఈ రుణం ద్వారా చెల్లించగల కోర్సు ఫీజులు లేదా చదువు సామగ్రి ఖర్చులను వివరించండి.',
   },
   {
-    category: 'Health',
-    amount: '$500',
-    title: 'Medical and care expenses',
-    description: 'Example: outline an upcoming appointment, treatment, or essential care expense.',
+    category: 'ఆరోగ్యం',
+    amount: '₹500',
+    title: 'వైద్యం, సంరక్షణ ఖర్చులు',
+    description: 'ఉదాహరణ: రాబోయే వైద్య సంప్రదింపు, చికిత్స లేదా అవసరమైన సంరక్షణ ఖర్చును వివరించండి.',
   },
   {
-    category: 'Farming',
-    amount: '$650',
-    title: 'Seeds and seasonal supplies',
-    description: 'Example: describe the farming supplies needed for the next planting season.',
+    category: 'వ్యవసాయం',
+    amount: '₹650',
+    title: 'విత్తనాలు, సీజన్ సామగ్రి',
+    description: 'ఉదాహరణ: తదుపరి పంట సీజన్‌కు అవసరమైన వ్యవసాయ సామగ్రిని వివరించండి.',
   },
   {
-    category: 'Small business',
-    amount: '$1,000',
-    title: 'Business stock and tools',
-    description: 'Example: share how inventory or a practical tool could support your work.',
+    category: 'చిన్న వ్యాపారం',
+    amount: '₹1,000',
+    title: 'వ్యాపార సరుకు, పనిముట్లు',
+    description: 'ఉదాహరణ: సరుకు నిల్వ లేదా ఉపయోగకరమైన పనిముట్టు మీ పనికి ఎలా తోడ్పడుతుందో వివరించండి.',
   },
 ]
 
@@ -413,9 +413,9 @@ function LoanExamples() {
     <section className="section loan-examples-section" id="loan-examples">
       <div className="page-shell">
         <SectionHeading
-          eyebrow="Ideas for your request"
-          title={<>A few examples to <span>get you started.</span></>}
-          description="Use these sample scenarios for inspiration when describing what you need and how the loan could help."
+          eyebrow="మీ అభ్యర్థనకు కొన్ని ఆలోచనలు"
+          title={<>ప్రారంభించేందుకు కొన్ని <span>ఉదాహరణలు.</span></>}
+          description="మీ అవసరాన్ని, రుణం ఎలా ఉపయోగపడుతుందో వివరించేటప్పుడు ఈ నమూనా సందర్భాలను సూచనగా తీసుకోండి."
         />
         <div className="loan-examples-grid">
           {loanExamples.map((example) => (
@@ -430,10 +430,10 @@ function LoanExamples() {
           ))}
         </div>
         <p className="loan-examples-disclaimer">
-          These are illustrative examples only—not real loan requests, offers, or recommended amounts.
+          ఇవి కేవలం వివరణాత్మక ఉదాహరణలు మాత్రమే; నిజమైన రుణ అభ్యర్థనలు, ఆఫర్లు లేదా సిఫారసు చేసిన మొత్తాలు కావు.
         </p>
         <div className="loan-examples-action">
-          <Button href="/register" icon="arrowRight">Create Your Request</Button>
+          <Button href="/register" icon="arrowRight">మీ అభ్యర్థనను సృష్టించండి</Button>
         </div>
       </div>
     </section>
@@ -443,23 +443,23 @@ function LoanExamples() {
 const benefits = [
   {
     icon: 'shield',
-    title: 'Clarity at every step',
-    text: 'Plain-language guidance helps you understand what comes next, without the guesswork.',
+    title: 'ప్రతి దశలో స్పష్టత',
+    text: 'సరళమైన సూచనలు తరువాత ఏమి చేయాలో ఊహాగానాలు లేకుండా అర్థం చేసుకోవడంలో సహాయపడతాయి.',
   },
   {
     icon: 'people',
-    title: 'People over paperwork',
-    text: 'A community-first approach puts real lives and real circumstances in the conversation.',
+    title: 'పత్రాల కంటే మనుషులకే ప్రాధాన్యం',
+    text: 'సమాజానికి ప్రాధాన్యతనిచ్చే విధానం నిజ జీవితాలను, పరిస్థితులను ముందుకు తెస్తుంది.',
   },
   {
     icon: 'eye',
-    title: 'Transparency that matters',
-    text: 'Clear expectations are the start of a more confident financial relationship.',
+    title: 'అర్థవంతమైన పారదర్శకత',
+    text: 'స్పష్టమైన అంచనాలు మరింత నమ్మకమైన ఆర్థిక సంబంధానికి మొదటి అడుగు.',
   },
   {
     icon: 'heart',
-    title: 'A little goes a long way',
-    text: 'Every connection is a chance to help someone take a step toward what’s next.',
+    title: 'చిన్న సహాయం గొప్ప మార్పు',
+    text: 'ప్రతి అనుసంధానం ఎవరికైనా తదుపరి అడుగు వేయడానికి తోడ్పడే అవకాశం.',
   },
 ]
 
@@ -470,11 +470,11 @@ function Benefits() {
         <div className="benefits-intro">
           <SectionHeading
             align="left"
-            eyebrow="The PeerLend difference"
-            title={<>Finance should feel a little more <span>human.</span></>}
-            description="We're building a space where financial support starts with understanding—and grows through community."
+            eyebrow="PeerLend ప్రత్యేకత"
+            title={<>ఆర్థిక సేవలు మరింత <span>మానవీయంగా</span> ఉండాలి.</>}
+            description="ఆర్థిక సహాయం అవగాహనతో మొదలై, సమాజంతో కలిసి ఎదిగే వేదికను నిర్మిస్తున్నాం."
           />
-          <Button href="/register" variant="outline" icon="arrowRight">Discover PeerLend</Button>
+          <Button href="/register" variant="outline" icon="arrowRight">PeerLend గురించి తెలుసుకోండి</Button>
         </div>
         <div className="benefit-grid">
           {benefits.map((benefit, index) => (
@@ -491,9 +491,9 @@ function Benefits() {
 }
 
 const principles = [
-  ['01', 'People first', 'A person is never just a number.'],
-  ['02', 'Clear by design', 'Make the next step easier to understand.'],
-  ['03', 'Better together', 'Progress means more when we share it.'],
+  ['01', 'మనుషులే ముందు', 'ప్రతి వ్యక్తి ఒక సంఖ్య కంటే ఎంతో విలువైనవారు.'],
+  ['02', 'స్పష్టతే రూపకల్పన', 'తదుపరి అడుగు సులభంగా అర్థమయ్యేలా చేయండి.'],
+  ['03', 'కలిసి మరింత మెరుగ్గా', 'మన పురోగతిని పంచుకున్నప్పుడు దానికి మరింత విలువ ఉంటుంది.'],
 ]
 
 function Statistics() {
@@ -502,10 +502,10 @@ function Statistics() {
       <div className="page-shell">
         <div className="principles-heading">
           <div>
-            <p className="section-eyebrow">What we stand for</p>
-            <h2 id="principles-title">A better measure<br />of <span>what matters.</span></h2>
+            <p className="section-eyebrow">మా విలువలు</p>
+            <h2 id="principles-title">ముఖ్యమైన విషయాలకు<br /><span>మెరుగైన కొలమానం.</span></h2>
           </div>
-          <p>Our north stars aren’t big numbers. They’re the little things that help people feel seen, supported, and ready for what’s next.</p>
+          <p>మాకు మార్గదర్శకం పెద్ద సంఖ్యలు కావు. వ్యక్తులు గుర్తింపు, సహకారం పొందుతూ తదుపరి అడుగుకు సిద్ధంగా ఉండేలా చేసే చిన్న విషయాలే.</p>
         </div>
         <div className="principles-grid">
           {principles.map(([number, title, text]) => (
@@ -516,7 +516,7 @@ function Statistics() {
             </article>
           ))}
         </div>
-        <p className="principles-note">PeerLend is in development. These are guiding principles, not live platform statistics.</p>
+        <p className="principles-note">PeerLend అభివృద్ధిలో ఉంది. ఇవి మార్గదర్శక విలువలు మాత్రమే; ప్రత్యక్ష ప్లాట్‌ఫారమ్ గణాంకాలు కావు.</p>
       </div>
     </section>
   )
@@ -524,20 +524,20 @@ function Statistics() {
 
 const faqs = [
   {
-    question: 'What is PeerLend?',
-    answer: 'PeerLend is being designed as a community-powered lending experience that brings people together around small loans, clear information, and a more human approach to financial wellbeing.',
+    question: 'PeerLend అంటే ఏమిటి?',
+    answer: 'చిన్న రుణాలు, స్పష్టమైన సమాచారం, ఆర్థిక శ్రేయస్సుపై మరింత మానవీయ దృక్పథం కోసం ప్రజలను కలిపే సమాజ ఆధారిత రుణ అనుభవంగా PeerLend రూపొందుతోంది.',
   },
   {
-    question: 'Is PeerLend available to borrow or lend through today?',
-    answer: 'PeerLend is a development preview with role-based accounts and loan workflows. Funding and repayments are simulated; no money moves.',
+    question: 'ప్రస్తుతం PeerLend ద్వారా రుణం తీసుకోవచ్చా లేదా ఇవ్వవచ్చా?',
+    answer: 'PeerLend అనేది పాత్ర ఆధారిత ఖాతాలు, రుణ ప్రక్రియలతో కూడిన అభివృద్ధి నమూనా. నిధుల విడుదల, తిరిగి చెల్లింపులు అనుకరణ మాత్రమే; నిజంగా డబ్బు బదిలీ కాదు.',
   },
   {
-    question: 'Who is PeerLend for?',
-    answer: 'PeerLend is being created for people looking for a more supportive borrowing experience and for people who want to help others move forward.',
+    question: 'PeerLend ఎవరికి ఉపయోగపడుతుంది?',
+    answer: 'మరింత సహాయకరమైన రుణ అనుభవం కోరుకునే వారికి, ఇతరులు ముందుకు సాగేందుకు సహాయం చేయాలనుకునే వారికి PeerLend రూపొందుతోంది.',
   },
   {
-    question: 'How does PeerLend keep things transparent?',
-    answer: 'Clarity is a core design principle. As the product develops, we aim to explain each step in plain language so people can make informed decisions.',
+    question: 'PeerLend పారదర్శకతను ఎలా పాటిస్తుంది?',
+    answer: 'స్పష్టత మా రూపకల్పనలో ప్రధాన సూత్రం. ఉత్పత్తి అభివృద్ధి చెందుతున్న కొద్దీ, ప్రజలు అవగాహనతో నిర్ణయాలు తీసుకునేలా ప్రతి దశను సరళమైన భాషలో వివరించాలనుకుంటున్నాం.',
   },
 ]
 
@@ -546,10 +546,10 @@ function FAQ() {
     <section className="section faq-section" id="faq">
       <div className="page-shell faq-layout">
         <div className="faq-intro">
-          <p className="section-eyebrow">Questions, meet answers</p>
-          <h2>Curious?<br /><span>We’re glad.</span></h2>
-          <p>Here are a few things people often ask about PeerLend.</p>
-          <a className="faq-contact" href="mailto:hello@peerlend.example">Still have a question? <span>Say hello <Icon name="arrow" size={14} /></span></a>
+          <p className="section-eyebrow">మీ ప్రశ్నలకు సమాధానాలు</p>
+          <h2>ఇంకా తెలుసుకోవాలా?<br /><span>మేమున్నాం.</span></h2>
+          <p>PeerLend గురించి తరచుగా అడిగే కొన్ని ప్రశ్నలు ఇవి.</p>
+          <a className="faq-contact" href="mailto:hello@peerlend.example">ఇంకా ప్రశ్న ఉందా? <span>మమ్మల్ని సంప్రదించండి <Icon name="arrow" size={14} /></span></a>
         </div>
         <div className="faq-list">
           {faqs.map((faq, index) => (
@@ -571,14 +571,14 @@ function CallToAction() {
         <div className="cta-decoration cta-decoration-one" aria-hidden="true" />
         <div className="cta-decoration cta-decoration-two" aria-hidden="true" />
         <div className="cta-content">
-          <p className="section-eyebrow">A better future is built together</p>
-          <h2>Ready when<br />you are.</h2>
-          <p>We’re getting things ready. PeerLend is a preview today, with a more human way to lend on the horizon.</p>
+          <p className="section-eyebrow">కలిసి మెరుగైన భవిష్యత్తును నిర్మిద్దాం</p>
+          <h2>మీరు సిద్ధమైనప్పుడు<br />మేమూ సిద్ధమే.</h2>
+          <p>మేము సిద్ధమవుతున్నాం. PeerLend ప్రస్తుతం నమూనా దశలో ఉంది; మరింత మానవీయమైన రుణ సేవ త్వరలో అందుబాటులోకి వస్తుంది.</p>
           <div className="cta-actions">
-            <Button href="/register" variant="light" icon="arrowRight">Get Started</Button>
-            <Button href="/#faq" variant="cta-outline">Explore FAQs</Button>
+            <Button href="/register" variant="light" icon="arrowRight">ప్రారంభించండి</Button>
+            <Button href="/#faq" variant="cta-outline">ప్రశ్నోత్తరాలు చూడండి</Button>
           </div>
-          <span className="cta-preview-note">Sign in or create a borrower account. Funding and repayments are simulated; no money moves.</span>
+          <span className="cta-preview-note">లాగిన్ అవ్వండి లేదా రుణగ్రహీత ఖాతాను సృష్టించండి. నిధుల విడుదల, తిరిగి చెల్లింపులు అనుకరణ మాత్రమే; నిజంగా డబ్బు బదిలీ కాదు.</span>
         </div>
         <div className="cta-art" aria-hidden="true">
           <div className="cta-ring cta-ring-one" />
@@ -598,31 +598,31 @@ function Footer() {
       <div className="page-shell footer-main">
         <div className="footer-brand">
           <Logo />
-          <p>Small Loans. Real People.<br />Better Futures.</p>
+          <p>చిన్న రుణాలు. నిజమైన మనుషులు.<br />మెరుగైన భవిష్యత్తు.</p>
         </div>
         <div className="footer-links">
           <div>
-            <span className="footer-heading">Discover</span>
-            <a href="#how-it-works">How It Works</a>
-            <a href="#benefits">Benefits</a>
-            <a href="#faq">FAQs</a>
+            <span className="footer-heading">తెలుసుకోండి</span>
+            <a href="#how-it-works">ఇది ఎలా పనిచేస్తుంది</a>
+            <a href="#benefits">ప్రయోజనాలు</a>
+            <a href="#faq">ప్రశ్నోత్తరాలు</a>
           </div>
           <div>
-            <span className="footer-heading">For you</span>
-            <a href="#for-borrowers">Borrowers</a>
-            <a href="#for-lenders">Lenders</a>
-            <a href="#get-started">Get started</a>
+            <span className="footer-heading">మీ కోసం</span>
+            <a href="#for-borrowers">రుణగ్రహీతలు</a>
+            <a href="#for-lenders">రుణదాతలు</a>
+            <a href="#get-started">ప్రారంభించండి</a>
           </div>
           <div>
-            <span className="footer-heading">Say hello</span>
-            <a href="mailto:hello@peerlend.example">Contact PeerLend</a>
-            <span className="footer-coming-soon">More ways to connect soon</span>
+            <span className="footer-heading">మాట్లాడండి</span>
+            <a href="mailto:hello@peerlend.example">PeerLend‌ను సంప్రదించండి</a>
+            <span className="footer-coming-soon">మరిన్ని సంప్రదింపు మార్గాలు త్వరలో</span>
           </div>
         </div>
       </div>
       <div className="page-shell footer-bottom">
-        <span>© 2026 PeerLend. Built on trust, powered by community.</span>
-        <span className="footer-preview"><span /> Product preview · Not a live lending service</span>
+        <span>© 2026 PeerLend. నమ్మకంతో నిర్మితం, సమాజంతో బలోపేతం.</span>
+        <span className="footer-preview"><span /> ఉత్పత్తి నమూనా · ప్రత్యక్ష రుణ సేవ కాదు</span>
       </div>
     </footer>
   )

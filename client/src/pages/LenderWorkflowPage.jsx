@@ -6,31 +6,111 @@ import LenderNavigation from '../components/LenderNavigation.jsx'
 import useAuth from '../hooks/useAuth.js'
 import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { getApiErrorMessage, lenderApi } from '../services/api.js'
+import formatINR from '../utils/formatCurrency.js'
+import translateApiMessage from '../utils/translateApiMessage.js'
 import './LenderWorkflowPage.css'
 
-const money = (value) => new Intl.NumberFormat(undefined, {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 2,
-}).format(Number(value) || 0)
+const money = formatINR
 
 function date(value) {
-  if (!value) return 'Not scheduled'
+  if (!value) return 'షెడ్యూల్ చేయలేదు'
   const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? 'Not scheduled' : parsed.toLocaleDateString()
+  return Number.isNaN(parsed.getTime()) ? 'షెడ్యూల్ చేయలేదు' : parsed.toLocaleDateString('te-IN')
+}
+
+function displayStatus(value) {
+  const labels = {
+    NOT_SUBMITTED: 'సమర్పించలేదు',
+    DRAFT: 'డ్రాఫ్ట్',
+    SUBMITTED: 'సమర్పించబడింది',
+    PENDING: 'పెండింగ్‌లో ఉంది',
+    UNDER_REVIEW: 'పరిశీలనలో ఉంది',
+    MORE_INFO_REQUIRED: 'మరింత సమాచారం అవసరం',
+    APPROVED: 'ఆమోదించబడింది',
+    REJECTED: 'తిరస్కరించబడింది',
+    RETURNED: 'సవరణ కోసం తిరిగి పంపబడింది',
+    RETURNED_FOR_CORRECTION: 'సవరణ కోసం తిరిగి పంపబడింది',
+    RESUBMISSION_REQUIRED: 'మళ్లీ సమర్పించాలి',
+    NEEDS_CORRECTION: 'సవరణ అవసరం',
+    NOT_VERIFIED: 'ధృవీకరించలేదు',
+    VERIFIED: 'ధృవీకరించబడింది',
+    ACTIVE: 'క్రియాశీలం',
+    FUNDING: 'నిధుల సమీకరణలో ఉంది',
+    FUNDED: 'పూర్తిగా నిధులు సమకూరాయి',
+    COMPLETED: 'పూర్తయింది',
+    UPCOMING: 'రాబోయేది',
+    PARTIAL: 'పాక్షికంగా చెల్లించబడింది',
+    PAID: 'చెల్లించబడింది',
+    OVERDUE: 'గడువు దాటింది',
+    DEFAULTED: 'డిఫాల్ట్ అయింది',
+    PROCESSING: 'ప్రాసెస్ అవుతోంది',
+    FAILED: 'విఫలమైంది',
+    SUCCESS: 'విజయవంతం',
+    UNKNOWN: 'తెలియదు',
+  }
+  const normalized = String(value || '').toUpperCase()
+  return labels[normalized] || (normalized ? 'ఇతర స్థితి' : '')
+}
+
+function displayEnum(value) {
+  const labels = {
+    IDENTITY: 'గుర్తింపు',
+    ADDRESS: 'చిరునామా',
+    INCOME: 'ఆదాయం',
+    BANK: 'బ్యాంక్',
+    REFERENCES: 'సూచనలు',
+    PAN_CARD: 'PAN కార్డు',
+    AADHAAR_FRONT: 'ఆధార్ ముందు వైపు',
+    AADHAAR_BACK: 'ఆధార్ వెనుక వైపు',
+    SELFIE: 'సెల్ఫీ',
+    SIGNATURE: 'సంతకం',
+    ADDRESS_PROOF: 'చిరునామా రుజువు',
+    INCOME_PROOF: 'ఆదాయ రుజువు',
+    LOAN_SUPPORT: 'రుణానికి సహాయక పత్రం',
+    CANCELLED_CHEQUE: 'రద్దు చేసిన చెక్కు',
+    MONTHLY: 'నెలవారీ',
+    WEEKLY: 'వారానికొకసారి',
+    BIWEEKLY: 'ప్రతి రెండు వారాలకు',
+    SANDBOX: 'పరీక్షా వాతావరణం',
+    MALE: 'పురుషుడు',
+    FEMALE: 'స్త్రీ',
+    OTHER: 'ఇతర',
+    EDUCATION: 'విద్య',
+    MEDICAL: 'వైద్యం',
+    BUSINESS: 'వ్యాపారం',
+    HOME_IMPROVEMENT: 'ఇంటి మెరుగుదల',
+    PERSONAL: 'వ్యక్తిగత',
+    NOT_SPECIFIED: 'పేర్కొనలేదు',
+    UNRATED: 'గ్రేడ్ నిర్ణయించలేదు',
+    WALLET_DEPOSIT: 'వాలెట్ డిపాజిట్',
+    WALLET_WITHDRAWAL: 'వాలెట్ విత్‌డ్రా',
+    SIMULATED_FUNDING: 'అనుకరణ నిధుల సమీకరణ',
+    FUNDING: 'నిధుల సమీకరణ',
+    DISBURSEMENT: 'రుణ పంపిణీ',
+    REPAYMENT: 'తిరిగి చెల్లింపు',
+    INTEREST: 'వడ్డీ',
+    REFUND: 'వాపసు',
+    NON_BINARY: 'నాన్-బైనరీ',
+    PREFER_NOT_TO_SAY: 'చెప్పదలచుకోలేదు',
+    STUDENT: 'విద్యార్థి',
+    SELF_EMPLOYED: 'స్వయం ఉపాధి',
+    SALARIED: 'జీతభత్యం పొందేవారు',
+  }
+  const normalized = String(value || '').toUpperCase()
+  return labels[normalized] || (normalized ? 'ఇతర వివరాలు' : '')
 }
 
 function downloadInvestmentReceipt(investment, transactions) {
   const rows = [
-    ['Investment', investment._id],
-    ['Loan', investment.loan?._id],
-    ['Purpose', investment.loan?.purpose],
-    ['Principal invested', investment.amountInvested],
-    ['Expected interest', investment.expectedInterest],
-    ['Principal repaid', investment.principalRepaid],
-    ['Interest earned', investment.interestEarned],
+    ['పెట్టుబడి', investment._id],
+    ['రుణం', investment.loan?._id],
+    ['ఉద్దేశం', investment.loan?.purpose],
+    ['పెట్టుబడి పెట్టిన అసలు మొత్తం', investment.amountInvested],
+    ['అంచనా వడ్డీ', investment.expectedInterest],
+    ['తిరిగి చెల్లించిన అసలు మొత్తం', investment.principalRepaid],
+    ['ఆర్జించిన వడ్డీ', investment.interestEarned],
     [],
-    ['Reference', 'Type', 'Amount', 'Status', 'Date'],
+    ['రిఫరెన్స్', 'రకం', 'మొత్తం', 'స్థితి', 'తేదీ'],
     ...transactions.map((transaction) => [
       transaction.reference,
       transaction.type,
@@ -84,7 +164,7 @@ function LenderWorkflowPage() {
       setError('')
     } catch (requestError) {
       setData(null)
-      setError(getApiErrorMessage(requestError, 'Could not load this lender workspace section.'))
+      setError(getApiErrorMessage(requestError, 'రుణదాత కార్యస్థలంలోని ఈ విభాగాన్ని లోడ్ చేయలేకపోయాం.'))
     } finally {
       setLoadedKey(requestKey)
     }
@@ -109,10 +189,11 @@ function LenderWorkflowPage() {
     setNotice('')
     try {
       const { data: result } = await lenderApi.reviewRequest(loanId, { action, ...review })
-      setNotice(result.message)
-      navigate('/lender/requests', { replace: true, state: { notice: result.message } })
+      const notice = translateApiMessage(result.message)
+      setNotice(notice)
+      navigate('/lender/requests', { replace: true, state: { notice } })
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'The lender review could not be saved.'))
+      setError(getApiErrorMessage(requestError, 'రుణదాత సమీక్షను సేవ్ చేయలేకపోయాం.'))
     } finally {
       setActionBusy(false)
     }
@@ -127,11 +208,11 @@ function LenderWorkflowPage() {
         ? lenderApi.addFunds(Number(amount))
         : lenderApi.requestWithdrawal(Number(amount))
       const result = await request
-      setNotice(result.data.message)
+      setNotice(translateApiMessage(result.data.message))
       setAmount('')
       await loadData()
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'The wallet request could not be completed.'))
+      setError(getApiErrorMessage(requestError, 'వాలెట్ అభ్యర్థనను పూర్తి చేయలేకపోయాం.'))
     }
   }
 
@@ -142,24 +223,24 @@ function LenderWorkflowPage() {
     try {
       const result = await lenderApi.updateProfile(data.profile)
       setData((current) => ({ ...current, profile: result.data.data.profile }))
-      setNotice(result.data.message)
+      setNotice(translateApiMessage(result.data.message))
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Profile settings could not be saved.'))
+      setError(getApiErrorMessage(requestError, 'ప్రొఫైల్ సెట్టింగ్‌లను సేవ్ చేయలేకపోయాం.'))
     }
   }
 
   function signOut() {
     logout()
-    navigate('/login', { replace: true, state: { notice: 'You have been signed out.' } })
+    navigate('/login', { replace: true, state: { notice: 'మీరు సైన్ అవుట్ అయ్యారు.' } })
   }
 
   const title = investmentId
-    ? 'Investment details'
+    ? 'పెట్టుబడి వివరాలు'
     : loanId
-      ? 'Review borrower request'
+      ? 'రుణగ్రహీత అభ్యర్థనను సమీక్షించండి'
       : location.pathname === '/lender/requests'
-        ? 'Requests to review'
-        : location.pathname.split('/').pop().replace(/^\w/, (letter) => letter.toUpperCase())
+        ? 'సమీక్షించాల్సిన అభ్యర్థనలు'
+        : ({ dashboard: 'డాష్‌బోర్డ్', investments: 'పెట్టుబడులు', repayments: 'తిరిగి చెల్లింపులు', wallet: 'వాలెట్', profile: 'ప్రొఫైల్' }[location.pathname.split('/').pop()] || 'రుణదాత కార్యస్థలం')
 
   return (
     <main className="lender-workflow-page">
@@ -168,28 +249,28 @@ function LenderWorkflowPage() {
         <LenderNavigation />
         <div className="lender-workflow-user">
           <strong>{user.name}</strong>
-          <button type="button" className="button dashboard-logout" onClick={signOut}>Log out</button>
+          <button type="button" className="button dashboard-logout" onClick={signOut}>లాగ్ అవుట్</button>
         </div>
       </header>
       <section className="lender-workflow-content">
         <div className="lender-workflow-heading">
           <div>
-            <p className="section-eyebrow">Lender workspace</p>
+            <p className="section-eyebrow">రుణదాత కార్యస్థలం</p>
             <h1>{title}</h1>
           </div>
-          {location.pathname === '/lender/wallet' && <span className="test-mode-badge">TEST MODE · NO REAL PAYMENTS</span>}
+          {location.pathname === '/lender/wallet' && <span className="test-mode-badge">పరీక్షా విధానం · నిజమైన చెల్లింపులు లేవు</span>}
         </div>
         {error && <AuthMessage>{error}</AuthMessage>}
         {notice && <AuthMessage type="notice">{notice}</AuthMessage>}
         {loading ? (
-          <div className="lender-workflow-loading" role="status">Loading your account records…</div>
+          <div className="lender-workflow-loading" role="status">మీ ఖాతా రికార్డులను లోడ్ చేస్తున్నాం…</div>
         ) : loanId && data?.request ? (
           <RequestReview data={data} busy={actionBusy} onReview={submitReview} />
         ) : loanId ? (
           <div className="lender-workflow-empty">
-            <h2>Request unavailable</h2>
-            <p>This request may have been updated or is no longer waiting for lender review.</p>
-            <Link className="button button-outline" to="/lender/requests">Return to request inbox</Link>
+            <h2>అభ్యర్థన అందుబాటులో లేదు</h2>
+            <p>ఈ అభ్యర్థన నవీకరించబడి ఉండవచ్చు లేదా ఇకపై రుణదాత సమీక్ష కోసం వేచి ఉండకపోవచ్చు.</p>
+            <Link className="button button-outline" to="/lender/requests">అభ్యర్థనల జాబితాకు తిరిగి వెళ్ళండి</Link>
           </div>
         ) : location.pathname === '/lender/requests' ? (
           <RequestInbox data={data} page={page} setPage={setPage} onRetry={loadData} />
@@ -221,14 +302,14 @@ function RequestInbox({ data, page, setPage, onRetry }) {
   return (
     <>
       <section className="lender-request-guidance">
-        <strong>Review each request before it reaches the funding marketplace.</strong>
-        <p>Check the amount, purpose, repayment term and borrower profile. Contact the borrower if details need clarification. Lenders can request corrections; only an administrator can approve a loan for funding.</p>
+        <strong>ప్రతి అభ్యర్థన నిధుల మార్కెట్‌ప్లేస్‌కు చేరే ముందు సమీక్షించండి.</strong>
+        <p>మొత్తం, ఉద్దేశం, తిరిగి చెల్లింపు కాలం, రుణగ్రహీత ప్రొఫైల్‌ను పరిశీలించండి. వివరాలపై స్పష్టత అవసరమైతే రుణగ్రహీతను సంప్రదించండి. రుణదాతలు సవరణలను కోరవచ్చు; రుణానికి నిధులు ఇవ్వడానికి నిర్వాహకుడు మాత్రమే ఆమోదించగలరు.</p>
       </section>
       {data === null ? (
         <div className="lender-workflow-empty">
-          <h2>Requests unavailable</h2>
-          <p>We couldn’t load the request inbox. Try again to check for new borrower applications.</p>
-          <button className="button button-outline" type="button" onClick={onRetry}>Try again</button>
+          <h2>అభ్యర్థనలు అందుబాటులో లేవు</h2>
+          <p>అభ్యర్థనల జాబితాను లోడ్ చేయలేకపోయాం. కొత్త రుణగ్రహీత దరఖాస్తులను చూడటానికి మళ్లీ ప్రయత్నించండి.</p>
+          <button className="button button-outline" type="button" onClick={onRetry}>మళ్లీ ప్రయత్నించండి</button>
         </div>
       ) : requests.length ? (
         <div className="lender-request-list">
@@ -236,35 +317,35 @@ function RequestInbox({ data, page, setPage, onRetry }) {
             <article className="lender-request-card" key={request._id}>
               <div className="lender-request-card-heading">
                 <div>
-                  <span className="lender-status-pill lender-status-submitted">{request.status.replaceAll('_', ' ')}</span>
+                  <span className="lender-status-pill lender-status-submitted">{displayStatus(request.status)}</span>
                   <h2>{request.purpose}</h2>
-                  <p>{request.applicationNumber} · Submitted {date(request.createdAt)}</p>
+                  <p>{request.applicationNumber} · సమర్పించిన తేదీ {date(request.createdAt)}</p>
                 </div>
                 <strong>{money(request.amount)}</strong>
               </div>
               <div className="lender-request-facts">
-                <span><small>Borrower</small>{request.borrower?.name || 'Borrower'}</span>
-                <span><small>KYC</small>{request.borrower?.kycStatus || 'Unknown'}</span>
-                <span><small>Category</small>{request.purposeCategory?.replaceAll('_', ' ') || 'Not specified'}</span>
-                <span><small>Term</small>{request.duration} months · {request.repaymentFrequency?.toLowerCase()}</span>
-                <span><small>Preferred rate</small>{Number(request.preferredInterestRate || 0).toFixed(2)}% APR</span>
-                <span><small>Risk / credit score</small>{request.riskGrade || 'Unrated'}{request.riskScore ? ` · ${request.riskScore}` : ''}</span>
+                <span><small>రుణగ్రహీత</small>{request.borrower?.name || 'రుణగ్రహీత'}</span>
+                <span><small>KYC</small>{displayStatus(request.borrower?.kycStatus || 'UNKNOWN')}</span>
+                <span><small>వర్గం</small>{displayEnum(request.purposeCategory || 'NOT_SPECIFIED')}</span>
+                <span><small>కాలవ్యవధి</small>{request.duration} నెలలు · {displayEnum(request.repaymentFrequency)}</span>
+                <span><small>ఇష్టపడే రేటు</small>{Number(request.preferredInterestRate || 0).toFixed(2)}% APR</span>
+                <span><small>రిస్క్ / క్రెడిట్ స్కోర్</small>{displayEnum(request.riskGrade || 'UNRATED')}{request.riskScore ? ` · ${request.riskScore}` : ''}</span>
               </div>
               <p className="lender-request-summary">{request.description}</p>
-              <Link className="button button-primary" to={`/lender/requests/${request._id}`}>Open and review request →</Link>
+              <Link className="button button-primary" to={`/lender/requests/${request._id}`}>అభ్యర్థనను తెరిచి సమీక్షించండి →</Link>
             </article>
           ))}
         </div>
       ) : (
         <div className="lender-workflow-empty">
-          <h2>No requests waiting for review</h2>
-          <p>New borrower applications will appear here and trigger an in-app notification.</p>
+          <h2>సమీక్ష కోసం అభ్యర్థనలు లేవు</h2>
+          <p>కొత్త రుణగ్రహీత దరఖాస్తులు ఇక్కడ కనిపిస్తాయి; యాప్‌లో నోటిఫికేషన్ కూడా వస్తుంది.</p>
         </div>
       )}
       {pagination.totalPages > 1 && <div className="lender-workflow-pagination">
-        <span>{pagination.total} requests · Page {page} of {pagination.totalPages}</span>
-        <button className="button button-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-        <button className="button button-outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Next</button>
+        <span>{pagination.total} అభ్యర్థనలు · పేజీ {page} / {pagination.totalPages}</span>
+        <button className="button button-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>మునుపటి</button>
+        <button className="button button-outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>తదుపరి</button>
       </div>}
     </>
   )
@@ -284,7 +365,7 @@ function LenderRequestDocument({ loanId, document }) {
         setSource(objectUrl)
       })
       .catch((requestError) => {
-        if (active) setError(getApiErrorMessage(requestError, 'Could not load this private document.'))
+        if (active) setError(getApiErrorMessage(requestError, 'ఈ గోప్య పత్రాన్ని లోడ్ చేయలేకపోయాం.'))
       })
     return () => {
       active = false
@@ -294,14 +375,14 @@ function LenderRequestDocument({ loanId, document }) {
 
   return (
     <article className="lender-request-document">
-      <strong>{document.type.replaceAll('_', ' ')}</strong>
-      <span>{document.status} · {Math.ceil(document.size / 1024)} KB</span>
+      <strong>{displayEnum(document.type)}</strong>
+      <span>{displayStatus(document.status)} · {Math.ceil(document.size / 1024)} KB</span>
       {error ? <p role="alert">{error}</p> : source ? (
         document.mimeType === 'application/pdf'
-          ? <iframe title={`${document.type} KYC document`} src={source} />
-          : <img src={source} alt={`${document.type} supplied for KYC`} />
-      ) : <p role="status">Loading private document…</p>}
-      {source && <a href={source} target="_blank" rel="noreferrer">Open document</a>}
+          ? <iframe title={`${displayEnum(document.type)} KYC పత్రం`} src={source} />
+          : <img src={source} alt={`KYC కోసం అందించిన ${displayEnum(document.type)}`} />
+      ) : <p role="status">గోప్య పత్రాన్ని లోడ్ చేస్తున్నాం…</p>}
+      {source && <a href={source} target="_blank" rel="noreferrer">పత్రాన్ని తెరవండి</a>}
       {document.reviewReason && <p>{document.reviewReason}</p>}
     </article>
   )
@@ -311,11 +392,11 @@ function RequestReview({ data, busy, onReview }) {
   const { request: loan, kycApplication, documents = [] } = data
   const borrower = loan.borrower || {}
   const sections = [
-    ['IDENTITY', 'Identity'],
-    ['ADDRESS', 'Address'],
-    ['INCOME', 'Income'],
-    ['BANK', 'Bank'],
-    ['REFERENCES', 'References'],
+    ['IDENTITY', 'గుర్తింపు'],
+    ['ADDRESS', 'చిరునామా'],
+    ['INCOME', 'ఆదాయం'],
+    ['BANK', 'బ్యాంక్'],
+    ['REFERENCES', 'సూచనలు'],
   ]
   const sectionDocumentTypes = {
     IDENTITY: ['PAN_CARD', 'AADHAAR_FRONT', 'AADHAAR_BACK', 'SELFIE', 'SIGNATURE'],
@@ -346,23 +427,23 @@ function RequestReview({ data, busy, onReview }) {
     })).filter((item) => item.decision)
     const corrections = checklist.filter((item) => item.decision !== 'VERIFIED')
     if (['RETURN', 'REJECT'].includes(action) && reason.trim().length < 10) {
-      setValidationError('Enter overall remarks of at least 10 characters before returning or rejecting this request.')
+      setValidationError('ఈ అభ్యర్థనను తిరిగి పంపడానికి లేదా తిరస్కరించడానికి ముందు కనీసం 10 అక్షరాల సమగ్ర వ్యాఖ్యను నమోదు చేయండి.')
       return
     }
     if (action === 'SUBMIT' && checklist.length !== sections.length) {
-      setValidationError('Choose a decision for each of the five sections before sending this request to admin.')
+      setValidationError('నిర్వాహకుడికి పంపే ముందు ఐదు విభాగాల్లో ప్రతిదానికి ఒక నిర్ణయాన్ని ఎంచుకోండి.')
       return
     }
     if (action === 'SUBMIT' && corrections.length) {
-      setValidationError('Mark every section Verified before sending this request to admin. Use Return for correction if there is an issue.')
+      setValidationError('నిర్వాహకుడికి పంపే ముందు ప్రతి విభాగాన్ని ధృవీకరించబడినదిగా గుర్తించండి. సమస్య ఉంటే సవరణ కోసం తిరిగి పంపండి.')
       return
     }
     if (action === 'RETURN' && !corrections.length) {
-      setValidationError('Mark at least one section Not verified or Needs correction before returning this request.')
+      setValidationError('ఈ అభ్యర్థనను తిరిగి పంపే ముందు కనీసం ఒక విభాగాన్ని ధృవీకరించలేదు లేదా సవరణ అవసరం అని గుర్తించండి.')
       return
     }
     if (action === 'RETURN' && corrections.some((item) => item.remark.length < 10)) {
-      setValidationError('Add a correction note of at least 10 characters to each section marked for correction.')
+      setValidationError('సవరణ కోసం గుర్తించిన ప్రతి విభాగానికి కనీసం 10 అక్షరాల సవరణ గమనికను జోడించండి.')
       return
     }
     setValidationError('')
@@ -374,101 +455,101 @@ function RequestReview({ data, busy, onReview }) {
 
   return (
     <>
-      <Link className="lender-request-back" to="/lender/requests">← Back to request inbox</Link>
+      <Link className="lender-request-back" to="/lender/requests">← అభ్యర్థనల జాబితాకు తిరిగి వెళ్ళండి</Link>
       <section className="lender-request-guidance">
-        <strong>Review this application and the borrower’s verified KYC information.</strong>
-        <p>Complete each checklist section before forwarding the request. Lender review does not approve the request for funding; final approval remains with the PeerLend administrator.</p>
+        <strong>ఈ దరఖాస్తును, రుణగ్రహీత ధృవీకరించిన KYC సమాచారాన్ని సమీక్షించండి.</strong>
+        <p>అభ్యర్థనను ముందుకు పంపే ముందు ప్రతి తనిఖీ విభాగాన్ని పూర్తి చేయండి. రుణదాత సమీక్ష నిధుల కోసం అభ్యర్థనను ఆమోదించదు; తుది ఆమోదం PeerLend నిర్వాహకుడిదే.</p>
       </section>
       <div className="lender-detail-summary lender-request-summary-grid">
-        <article><span>Requested amount</span><strong>{money(loan.amount)}</strong></article>
-        <article><span>Borrower KYC</span><strong>{borrower.kycStatus || 'Unknown'}</strong></article>
-        <article><span>Requested term</span><strong>{loan.duration} months</strong></article>
-        <article><span>Preferred APR</span><strong>{Number(loan.preferredInterestRate || 0).toFixed(2)}%</strong></article>
+        <article><span>అభ్యర్థించిన మొత్తం</span><strong>{money(loan.amount)}</strong></article>
+        <article><span>రుణగ్రహీత KYC</span><strong>{displayStatus(borrower.kycStatus || 'UNKNOWN')}</strong></article>
+        <article><span>అభ్యర్థించిన కాలవ్యవధి</span><strong>{loan.duration} నెలలు</strong></article>
+        <article><span>ఇష్టపడే APR</span><strong>{Number(loan.preferredInterestRate || 0).toFixed(2)}%</strong></article>
       </div>
       <section className="lender-workflow-panel lender-request-review-panel">
         <div className="lender-panel-heading">
           <div>
             <p className="section-eyebrow">{loan.applicationNumber}</p>
             <h2>{loan.purpose}</h2>
-            <p>{loan.purposeCategory?.replaceAll('_', ' ') || 'Purpose category not specified'} · Submitted {date(loan.createdAt)}</p>
+            <p>{displayEnum(loan.purposeCategory || 'NOT_SPECIFIED')} · సమర్పించిన తేదీ {date(loan.createdAt)}</p>
           </div>
-          <span className="lender-status-pill lender-status-submitted">{loan.status.replaceAll('_', ' ')}</span>
+          <span className="lender-status-pill lender-status-submitted">{displayStatus(loan.status)}</span>
         </div>
-        <h3>Borrower’s explanation</h3>
+        <h3>రుణగ్రహీత వివరణ</h3>
         <p className="lender-request-description">{loan.description}</p>
         <div className="lender-request-facts">
-          <span><small>Repayment schedule</small>{loan.repaymentFrequency?.toLowerCase() || 'Not specified'}</span>
-          <span><small>Risk grade</small>{loan.riskGrade || 'Not rated'}</span>
+          <span><small>తిరిగి చెల్లింపు షెడ్యూల్</small>{displayEnum(loan.repaymentFrequency || 'NOT_SPECIFIED')}</span>
+          <span><small>రిస్క్ గ్రేడ్</small>{displayEnum(loan.riskGrade || 'UNRATED')}</span>
         </div>
       </section>
       <section className="lender-workflow-panel lender-kyc-review">
         <div className="lender-panel-heading">
-          <div><h2>Borrower KYC application</h2><p>{kycApplication?.status || 'KYC record unavailable'} · Submitted {date(kycApplication?.submittedAt)}</p></div>
-          <strong>{kycApplication?.identity?.verificationMode || 'SANDBOX'} MODE</strong>
+          <div><h2>రుణగ్రహీత KYC దరఖాస్తు</h2><p>{kycApplication?.status ? displayStatus(kycApplication.status) : 'KYC రికార్డు అందుబాటులో లేదు'} · సమర్పించిన తేదీ {date(kycApplication?.submittedAt)}</p></div>
+          <strong>{displayEnum(kycApplication?.identity?.verificationMode || 'SANDBOX')} విధానం</strong>
         </div>
         {kycApplication ? (
           <>
             <div className="lender-kyc-review-grid">
-              <article><h3>Personal & address</h3>
-                <p>{borrower.name} · {kycApplication.personal?.dateOfBirth ? date(kycApplication.personal.dateOfBirth) : 'DOB unavailable'} · {kycApplication.personal?.gender?.replaceAll('_', ' ')}</p>
+              <article><h3>వ్యక్తిగత వివరాలు, చిరునామా</h3>
+                <p>{borrower.name} · {kycApplication.personal?.dateOfBirth ? date(kycApplication.personal.dateOfBirth) : 'పుట్టిన తేదీ అందుబాటులో లేదు'} · {displayEnum(kycApplication.personal?.gender)}</p>
                 <p>{kycApplication.personal?.currentAddress?.line1}, {kycApplication.personal?.currentAddress?.city}, {kycApplication.personal?.currentAddress?.state} {kycApplication.personal?.currentAddress?.pincode}</p>
-                <p>Permanent: {kycApplication.personal?.permanentSameAsCurrent ? 'same as current address' : `${kycApplication.personal?.permanentAddress?.line1 || ''}, ${kycApplication.personal?.permanentAddress?.city || ''}, ${kycApplication.personal?.permanentAddress?.state || ''}`}</p>
+                <p>శాశ్వత చిరునామా: {kycApplication.personal?.permanentSameAsCurrent ? 'ప్రస్తుత చిరునామానే' : `${kycApplication.personal?.permanentAddress?.line1 || ''}, ${kycApplication.personal?.permanentAddress?.city || ''}, ${kycApplication.personal?.permanentAddress?.state || ''}`}</p>
               </article>
-              <article><h3>Identity & bank</h3>
+              <article><h3>గుర్తింపు, బ్యాంక్ వివరాలు</h3>
                 <p>PAN: {kycApplication.identity?.panMasked || '—'} · Aadhaar: {kycApplication.identity?.aadhaarMasked || '—'}</p>
                 <p>{kycApplication.bank?.accountHolderName} · {kycApplication.bank?.bankName}</p>
-                <p>Account: {kycApplication.bank?.accountNumberMasked || '—'} · IFSC {kycApplication.bank?.ifsc || '—'} · {kycApplication.bank?.branchName || ''}</p>
+                <p>ఖాతా: {kycApplication.bank?.accountNumberMasked || '—'} · IFSC {kycApplication.bank?.ifsc || '—'} · {kycApplication.bank?.branchName || ''}</p>
               </article>
-              <article><h3>Employment & income</h3>
-                <p>{kycApplication.employment?.type?.replaceAll('_', ' ')} · {kycApplication.employment?.employerName} · {kycApplication.employment?.designation}</p>
-                <p>Monthly income {money(Number(kycApplication.employment?.monthlyIncome || 0) + Number(kycApplication.employment?.otherMonthlyIncome || 0))}</p>
-                <p>Monthly obligations {money(kycApplication.employment?.monthlyObligations)} · Work: {kycApplication.employment?.workAddress}</p>
+              <article><h3>ఉద్యోగం, ఆదాయం</h3>
+                <p>{displayEnum(kycApplication.employment?.type)} · {kycApplication.employment?.employerName} · {kycApplication.employment?.designation}</p>
+                <p>నెలవారీ ఆదాయం {money(Number(kycApplication.employment?.monthlyIncome || 0) + Number(kycApplication.employment?.otherMonthlyIncome || 0))}</p>
+                <p>నెలవారీ బాధ్యతలు {money(kycApplication.employment?.monthlyObligations)} · పని చిరునామా: {kycApplication.employment?.workAddress}</p>
               </article>
-              <article><h3>References & declarations</h3>
+              <article><h3>సూచనలు, ప్రకటనలు</h3>
                 {(kycApplication.references || []).map((reference, index) => <p key={`ref-${index}`}>{reference.name} · {reference.relationship} · {reference.phone}</p>)}
-                <p>Consent recorded: {kycApplication.declarations?.declaredAt ? date(kycApplication.declarations.declaredAt) : 'No'}</p>
-                <p>Accuracy, credit check, terms and privacy accepted: {['informationAccurate', 'creditCheckConsent', 'termsAccepted', 'privacyAccepted'].every((key) => kycApplication.declarations?.[key]) ? 'Yes' : 'Incomplete'}</p>
+                <p>సమ్మతి నమోదు: {kycApplication.declarations?.declaredAt ? date(kycApplication.declarations.declaredAt) : 'లేదు'}</p>
+                <p>సమాచార ఖచ్చితత్వం, క్రెడిట్ తనిఖీ, నిబంధనలు, గోప్యతకు అంగీకారం: {['informationAccurate', 'creditCheckConsent', 'termsAccepted', 'privacyAccepted'].every((key) => kycApplication.declarations?.[key]) ? 'అవును' : 'అసంపూర్ణం'}</p>
               </article>
             </div>
-            <h3>KYC documents</h3>
+            <h3>KYC పత్రాలు</h3>
             <div className="lender-request-documents">
               {documents.length
                 ? documents.map((document) => <LenderRequestDocument key={document._id} loanId={loan._id} document={document} />)
-                : <p>No KYC documents are available for this application.</p>}
+                : <p>ఈ దరఖాస్తుకు KYC పత్రాలు అందుబాటులో లేవు.</p>}
             </div>
           </>
-        ) : <p>The borrower’s KYC application could not be loaded.</p>}
+        ) : <p>రుణగ్రహీత KYC దరఖాస్తును లోడ్ చేయలేకపోయాం.</p>}
       </section>
       <section className="lender-workflow-panel lender-borrower-contact">
-        <h2>Borrower contact</h2>
-        <strong>{borrower.name || 'Borrower'}</strong>
+        <h2>రుణగ్రహీత సంప్రదింపు</h2>
+        <strong>{borrower.name || 'రుణగ్రహీత'}</strong>
         <div className="lender-contact-actions">
-          {borrower.email && <a className="button button-outline" href={`mailto:${borrower.email}`}>Email {borrower.email}</a>}
-          {borrower.phone && <a className="button button-outline" href={`tel:${borrower.phone}`}>Call {borrower.phone}</a>}
-          {!borrower.email && !borrower.phone && <span>Borrower contact details are unavailable.</span>}
+          {borrower.email && <a className="button button-outline" href={`mailto:${borrower.email}`}>ఇమెయిల్ {borrower.email}</a>}
+          {borrower.phone && <a className="button button-outline" href={`tel:${borrower.phone}`}>కాల్ చేయండి {borrower.phone}</a>}
+          {!borrower.email && !borrower.phone && <span>రుణగ్రహీత సంప్రదింపు వివరాలు అందుబాటులో లేవు.</span>}
         </div>
       </section>
       {canReview ? (
         <section className="lender-workflow-panel lender-review-checklist">
-          <h2>Verification checklist</h2>
-          <p>Mark each section and include a note for any issue. A correction or rejection requires an explanation.</p>
+          <h2>ధృవీకరణ తనిఖీ జాబితా</h2>
+          <p>ప్రతి విభాగాన్ని గుర్తించి, సమస్య ఉంటే గమనికను జోడించండి. సవరణ లేదా తిరస్కరణకు కారణం వివరించాలి.</p>
           {sections.map(([key, label]) => (
             <fieldset key={key}>
               <legend>{label}</legend>
-              <label>Decision
+              <label>నిర్ణయం
                 <select value={items[key].decision} onChange={(event) => updateItem(key, 'decision', event.target.value)}>
-                  <option value="" disabled>Select a decision</option>
-                  <option value="VERIFIED">Verified</option>
-                  <option value="NOT_VERIFIED">Not verified</option>
-                  <option value="NEEDS_CORRECTION">Needs correction</option>
+                  <option value="" disabled>నిర్ణయాన్ని ఎంచుకోండి</option>
+                  <option value="VERIFIED">ధృవీకరించబడింది</option>
+                  <option value="NOT_VERIFIED">ధృవీకరించలేదు</option>
+                  <option value="NEEDS_CORRECTION">సవరణ అవసరం</option>
                 </select>
               </label>
-              <label>Remarks
+              <label>వ్యాఖ్యలు
                 <textarea maxLength={1000} rows={2} value={items[key].remark} onChange={(event) => updateItem(key, 'remark', event.target.value)} />
               </label>
               {documents.filter((document) => sectionDocumentTypes[key].includes(document.type)).length > 0 && (
                 <div className="lender-document-checklist">
-                  <span>Documents to return for correction (optional)</span>
+                  <span>సవరణ కోసం తిరిగి పంపాల్సిన పత్రాలు (ఐచ్ఛికం)</span>
                   {documents.filter((document) => sectionDocumentTypes[key].includes(document.type)).map((document) => (
                     <label key={document._id}>
                       <input
@@ -478,27 +559,27 @@ function RequestReview({ data, busy, onReview }) {
                           ? [...items[key].documentIds, document._id]
                           : items[key].documentIds.filter((id) => id !== document._id))}
                       />
-                      {document.type.replaceAll('_', ' ')}
+                      {displayEnum(document.type)}
                     </label>
                   ))}
                 </div>
               )}
             </fieldset>
           ))}
-          <label htmlFor="lender-review-reason">Overall remarks / instructions</label>
+          <label htmlFor="lender-review-reason">సమగ్ర వ్యాఖ్యలు / సూచనలు</label>
           <textarea id="lender-review-reason" maxLength={1000} rows={3} value={reason} onChange={(event) => { setReason(event.target.value); setValidationError('') }} />
           <div className="lender-review-actions">
-            <button type="button" className="button button-primary" disabled={busy} onClick={() => submit('SUBMIT')}>Complete review & send to Admin</button>
-            <button type="button" className="button button-outline" disabled={busy} onClick={() => submit('RETURN')}>Return for correction</button>
-            <button type="button" className="button button-outline lender-review-reject" disabled={busy} onClick={() => submit('REJECT')}>Reject request</button>
+            <button type="button" className="button button-primary" disabled={busy} onClick={() => submit('SUBMIT')}>సమీక్ష పూర్తి చేసి నిర్వాహకుడికి పంపండి</button>
+            <button type="button" className="button button-outline" disabled={busy} onClick={() => submit('RETURN')}>సవరణ కోసం తిరిగి పంపండి</button>
+            <button type="button" className="button button-outline lender-review-reject" disabled={busy} onClick={() => submit('REJECT')}>అభ్యర్థనను తిరస్కరించండి</button>
           </div>
           {validationError && <p className="lender-review-validation" role="alert">{validationError}</p>}
-          {busy && <p role="status">Saving lender review…</p>}
+          {busy && <p role="status">రుణదాత సమీక్షను సేవ్ చేస్తున్నాం…</p>}
         </section>
       ) : (
         <section className="lender-workflow-panel">
-          <h2>Review status</h2>
-          <p>This request is {loan.status.replaceAll('_', ' ').toLowerCase()} and is no longer waiting for lender review.</p>
+          <h2>సమీక్ష స్థితి</h2>
+          <p>ఈ అభ్యర్థన {displayStatus(loan.status)}; ఇకపై రుణదాత సమీక్ష కోసం వేచి లేదు.</p>
           {loan.rejectionReason && <p>{loan.rejectionReason}</p>}
         </section>
       )}
@@ -514,15 +595,15 @@ function InvestmentList({ data, page, setPage }) {
       {investments.length ? (
         <div className="lender-workflow-table-wrap">
           <table className="lender-workflow-table">
-            <thead><tr><th>Loan</th><th>Borrower</th><th>Invested</th><th>Rate</th><th>Tenure</th><th>Status</th><th>Next EMI</th><th>Received</th><th>Expected total</th></tr></thead>
+            <thead><tr><th>రుణం</th><th>రుణగ్రహీత</th><th>పెట్టుబడి</th><th>రేటు</th><th>కాలవ్యవధి</th><th>స్థితి</th><th>తదుపరి EMI</th><th>అందిన మొత్తం</th><th>అంచనా మొత్తం</th></tr></thead>
             <tbody>{investments.map((investment) => (
               <tr key={investment._id}>
-                <td><Link to={`/lender/investments/${investment._id}`}>{investment.loan?.purpose || 'Loan investment'}</Link><small>#{investment.loan?._id?.slice(-8)}</small></td>
-                <td>{investment.loan?.borrower?.initials || 'P.B.'}{investment.loan?.borrower?.kycVerified ? ' · KYC verified' : ''}</td>
+                <td><Link to={`/lender/investments/${investment._id}`}>{investment.loan?.purpose || 'రుణ పెట్టుబడి'}</Link><small>#{investment.loan?._id?.slice(-8)}</small></td>
+                <td>{investment.loan?.borrower?.initials || 'P.B.'}{investment.loan?.borrower?.kycVerified ? ' · KYC ధృవీకరించబడింది' : ''}</td>
                 <td>{money(investment.amountInvested)}</td>
                 <td>{Number(investment.loan?.interestRate || 0).toFixed(2)}%</td>
-                <td>{investment.loan?.duration || 0} months</td>
-                <td><span className={`lender-status-pill lender-status-${investment.status?.toLowerCase()}`}>{investment.status}</span></td>
+                <td>{investment.loan?.duration || 0} నెలలు</td>
+                <td><span className={`lender-status-pill lender-status-${investment.status?.toLowerCase()}`}>{displayStatus(investment.status)}</span></td>
                 <td>{date(investment.nextRepayment?.dueDate)}</td>
                 <td>{money(Number(investment.principalRepaid) + Number(investment.interestEarned))}</td>
                 <td>{money(Number(investment.amountInvested) + Number(investment.expectedInterest))}</td>
@@ -532,15 +613,15 @@ function InvestmentList({ data, page, setPage }) {
         </div>
       ) : (
         <div className="lender-workflow-empty">
-          <h2>No investments yet</h2>
-          <p>Approved loan requests and their funding progress are available in the marketplace.</p>
-          <Link className="button button-primary" to="/marketplace">Browse marketplace</Link>
+          <h2>ఇంకా పెట్టుబడులు లేవు</h2>
+          <p>ఆమోదించిన రుణ అభ్యర్థనలు, వాటి నిధుల సమీకరణ పురోగతి మార్కెట్‌ప్లేస్‌లో అందుబాటులో ఉన్నాయి.</p>
+          <Link className="button button-primary" to="/marketplace">మార్కెట్‌ప్లేస్‌ను చూడండి</Link>
         </div>
       )}
       {pagination.totalPages > 1 && <div className="lender-workflow-pagination">
-        <span>Page {page} of {pagination.totalPages}</span>
-        <button className="button button-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-        <button className="button button-outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Next</button>
+        <span>పేజీ {page} / {pagination.totalPages}</span>
+        <button className="button button-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>మునుపటి</button>
+        <button className="button button-outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>తదుపరి</button>
       </div>}
     </>
   )
@@ -551,36 +632,36 @@ function InvestmentDetails({ data }) {
   return (
     <>
       <div className="lender-detail-summary">
-        <article><span>Principal invested</span><strong>{money(investment.amountInvested)}</strong></article>
-        <article><span>Expected interest</span><strong>{money(investment.expectedInterest)}</strong></article>
-        <article><span>Principal repaid</span><strong>{money(investment.principalRepaid)}</strong></article>
-        <article><span>Interest earned</span><strong>{money(investment.interestEarned)}</strong></article>
+        <article><span>పెట్టుబడి పెట్టిన అసలు మొత్తం</span><strong>{money(investment.amountInvested)}</strong></article>
+        <article><span>అంచనా వడ్డీ</span><strong>{money(investment.expectedInterest)}</strong></article>
+        <article><span>తిరిగి చెల్లించిన అసలు మొత్తం</span><strong>{money(investment.principalRepaid)}</strong></article>
+        <article><span>ఆర్జించిన వడ్డీ</span><strong>{money(investment.interestEarned)}</strong></article>
       </div>
       <div className="lender-workflow-panel">
         <div className="lender-panel-heading">
-          <div><h2>{investment.loan?.purpose || 'Loan investment'}</h2><p>{investment.loan?.borrower?.initials || 'P.B.'} · {investment.loan?.borrower?.kycVerified ? 'KYC verified' : 'KYC verification pending'} · {investment.loan?.duration} months · {investment.loan?.interestRate}% annual interest · {investment.status}</p></div>
-          <button className="button button-outline" type="button" onClick={() => downloadInvestmentReceipt(investment, transactions)}>Download receipt CSV</button>
+          <div><h2>{investment.loan?.purpose || 'రుణ పెట్టుబడి'}</h2><p>{investment.loan?.borrower?.initials || 'P.B.'} · {investment.loan?.borrower?.kycVerified ? 'KYC ధృవీకరించబడింది' : 'KYC ధృవీకరణ పెండింగ్‌లో ఉంది'} · {investment.loan?.duration} నెలలు · {investment.loan?.interestRate}% వార్షిక వడ్డీ · {displayStatus(investment.status)}</p></div>
+          <button className="button button-outline" type="button" onClick={() => downloadInvestmentReceipt(investment, transactions)}>రసీదు CSV డౌన్‌లోడ్ చేయండి</button>
         </div>
-        <h3>EMI schedule and payment timeline</h3>
+        <h3>EMI షెడ్యూల్, చెల్లింపుల వివరాలు</h3>
         {repayments.length ? <div className="lender-workflow-table-wrap">
           <table className="lender-workflow-table">
-            <thead><tr><th>Installment</th><th>Due date</th><th>Principal</th><th>Interest</th><th>Amount paid</th><th>Status</th></tr></thead>
+            <thead><tr><th>వాయిదా</th><th>చెల్లింపు తేదీ</th><th>అసలు మొత్తం</th><th>వడ్డీ</th><th>చెల్లించిన మొత్తం</th><th>స్థితి</th></tr></thead>
             <tbody>{repayments.map((repayment) => <tr key={repayment._id}>
               <td>EMI {repayment.installmentNumber}</td><td>{date(repayment.dueDate)}</td>
               <td>{money(repayment.principalAmount)}</td><td>{money(repayment.interestAmount)}</td>
-              <td>{money(repayment.paidAmount)}</td><td>{repayment.status}</td>
+              <td>{money(repayment.paidAmount)}</td><td>{displayStatus(repayment.status)}</td>
             </tr>)}</tbody>
           </table>
-        </div> : <p>No EMI schedule has been generated yet.</p>}
+        </div> : <p>ఇంకా EMI షెడ్యూల్ రూపొందించలేదు.</p>}
       </div>
       <div className="lender-workflow-panel">
-        <h2>Received payment timeline</h2>
+        <h2>అందిన చెల్లింపుల వివరాలు</h2>
         {transactions.length ? transactions.map((transaction) => (
           <p className="lender-timeline-row" key={transaction._id}>
-            <strong>{transaction.type.replaceAll('_', ' ')}</strong>
+            <strong>{displayEnum(transaction.type)}</strong>
             <span>{money(transaction.amount)} · {date(transaction.createdAt)} · {transaction.reference}</span>
           </p>
-        )) : <p>No repayments have been received for this investment yet.</p>}
+        )) : <p>ఈ పెట్టుబడికి ఇంకా తిరిగి చెల్లింపులు అందలేదు.</p>}
       </div>
     </>
   )
@@ -592,16 +673,16 @@ function RepaymentOverview({ data }) {
   const received = data?.received || []
   return (
     <div className="lender-repayment-columns">
-      <RepaymentGroup title="Upcoming · next 30 days" items={upcoming} />
-      <RepaymentGroup title="Overdue" items={overdue} overdue />
+      <RepaymentGroup title="రాబోయేవి · తదుపరి 30 రోజులు" items={upcoming} />
+      <RepaymentGroup title="గడువు దాటినవి" items={overdue} overdue />
       <section className="lender-workflow-panel">
-        <h2>Received repayments and earnings</h2>
+        <h2>అందిన తిరిగి చెల్లింపులు, ఆదాయం</h2>
         {received.length ? received.map((item) => (
           <p className="lender-timeline-row" key={item._id}>
-            <strong>{item.type === 'INTEREST' ? 'Interest earned' : 'Principal received'}</strong>
-            <span>{item.loan?.purpose || 'Loan'} · {money(item.amount)} · {date(item.createdAt)}</span>
+            <strong>{item.type === 'INTEREST' ? 'ఆర్జించిన వడ్డీ' : 'అందిన అసలు మొత్తం'}</strong>
+            <span>{item.loan?.purpose || 'రుణం'} · {money(item.amount)} · {date(item.createdAt)}</span>
           </p>
-        )) : <p>No repayment earnings have been recorded yet.</p>}
+        )) : <p>ఇంకా తిరిగి చెల్లింపు ఆదాయం నమోదు కాలేదు.</p>}
       </section>
     </div>
   )
@@ -613,12 +694,12 @@ function RepaymentGroup({ title, items, overdue = false }) {
       <h2>{title}</h2>
       {items.length ? items.map((item) => (
         <article className={`lender-repayment-row${overdue ? ' is-overdue' : ''}`} key={item._id}>
-          <strong>{item.loan?.purpose || 'Loan repayment'}</strong>
-          <span>EMI {item.installmentNumber} · Due {date(item.dueDate)}</span>
-          {overdue && <span>{item.daysOverdue || 1} days overdue</span>}
+          <strong>{item.loan?.purpose || 'రుణ తిరిగి చెల్లింపు'}</strong>
+          <span>EMI {item.installmentNumber} · చెల్లింపు తేదీ {date(item.dueDate)}</span>
+          {overdue && <span>{item.daysOverdue || 1} రోజులు గడువు దాటింది</span>}
           <b>{money(Math.max(0, item.lenderAmount - item.lenderReceived))}</b>
         </article>
-      )) : <p>{overdue ? 'No overdue installments.' : 'No repayments are due in this period.'}</p>}
+      )) : <p>{overdue ? 'గడువు దాటిన వాయిదాలు లేవు.' : 'ఈ వ్యవధిలో చెల్లించాల్సిన వాయిదాలు లేవు.'}</p>}
     </section>
   )
 }
@@ -627,36 +708,36 @@ function WalletSection({ data, amount, setAmount, submitAction }) {
   return (
     <>
       <div className="lender-detail-summary">
-        <article><span>Available balance</span><strong>{money(data?.availableBalance)}</strong></article>
-        <article><span>Locked in investments</span><strong>{money(data?.lockedAmount)}</strong></article>
-        <article><span>Interest earned</span><strong>{money(data?.totalReturns)}</strong></article>
-        <article><span>Pending withdrawals</span><strong>{money(data?.pendingWithdrawals)}</strong></article>
+        <article><span>అందుబాటులో ఉన్న బ్యాలెన్స్</span><strong>{money(data?.availableBalance)}</strong></article>
+        <article><span>పెట్టుబడుల్లో నిలిపిన మొత్తం</span><strong>{money(data?.lockedAmount)}</strong></article>
+        <article><span>ఆర్జించిన వడ్డీ</span><strong>{money(data?.totalReturns)}</strong></article>
+        <article><span>పెండింగ్ విత్‌డ్రాలు</span><strong>{money(data?.pendingWithdrawals)}</strong></article>
       </div>
-      <p className="lender-test-mode-note">Test mode only: wallet entries are simulated database transactions. No external payment gateway or real money is connected.</p>
+      <p className="lender-test-mode-note">పరీక్షా విధానం మాత్రమే: వాలెట్ ఎంట్రీలు డేటాబేస్‌లోని అనుకరణ లావాదేవీలు. బయటి చెల్లింపు గేట్‌వే లేదా నిజమైన డబ్బు అనుసంధానించలేదు.</p>
       <div className="lender-wallet-actions">
         <form className="lender-workflow-panel" onSubmit={(event) => submitAction(event, 'deposit')}>
-          <h2>Add test funds</h2>
-          <label htmlFor="wallet-deposit">Amount</label>
+          <h2>పరీక్షా నిధులు జోడించండి</h2>
+          <label htmlFor="wallet-deposit">మొత్తం</label>
           <input id="wallet-deposit" type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required />
-          <button className="button button-primary" type="submit">Add funds</button>
+          <button className="button button-primary" type="submit">నిధులు జోడించండి</button>
         </form>
         <form className="lender-workflow-panel" onSubmit={(event) => submitAction(event, 'withdraw')}>
-          <h2>Request withdrawal</h2>
-          <label htmlFor="wallet-withdraw">Amount</label>
+          <h2>విత్‌డ్రా అభ్యర్థించండి</h2>
+          <label htmlFor="wallet-withdraw">మొత్తం</label>
           <input id="wallet-withdraw" type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required />
-          <button className="button button-outline" type="submit">Request admin approval</button>
-          <p>Withdrawals remain pending until an administrator reviews them.</p>
+          <button className="button button-outline" type="submit">నిర్వాహకుడి ఆమోదం కోరండి</button>
+          <p>నిర్వాహకుడు సమీక్షించే వరకు విత్‌డ్రాలు పెండింగ్‌లో ఉంటాయి.</p>
         </form>
       </div>
       <section className="lender-workflow-panel">
-        <h2>Wallet transactions</h2>
+        <h2>వాలెట్ లావాదేవీలు</h2>
         {(data?.transactions || []).length ? <div className="lender-workflow-table-wrap">
-          <table className="lender-workflow-table"><thead><tr><th>Reference</th><th>Type</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+          <table className="lender-workflow-table"><thead><tr><th>రిఫరెన్స్</th><th>రకం</th><th>మొత్తం</th><th>స్థితి</th><th>తేదీ</th></tr></thead>
             <tbody>{data.transactions.map((transaction) => <tr key={transaction._id}>
-              <td>{transaction.reference}</td><td>{transaction.type}</td><td>{money(transaction.amount)}</td><td>{transaction.status}</td><td>{date(transaction.createdAt)}</td>
+              <td>{transaction.reference}</td><td>{displayEnum(transaction.type)}</td><td>{money(transaction.amount)}</td><td>{displayStatus(transaction.status)}</td><td>{date(transaction.createdAt)}</td>
             </tr>)}</tbody>
           </table>
-        </div> : <p>No wallet transactions have been recorded.</p>}
+        </div> : <p>వాలెట్ లావాదేవీలు ఏవీ నమోదు కాలేదు.</p>}
       </section>
     </>
   )
@@ -664,7 +745,7 @@ function WalletSection({ data, amount, setAmount, submitAction }) {
 
 function ProfileSection({ data, setData, saveProfile }) {
   const profile = data?.profile
-  if (!profile) return <div className="lender-workflow-empty"><p>Profile details are unavailable.</p></div>
+  if (!profile) return <div className="lender-workflow-empty"><p>ప్రొఫైల్ వివరాలు అందుబాటులో లేవు.</p></div>
   function updateBank(field, value) {
     setData((current) => ({
       ...current,
@@ -679,28 +760,28 @@ function ProfileSection({ data, setData, saveProfile }) {
   }
   return (
     <form className="lender-workflow-panel lender-profile-form" onSubmit={saveProfile}>
-      <h2>Account details</h2>
+      <h2>ఖాతా వివరాలు</h2>
       <div className="lender-profile-grid">
-        <label>Name<input value={profile.name} readOnly /></label>
-        <label>Email<input value={profile.email} readOnly /></label>
-        <label>Phone<input value={profile.phone} readOnly /></label>
-        <label>Lender ID<input value={profile.lenderId || ''} readOnly /></label>
-        <label>KYC status<input value={profile.kycStatus || 'NOT_SUBMITTED'} readOnly /></label>
+        <label>పేరు<input value={profile.name} readOnly /></label>
+        <label>ఇమెయిల్<input value={profile.email} readOnly /></label>
+        <label>ఫోన్<input value={profile.phone} readOnly /></label>
+        <label>రుణదాత ID<input value={profile.lenderId || ''} readOnly /></label>
+        <label>KYC స్థితి<input value={displayStatus(profile.kycStatus || 'NOT_SUBMITTED')} readOnly /></label>
       </div>
-      <h2>Bank details (last four digits only)</h2>
+      <h2>బ్యాంక్ వివరాలు (చివరి నాలుగు అంకెలు మాత్రమే)</h2>
       <div className="lender-profile-grid">
-        <label>Bank name<input maxLength="100" value={profile.bankDetails?.bankName || ''} onChange={(event) => updateBank('bankName', event.target.value)} /></label>
-        <label>Account holder<input maxLength="100" value={profile.bankDetails?.accountHolder || ''} onChange={(event) => updateBank('accountHolder', event.target.value)} /></label>
-        <label>Account last four digits<input inputMode="numeric" pattern="[0-9]{4}" maxLength="4" value={profile.bankDetails?.accountNumberLast4 || ''} onChange={(event) => updateBank('accountNumberLast4', event.target.value.replace(/\D/g, '').slice(0, 4))} /></label>
+        <label>బ్యాంక్ పేరు<input maxLength="100" value={profile.bankDetails?.bankName || ''} onChange={(event) => updateBank('bankName', event.target.value)} /></label>
+        <label>ఖాతాదారుడి పేరు<input maxLength="100" value={profile.bankDetails?.accountHolder || ''} onChange={(event) => updateBank('accountHolder', event.target.value)} /></label>
+        <label>ఖాతా చివరి నాలుగు అంకెలు<input inputMode="numeric" pattern="[0-9]{4}" maxLength="4" value={profile.bankDetails?.accountNumberLast4 || ''} onChange={(event) => updateBank('accountNumberLast4', event.target.value.replace(/\D/g, '').slice(0, 4))} /></label>
       </div>
-      <h2>Notification preferences</h2>
+      <h2>నోటిఫికేషన్ ప్రాధాన్యతలు</h2>
       <div className="lender-preference-options">
-        <label><input type="checkbox" checked={profile.notificationPreferences?.inApp !== false} onChange={(event) => updatePreference('inApp', event.target.checked)} /> In-app notifications</label>
-        <label><input type="checkbox" checked={Boolean(profile.notificationPreferences?.email)} onChange={(event) => updatePreference('email', event.target.checked)} /> Email notifications</label>
+        <label><input type="checkbox" checked={profile.notificationPreferences?.inApp !== false} onChange={(event) => updatePreference('inApp', event.target.checked)} /> యాప్‌లో నోటిఫికేషన్‌లు</label>
+        <label><input type="checkbox" checked={Boolean(profile.notificationPreferences?.email)} onChange={(event) => updatePreference('email', event.target.checked)} /> ఇమెయిల్ నోటిఫికేషన్‌లు</label>
       </div>
       <div className="lender-profile-actions">
-        <button className="button button-primary" type="submit">Save settings</button>
-        <Link className="button button-outline" to="/change-password">Change password</Link>
+        <button className="button button-primary" type="submit">సెట్టింగ్‌లను సేవ్ చేయండి</button>
+        <Link className="button button-outline" to="/change-password">పాస్‌వర్డ్ మార్చండి</Link>
       </div>
     </form>
   )

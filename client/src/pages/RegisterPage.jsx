@@ -5,6 +5,7 @@ import AuthMessage from '../components/AuthMessage.jsx'
 import PasswordField from '../components/PasswordField.jsx'
 import useAuth from '../hooks/useAuth.js'
 import { getApiErrorMessage } from '../services/api.js'
+import translateApiMessage from '../utils/translateApiMessage.js'
 
 const initialValues = {
   name: '',
@@ -27,8 +28,8 @@ function RegisterPage() {
   if (loading) {
     return (
       <main className="auth-loading">
-        <span className="loading-spinner" aria-label="Checking your account" />
-        <p>Checking your account…</p>
+        <span className="loading-spinner" aria-label="మీ ఖాతాను తనిఖీ చేస్తోంది" />
+        <p>మీ ఖాతాను తనిఖీ చేస్తోంది…</p>
       </main>
     )
   }
@@ -54,12 +55,12 @@ function RegisterPage() {
     setFieldErrors({})
 
     if (values.password.length < 8) {
-      setFieldErrors({ password: 'Password must be at least 8 characters long.' })
+      setFieldErrors({ password: 'పాస్‌వర్డ్ కనీసం 8 అక్షరాలు ఉండాలి.' })
       return
     }
 
     if (values.password !== values.confirmPassword) {
-      setFieldErrors({ confirmPassword: 'Passwords do not match.' })
+      setFieldErrors({ confirmPassword: 'పాస్‌వర్డ్‌లు సరిపోలడం లేదు.' })
       return
     }
 
@@ -71,18 +72,20 @@ function RegisterPage() {
       navigate(`/login?role=${accountType.toLowerCase()}`, {
         replace: true,
         state: {
-          notice: 'Registration successful. Sign in with your new account to continue.',
+          notice: 'నమోదు విజయవంతమైంది. కొనసాగించడానికి మీ కొత్త ఖాతాతో లాగిన్ అవ్వండి.',
           from: location.state?.from,
         },
       })
     } catch (requestError) {
       const responseErrors = requestError.response?.data?.errors
       if (responseErrors && typeof responseErrors === 'object') {
-        setFieldErrors(responseErrors)
+        setFieldErrors(Object.fromEntries(
+          Object.entries(responseErrors).map(([field, message]) => [field, translateApiMessage(message)]),
+        ))
       }
       setError(getApiErrorMessage(
         requestError,
-        'We couldn’t create your account. Please check your details and try again.',
+        'మీ ఖాతాను సృష్టించలేకపోయాం. మీ వివరాలను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.',
       ))
     } finally {
       setSubmitting(false)
@@ -91,14 +94,14 @@ function RegisterPage() {
 
   return (
     <AuthLayout
-      eyebrow="A good place to begin"
-      title="Let’s get to know you."
-      description="Create your PeerLend account with your own email address and mobile number."
+      eyebrow="మంచి ఆరంభానికి సరైన చోటు"
+      title="మీ గురించి తెలుసుకుందాం."
+      description="మీ ఇమెయిల్ చిరునామా, మొబైల్ నంబర్‌తో PeerLend ఖాతాను సృష్టించండి."
     >
       <AuthMessage>{error}</AuthMessage>
       <form className="auth-form register-form" onSubmit={handleSubmit}>
         <div className="auth-field">
-          <label htmlFor="register-account-type">Account type</label>
+          <label htmlFor="register-account-type">ఖాతా రకం</label>
           <select
             id="register-account-type"
             name="accountType"
@@ -108,19 +111,19 @@ function RegisterPage() {
             aria-describedby={fieldErrors.accountType ? 'register-account-type-error' : undefined}
             required
           >
-            <option value="BORROWER">Borrower</option>
-            <option value="LENDER">Lender</option>
+            <option value="BORROWER">రుణగ్రహీత</option>
+            <option value="LENDER">రుణదాత</option>
           </select>
           {fieldErrors.accountType && <span className="field-error" id="register-account-type-error">{fieldErrors.accountType}</span>}
         </div>
         <div className="auth-field">
-          <label htmlFor="register-name">Full name</label>
+          <label htmlFor="register-name">పూర్తి పేరు</label>
           <input
             id="register-name"
             name="name"
             type="text"
             autoComplete="name"
-            placeholder="Your name"
+            placeholder="మీ పేరు"
             maxLength={100}
             value={values.name}
             onChange={updateField}
@@ -131,7 +134,7 @@ function RegisterPage() {
           {fieldErrors.name && <span className="field-error" id="register-name-error">{fieldErrors.name}</span>}
         </div>
         <div className="auth-field">
-          <label htmlFor="register-email">Email address</label>
+          <label htmlFor="register-email">ఇమెయిల్ చిరునామా</label>
           <input
             id="register-email"
             name="email"
@@ -148,14 +151,14 @@ function RegisterPage() {
           {fieldErrors.email && <span className="field-error" id="register-email-error">{fieldErrors.email}</span>}
         </div>
         <div className="auth-field">
-          <label htmlFor="register-phone">Phone number</label>
+          <label htmlFor="register-phone">ఫోన్ నంబర్</label>
           <input
             id="register-phone"
             name="phone"
             type="tel"
             inputMode="numeric"
             autoComplete="tel-national"
-            placeholder="10-digit phone number"
+            placeholder="10 అంకెల ఫోన్ నంబర్"
             pattern="[0-9]{10}"
             value={values.phone}
             onChange={updateField}
@@ -168,9 +171,9 @@ function RegisterPage() {
         <PasswordField
           id="register-password"
           name="password"
-          label="Password"
+          label="పాస్‌వర్డ్"
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder="కనీసం 8 అక్షరాలు"
           minLength={8}
           value={values.password}
           onChange={updateField}
@@ -179,23 +182,23 @@ function RegisterPage() {
         <PasswordField
           id="register-confirm-password"
           name="confirmPassword"
-          label="Confirm password"
+          label="పాస్‌వర్డ్‌ను నిర్ధారించండి"
           autoComplete="new-password"
-          placeholder="Enter your password again"
+          placeholder="మీ పాస్‌వర్డ్‌ను మళ్లీ నమోదు చేయండి"
           value={values.confirmPassword}
           onChange={updateField}
           error={fieldErrors.confirmPassword}
         />
         <button className="button button-primary auth-submit" type="submit" disabled={submitting}>
           {submitting && <span className="button-spinner" aria-hidden="true" />}
-          {submitting ? 'Creating account…' : 'Create account'}
+          {submitting ? 'ఖాతా సృష్టిస్తోంది…' : 'ఖాతా సృష్టించండి'}
           {!submitting && <span aria-hidden="true">→</span>}
         </button>
       </form>
       <p className="auth-switch">
-        Already have an account? <Link to="/login" state={{ from: location.state?.from }}>Login</Link>
+        ఇప్పటికే ఖాతా ఉందా? <Link to="/login" state={{ from: location.state?.from }}>లాగిన్</Link>
       </p>
-      <p className="auth-disclaimer">Verify your email and mobile number after signing in. Loan funding and repayments in this preview are simulated.</p>
+      <p className="auth-disclaimer">లాగిన్ అయిన తర్వాత మీ ఇమెయిల్, మొబైల్ నంబర్‌ను ధృవీకరించండి. ఈ ప్రివ్యూలో రుణ నిధుల విడుదల, తిరిగి చెల్లింపులు అనుకరణ మాత్రమే.</p>
     </AuthLayout>
   )
 }

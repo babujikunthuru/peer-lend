@@ -1,4 +1,4 @@
-const inrFormatter = new Intl.NumberFormat('en-IN', {
+const inrFormatter = new Intl.NumberFormat('te-IN', {
   style: 'currency',
   currency: 'INR',
   minimumFractionDigits: 0,

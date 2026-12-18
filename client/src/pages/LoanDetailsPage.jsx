@@ -7,19 +7,47 @@ import usePeerLendSocket from '../hooks/usePeerLendSocket.js'
 import { getApiErrorMessage, lenderApi } from '../services/api.js'
 import './Marketplace.css'
 
-const currencyFormatter = new Intl.NumberFormat(undefined, {
+const currencyFormatter = new Intl.NumberFormat('te-IN', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'INR',
   maximumFractionDigits: 2,
 })
 
 function formatDate(date) {
-  if (!date) return 'Not scheduled'
-  return new Intl.DateTimeFormat(undefined, {
+  if (!date) return 'తేదీ నిర్ణయించలేదు'
+  return new Intl.DateTimeFormat('te-IN', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   }).format(new Date(date))
+}
+
+function displayStatus(status) {
+  const labels = {
+    APPROVED: 'ఆమోదించబడింది',
+    FUNDING: 'నిధుల సమీకరణలో ఉంది',
+    FUNDED: 'పూర్తిగా నిధులు సమకూరాయి',
+    PENDING: 'పెండింగ్‌లో ఉంది',
+    DRAFT: 'డ్రాఫ్ట్',
+    SUBMITTED: 'సమర్పించబడింది',
+    UNDER_REVIEW: 'పరిశీలనలో ఉంది',
+    MORE_INFO_REQUIRED: 'మరింత సమాచారం అవసరం',
+    ACTIVE: 'క్రియాశీలం',
+    COMPLETED: 'పూర్తయింది',
+    REPAID: 'తిరిగి చెల్లించబడింది',
+    REJECTED: 'తిరస్కరించబడింది',
+    DEFAULTED: 'డిఫాల్ట్ అయింది',
+  }
+  return labels[status] || (status ? 'ఇతర స్థితి' : '')
+}
+
+function displayFrequency(frequency) {
+  const labels = { monthly: 'నెలవారీ', weekly: 'వారానికొకసారి', biweekly: 'ప్రతి రెండు వారాలకు' }
+  return labels[frequency] || (frequency ? 'తెలియదు' : '')
+}
+
+function displayRiskGrade(grade) {
+  return !grade || grade === 'UNRATED' ? 'గ్రేడ్ నిర్ణయించలేదు' : grade
 }
 
 function LoanDetailsPage() {
@@ -47,7 +75,7 @@ function LoanDetailsPage() {
         if (active) {
           setError(getApiErrorMessage(
             requestError,
-            'We couldn’t load this loan request. Please try again.',
+            'ఈ రుణ అభ్యర్థనను లోడ్ చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.',
           ))
         }
       })
@@ -83,51 +111,51 @@ function LoanDetailsPage() {
   return (
     <MarketplaceLayout>
       <section className="marketplace-shell loan-details-shell">
-        <Link className="loan-back-link" to="/marketplace">← Back to marketplace</Link>
+        <Link className="loan-back-link" to="/marketplace">← మార్కెట్‌ప్లేస్‌కు తిరిగి వెళ్ళండి</Link>
         {loading ? (
           <div className="marketplace-loading" role="status">
             <span className="loading-spinner" aria-hidden="true" />
-            <p>Loading loan details…</p>
+            <p>రుణ వివరాలను లోడ్ చేస్తున్నాం…</p>
           </div>
         ) : error ? (
           <div className="marketplace-empty">
             <AuthMessage>{error}</AuthMessage>
-            <h2>This request isn’t available.</h2>
-            <p>It may have changed status or is no longer available in the marketplace.</p>
-            <Link className="button button-outline" to="/marketplace">Return to Marketplace</Link>
+            <h2>ఈ అభ్యర్థన అందుబాటులో లేదు.</h2>
+            <p>దీని స్థితి మారి ఉండవచ్చు లేదా ఇది ఇకపై మార్కెట్‌ప్లేస్‌లో అందుబాటులో లేకపోవచ్చు.</p>
+            <Link className="button button-outline" to="/marketplace">మార్కెట్‌ప్లేస్‌కు తిరిగి వెళ్ళండి</Link>
           </div>
         ) : loan ? (
           <>
             <div className="details-title-row">
               <div>
-                <p className="section-eyebrow">Marketplace request</p>
+                <p className="section-eyebrow">మార్కెట్‌ప్లేస్ అభ్యర్థన</p>
                 <h1>{loan.purpose}</h1>
-                <p>Borrower initials: {details.borrowerProfile?.initials || loan.borrower?.initials || 'P.B.'}</p>
+                <p>రుణగ్రహీత పేరు మొదటి అక్షరాలు: {details.borrowerProfile?.initials || loan.borrower?.initials || 'P.B.'}</p>
               </div>
-              <span className={`loan-status status-${loan.status.toLowerCase()}`}>{loan.status.toLowerCase()}</span>
+              <span className={`loan-status status-${loan.status.toLowerCase()}`}>{displayStatus(loan.status)}</span>
             </div>
             <div className="loan-details-grid">
               <article className="loan-details-main">
-                <p className="details-label">About this request</p>
+                <p className="details-label">ఈ అభ్యర్థన గురించి</p>
                 <p className="loan-details-description">{loan.description}</p>
                 <div className="borrower-review-summary">
-                  <strong>Borrower profile</strong>
-                  <span>{details.borrowerProfile?.kycVerified ? 'KYC verified' : 'KYC verification pending'}</span>
-                  <span>Risk grade: {details.borrowerProfile?.riskGrade || loan.riskGrade || 'UNRATED'}</span>
-                  <span>Verified income range: {details.borrowerProfile?.incomeRange || 'Unavailable'}</span>
-                  <span>Prior completed loans: {details.borrowerProfile?.repaymentHistory?.completed || 0}</span>
-                  <span>Prior overdue loans: {details.borrowerProfile?.repaymentHistory?.overdue || 0}</span>
-                  <span>Prior defaults: {details.borrowerProfile?.repaymentHistory?.defaulted || 0}</span>
+                  <strong>రుణగ్రహీత ప్రొఫైల్</strong>
+                  <span>{details.borrowerProfile?.kycVerified ? 'KYC ధృవీకరించబడింది' : 'KYC ధృవీకరణ పెండింగ్‌లో ఉంది'}</span>
+                  <span>రిస్క్ గ్రేడ్: {displayRiskGrade(details.borrowerProfile?.riskGrade || loan.riskGrade)}</span>
+                  <span>ధృవీకరించిన ఆదాయ పరిధి: {details.borrowerProfile?.incomeRange || 'అందుబాటులో లేదు'}</span>
+                  <span>గతంలో పూర్తయిన రుణాలు: {details.borrowerProfile?.repaymentHistory?.completed || 0}</span>
+                  <span>గతంలో గడువు దాటిన రుణాలు: {details.borrowerProfile?.repaymentHistory?.overdue || 0}</span>
+                  <span>గత డిఫాల్ట్‌లు: {details.borrowerProfile?.repaymentHistory?.defaulted || 0}</span>
                 </div>
                 <div className="details-funding">
                   <div className="details-funding-heading">
-                    <span>Funding progress</span>
+                    <span>నిధుల సమీకరణ పురోగతి</span>
                     <strong>{progress}%</strong>
                   </div>
                   <div
                     className="market-progress-track details-progress-track"
                     role="progressbar"
-                    aria-label="Loan funding progress"
+                    aria-label="రుణ నిధుల సమీకరణ పురోగతి"
                     aria-valuemin="0"
                     aria-valuemax="100"
                     aria-valuenow={progress}
@@ -135,23 +163,23 @@ function LoanDetailsPage() {
                     <span style={{ width: `${progress}%` }} />
                   </div>
                   <div className="details-amount-grid">
-                    <div><span>Requested</span><strong>{currencyFormatter.format(amount)}</strong></div>
-                    <div><span>Funded</span><strong>{currencyFormatter.format(fundedAmount)}</strong></div>
-                    <div><span>Remaining</span><strong>{currencyFormatter.format(Number(loan.remainingAmount) || 0)}</strong></div>
+                    <div><span>అభ్యర్థించిన మొత్తం</span><strong>{currencyFormatter.format(amount)}</strong></div>
+                    <div><span>సమకూరిన మొత్తం</span><strong>{currencyFormatter.format(fundedAmount)}</strong></div>
+                    <div><span>మిగిలిన మొత్తం</span><strong>{currencyFormatter.format(Number(loan.remainingAmount) || 0)}</strong></div>
                   </div>
                 </div>
               </article>
               <aside className="loan-details-sidebar">
-                <p className="details-label">Request details</p>
+                <p className="details-label">అభ్యర్థన వివరాలు</p>
                 <dl className="details-list">
-                  <div><dt>Borrower initials</dt><dd>{loan.borrower?.initials || 'P.B.'}</dd></div>
-                  <div><dt>Duration</dt><dd>{loan.duration} {loan.duration === 1 ? 'month' : 'months'}</dd></div>
-                  <div><dt>Approved APR</dt><dd>{Number(loan.interestRate || 0).toFixed(2)}%</dd></div>
-                  <div><dt>Risk grade</dt><dd>{loan.riskGrade || 'UNRATED'}</dd></div>
-                  <div><dt>Repayment frequency</dt><dd>{loan.repaymentFrequency.toLowerCase().replace('biweekly', 'every two weeks')}</dd></div>
-                  <div><dt>Status</dt><dd>{loan.status.toLowerCase()}</dd></div>
-                  <div><dt>Submitted</dt><dd>{formatDate(loan.createdAt)}</dd></div>
-                  <div><dt>Due date</dt><dd>{formatDate(loan.dueDate)}</dd></div>
+                  <div><dt>రుణగ్రహీత పేరు మొదటి అక్షరాలు</dt><dd>{loan.borrower?.initials || 'P.B.'}</dd></div>
+                  <div><dt>కాలవ్యవధి</dt><dd>{loan.duration} {loan.duration === 1 ? 'నెల' : 'నెలలు'}</dd></div>
+                  <div><dt>ఆమోదించిన APR</dt><dd>{Number(loan.interestRate || 0).toFixed(2)}%</dd></div>
+                  <div><dt>రిస్క్ గ్రేడ్</dt><dd>{displayRiskGrade(loan.riskGrade)}</dd></div>
+                  <div><dt>తిరిగి చెల్లింపు తరచుదనం</dt><dd>{displayFrequency(loan.repaymentFrequency.toLowerCase())}</dd></div>
+                  <div><dt>స్థితి</dt><dd>{displayStatus(loan.status)}</dd></div>
+                  <div><dt>సమర్పించిన తేదీ</dt><dd>{formatDate(loan.createdAt)}</dd></div>
+                  <div><dt>చెల్లించాల్సిన తేదీ</dt><dd>{formatDate(loan.dueDate)}</dd></div>
                 </dl>
                 <button
                   className="button button-primary details-fund-button"
@@ -159,15 +187,15 @@ function LoanDetailsPage() {
                   onClick={() => setFundingOpen(true)}
                   disabled={Number(loan.remainingAmount) <= 0 || !['APPROVED', 'FUNDING'].includes(loan.status)}
                 >
-                  Fund Loan
+                  రుణానికి నిధులు ఇవ్వండి
                 </button>
-                <p className="details-funding-note">Test mode. The expected-interest estimate is based on the approved APR.</p>
+                <p className="details-funding-note">పరీక్షా విధానం. అంచనా వడ్డీ ఆమోదించిన APR ఆధారంగా లెక్కించబడింది.</p>
               </aside>
             </div>
             <section className="loan-details-main lender-loan-detail-extra">
-              <h2>Expected return estimate</h2>
+              <h2>అంచనా రాబడి</h2>
               <div className="lender-return-calculator">
-                <label htmlFor="expected-investment-amount">Your planned investment</label>
+                <label htmlFor="expected-investment-amount">మీరు పెట్టాలనుకుంటున్న పెట్టుబడి</label>
                 <input
                   id="expected-investment-amount"
                   type="number"
@@ -176,30 +204,30 @@ function LoanDetailsPage() {
                   step="0.01"
                   value={calculatorAmount}
                   onChange={(event) => setCalculatorAmount(event.target.value)}
-                  placeholder="Enter an amount"
+                  placeholder="మొత్తాన్ని నమోదు చేయండి"
                 />
                 {!calculatorAmount
-                  ? <p>Enter an amount to estimate your principal and interest return.</p>
+                  ? <p>అసలు మొత్తం, వడ్డీ రాబడిని అంచనా వేయడానికి మొత్తాన్ని నమోదు చేయండి.</p>
                   : !calculatorValid
-                  ? <p role="alert">Enter at least $1.00 and no more than the remaining {currencyFormatter.format(remainingAmount)}.</p>
+                  ? <p role="alert">కనీసం ₹1.00, మిగిలిన {currencyFormatter.format(remainingAmount)} కంటే ఎక్కువ కాని మొత్తాన్ని నమోదు చేయండి.</p>
                   : <p>
-                    Estimated interest: <strong>{currencyFormatter.format(estimatedInterest)}</strong>
-                    {' '}· principal plus estimated interest:{' '}
+                    అంచనా వడ్డీ: <strong>{currencyFormatter.format(estimatedInterest)}</strong>
+                    {' '}· అసలు మొత్తం మరియు అంచనా వడ్డీ కలిపి:{' '}
                     <strong>{currencyFormatter.format(calculatorValue + estimatedInterest)}</strong>
                   </p>}
-                <small>Estimate uses the approved EMI schedule; actual proceeds depend on scheduled repayments.</small>
+                <small>ఈ అంచనా ఆమోదించిన EMI షెడ్యూల్ ఆధారంగా ఉంటుంది; వాస్తవంగా వచ్చే మొత్తం షెడ్యూల్ ప్రకారం జరిగే తిరిగి చెల్లింపులపై ఆధారపడి ఉంటుంది.</small>
               </div>
-              <h2>Estimated EMI schedule</h2>
+              <h2>అంచనా EMI షెడ్యూల్</h2>
               {details.emiPreview?.length ? <div className="lender-workflow-table-wrap">
                 <table className="lender-workflow-table">
-                  <thead><tr><th>Installment</th><th>Due</th><th>Principal</th><th>Interest</th><th>EMI total</th></tr></thead>
+                  <thead><tr><th>వాయిదా</th><th>చెల్లింపు తేదీ</th><th>అసలు మొత్తం</th><th>వడ్డీ</th><th>మొత్తం EMI</th></tr></thead>
                   <tbody>{details.emiPreview.map((item) => <tr key={item.installmentNumber}>
                     <td>{item.installmentNumber}</td><td>{formatDate(item.dueDate)}</td>
                     <td>{currencyFormatter.format(item.principalAmount)}</td><td>{currencyFormatter.format(item.interestAmount)}</td><td>{currencyFormatter.format(item.amount)}</td>
                   </tr>)}</tbody>
                 </table>
-              </div> : <p>EMI estimates are unavailable until an interest rate is set.</p>}
-              <p className="lender-private-documents-note">Borrower KYC and supporting documents are private and are not available to lenders.</p>
+              </div> : <p>వడ్డీ రేటు నిర్ణయించే వరకు EMI అంచనాలు అందుబాటులో ఉండవు.</p>}
+              <p className="lender-private-documents-note">రుణగ్రహీత KYC, సహాయక పత్రాలు గోప్యమైనవి; రుణదాతలకు అందుబాటులో ఉండవు.</p>
             </section>
             {fundingOpen && (
               <FundingModal
@@ -211,8 +239,8 @@ function LoanDetailsPage() {
           </>
         ) : (
           <div className="marketplace-empty">
-            <h2>This request isn’t available.</h2>
-            <Link className="button button-outline" to="/marketplace">Return to Marketplace</Link>
+            <h2>ఈ అభ్యర్థన అందుబాటులో లేదు.</h2>
+            <Link className="button button-outline" to="/marketplace">మార్కెట్‌ప్లేస్‌కు తిరిగి వెళ్ళండి</Link>
           </div>
         )}
       </section>

@@ -25,6 +25,20 @@
 .admin-bars small,.admin-data-note{color:var(--muted);font-size:11px}
 .admin-activity-row{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--primary);font-size:12px}
 .admin-activity-row span{color:var(--text)}
+.admin-revenue-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin-top:10px}
+.admin-revenue-breakdown>div{display:grid;gap:6px;min-width:0}
+.admin-revenue-breakdown>div>div{display:flex;justify-content:space-between;gap:6px;color:var(--text);font-size:11px}
+.admin-revenue-breakdown strong{color:var(--primary);font-variant-numeric:tabular-nums}
+.admin-health-row>small{color:var(--muted);font-size:11px}
+.admin-activity-item{border-bottom:1px solid var(--primary)}
+.admin-activity-row{cursor:pointer;list-style:none}
+.admin-activity-row::-webkit-details-marker{display:none}
+.admin-activity-row:hover,.admin-activity-row:focus-visible{color:var(--primary);outline-color:var(--primary)}
+.admin-activity-details{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:6px 0 12px;color:var(--text);font-size:12px}
+.admin-activity-details p{flex-basis:100%;margin:0}
+.admin-activity-details button{border:1px solid var(--primary);border-radius:7px;padding:7px 10px;background:var(--card);color:var(--primary);font:inherit;font-weight:700;cursor:pointer}
+.admin-activity-details button:hover,.admin-activity-details button:focus-visible{background:var(--primary);color:var(--button-primary-text)}
+.is-activity-target>td{background:color-mix(in srgb,var(--primary) 12%,var(--card))}
 .admin-create-form{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .admin-create-form h2{flex-basis:100%;margin-bottom:4px}
 .admin-create-form input,.admin-search{padding:11px;border:1px solid var(--primary);border-radius:8px;min-width:160px;background:var(--card);color:var(--primary)}
@@ -65,6 +79,7 @@
 .admin-transaction-filters>select,.admin-transaction-filters>input,.admin-transaction-filters label input{font-size:14px}
 @media(max-width:850px){.admin-layout{grid-template-columns:1fr}.admin-sidebar{min-height:0;flex-direction:row;overflow-x:auto;padding:10px}.admin-sidebar p{display:none}.admin-sidebar button,.admin-sidebar a{white-space:nowrap}.admin-content{padding:20px}.admin-overview-grid{grid-template-columns:1fr}}
 @media(max-width:540px){.admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-stat-grid article{padding:13px}.admin-stat-grid article strong{font-size:20px}.admin-header{padding:0 15px}.admin-header-actions span{display:none}.admin-content{padding:16px}}
+@media(max-width:540px){.admin-revenue-breakdown{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-activity-row{align-items:flex-start;flex-direction:column}}
 .admin-settings-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:900px;padding:20px;border:1px solid var(--primary);border-radius:12px;background:var(--card);color:var(--primary)}
 .admin-settings-form>p{grid-column:1/-1;margin:0;color:var(--primary);font-size:14px;line-height:1.55}
 .admin-settings-form label{display:grid;gap:6px;color:var(--primary);font-size:14px;font-weight:700}

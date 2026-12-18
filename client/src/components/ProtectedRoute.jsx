@@ -12,8 +12,8 @@ function ProtectedRoute({ allowedRoles }) {
     return (
       <main className="auth-loading">
         <Logo />
-        <span className="loading-spinner" aria-label="Loading your account" />
-        <p>Getting your account ready…</p>
+        <span className="loading-spinner" aria-label="మీ ఖాతా లోడ్ అవుతోంది" />
+        <p>మీ ఖాతాను సిద్ధం చేస్తున్నాం…</p>
       </main>
     )
   }

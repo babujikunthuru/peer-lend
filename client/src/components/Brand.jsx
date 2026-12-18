@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 function Brand({ home = false }) {
   return (
-    <Link className="brand" to={home ? '/#home' : '/'} aria-label="PeerLend home">
+    <Link className="brand" to={home ? '/#home' : '/'} aria-label="PeerLend హోమ్">
       <span className="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 32 32" fill="none">
           <path d="M7 24V8h9.5a5.5 5.5 0 0 1 0 11H12" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />

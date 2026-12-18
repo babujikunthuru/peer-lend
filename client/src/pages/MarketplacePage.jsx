@@ -78,7 +78,7 @@ function MarketplacePage() {
         if (active) {
           setError(getApiErrorMessage(
             requestError,
-            'We couldn’t load the marketplace. Please try again.',
+            'మార్కెట్‌ప్లేస్‌ను లోడ్ చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.',
           ))
         }
       })
@@ -96,7 +96,7 @@ function MarketplacePage() {
   const { connectionError } = usePeerLendSocket({
     loanApproved: () => {
       loadMarketplace().catch((requestError) => {
-        setError(getApiErrorMessage(requestError, 'Marketplace updates could not be loaded.'))
+        setError(getApiErrorMessage(requestError, 'మార్కెట్‌ప్లేస్ తాజా వివరాలను లోడ్ చేయలేకపోయాం.'))
       })
     },
     loanUpdated: ({ loan }) => {
@@ -107,7 +107,7 @@ function MarketplacePage() {
     },
     walletUpdated: () => {
       loadMarketplace().catch((requestError) => {
-        setError(getApiErrorMessage(requestError, 'Wallet and marketplace updates could not be loaded.'))
+        setError(getApiErrorMessage(requestError, 'వాలెట్, మార్కెట్‌ప్లేస్ తాజా వివరాలను లోడ్ చేయలేకపోయాం.'))
       })
     },
     paymentReceived: (event) => {
@@ -131,7 +131,7 @@ function MarketplacePage() {
     } catch (requestError) {
       setError(getApiErrorMessage(
         requestError,
-        'We couldn’t load the marketplace. Please try again.',
+        'మార్కెట్‌ప్లేస్‌ను లోడ్ చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.',
       ))
     } finally {
       setLoading(false)
@@ -143,15 +143,15 @@ function MarketplacePage() {
       <section className="marketplace-hero">
         <div className="marketplace-shell marketplace-hero-inner">
           <div>
-            <p className="section-eyebrow">The PeerLend community</p>
-            <h1>A little support.<br /><span>A lot of possibility.</span></h1>
-            <p>Explore requests from real people taking their next step. Every listing here comes from the PeerLend community.</p>
+            <p className="section-eyebrow">PeerLend సముదాయం</p>
+            <h1>కొంచెం తోడ్పాటు.<br /><span>ఎన్నో అవకాశాలు.</span></h1>
+            <p>తమ తదుపరి అడుగు వేస్తున్న వ్యక్తుల నిజమైన అభ్యర్థనలను చూడండి. ఇక్కడి ప్రతి జాబితా PeerLend సముదాయం నుంచే వచ్చింది.</p>
           </div>
           <div className="marketplace-hero-art" aria-hidden="true">
             <span className="marketplace-art-orbit" />
             <span className="marketplace-art-orbit marketplace-art-orbit-inner" />
             <span className="marketplace-art-leaf">✳</span>
-            <span className="marketplace-art-label">Good grows<br />together.</span>
+            <span className="marketplace-art-label">కలిసి ఎదుగుదాం.</span>
           </div>
         </div>
       </section>
@@ -159,49 +159,49 @@ function MarketplacePage() {
       <section className="marketplace-shell marketplace-content" aria-labelledby="marketplace-title">
         <div className="marketplace-heading">
           <div>
-            <p className="section-eyebrow">Admin-approved loans</p>
-            <h2 id="marketplace-title">Loan Marketplace</h2>
-            <p>Only administrator-approved borrower loans appear here. Choose Fund Loan to contribute.</p>
+            <p className="section-eyebrow">నిర్వాహకుడు ఆమోదించిన రుణాలు</p>
+            <h2 id="marketplace-title">రుణాల మార్కెట్‌ప్లేస్</h2>
+            <p>నిర్వాహకుడు ఆమోదించిన రుణగ్రహీతల రుణాలే ఇక్కడ కనిపిస్తాయి. తోడ్పడటానికి “రుణానికి నిధులు ఇవ్వండి” ఎంచుకోండి.</p>
           </div>
           {!loading && !error && (
             <div className="marketplace-count-wrap">
-              <span className="marketplace-count">{pagination.total} {pagination.total === 1 ? 'loan' : 'loans'}</span>
-              <span className="marketplace-balance">Available test balance: ${Number(availableBalance).toFixed(2)}</span>
+              <span className="marketplace-count">{pagination.total} {pagination.total === 1 ? 'రుణం' : 'రుణాలు'}</span>
+              <span className="marketplace-balance">అందుబాటులో ఉన్న పరీక్షా బ్యాలెన్స్: ${Number(availableBalance).toFixed(2)}</span>
             </div>
           )}
         </div>
         <div className="marketplace-data-filters">
           <label>
-            <span>Search approved loans</span>
-            <input value={search} onChange={(event) => { setSearch(event.target.value); setPagination({ ...pagination, page: 1 }) }} placeholder="Search loan purpose or description" />
+            <span>ఆమోదించిన రుణాలను వెతకండి</span>
+            <input value={search} onChange={(event) => { setSearch(event.target.value); setPagination({ ...pagination, page: 1 }) }} placeholder="రుణ ఉద్దేశం లేదా వివరణను వెతకండి" />
           </label>
           <label>
-            <span>Sort approved loans</span>
+            <span>ఆమోదించిన రుణాలను క్రమబద్ధీకరించండి</span>
             <select value={filters.sort} onChange={(event) => { setFilters({ ...filters, sort: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
-              <option value="newest">Recently submitted</option>
-              <option value="highest-interest">Highest interest</option>
-              <option value="lowest-risk">Lowest risk</option>
+              <option value="newest">ఇటీవల సమర్పించినవి</option>
+              <option value="highest-interest">అత్యధిక వడ్డీ</option>
+              <option value="lowest-risk">అత్యల్ప రిస్క్</option>
             </select>
           </label>
-          <label><span>Min amount</span><input type="number" min="0" value={filters.minAmount} onChange={(event) => { setFilters({ ...filters, minAmount: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
-          <label><span>Max amount</span><input type="number" min="0" value={filters.maxAmount} onChange={(event) => { setFilters({ ...filters, maxAmount: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
-          <label><span>Min APR %</span><input type="number" min="0" max="60" step="0.01" value={filters.minRate} onChange={(event) => { setFilters({ ...filters, minRate: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
-          <label><span>Max APR %</span><input type="number" min="0" max="60" step="0.01" value={filters.maxRate} onChange={(event) => { setFilters({ ...filters, maxRate: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
-          <label><span>Tenure</span><select value={filters.tenure} onChange={(event) => { setFilters({ ...filters, tenure: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
-            <option value="">All tenures</option>{[3, 6, 9, 12, 18, 24, 36, 48, 60].map((months) => <option value={months} key={months}>{months} months</option>)}
+          <label><span>కనిష్ఠ మొత్తం</span><input type="number" min="0" value={filters.minAmount} onChange={(event) => { setFilters({ ...filters, minAmount: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>గరిష్ఠ మొత్తం</span><input type="number" min="0" value={filters.maxAmount} onChange={(event) => { setFilters({ ...filters, maxAmount: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>కనిష్ఠ APR %</span><input type="number" min="0" max="60" step="0.01" value={filters.minRate} onChange={(event) => { setFilters({ ...filters, minRate: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>గరిష్ఠ APR %</span><input type="number" min="0" max="60" step="0.01" value={filters.maxRate} onChange={(event) => { setFilters({ ...filters, maxRate: event.target.value }); setPagination({ ...pagination, page: 1 }) }} /></label>
+          <label><span>కాలవ్యవధి</span><select value={filters.tenure} onChange={(event) => { setFilters({ ...filters, tenure: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
+            <option value="">అన్ని కాలవ్యవధులు</option>{[3, 6, 9, 12, 18, 24, 36, 48, 60].map((months) => <option value={months} key={months}>{months} నెలలు</option>)}
           </select></label>
-          <label><span>Risk grade</span><select value={filters.riskGrade} onChange={(event) => { setFilters({ ...filters, riskGrade: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
-            <option value="">All grades</option><option value="A">A · lowest risk</option><option value="B">B</option><option value="C">C</option><option value="D">D · highest risk</option><option value="UNRATED">Unrated</option>
+          <label><span>రిస్క్ గ్రేడ్</span><select value={filters.riskGrade} onChange={(event) => { setFilters({ ...filters, riskGrade: event.target.value }); setPagination({ ...pagination, page: 1 }) }}>
+            <option value="">అన్ని గ్రేడ్‌లు</option><option value="A">A · అత్యల్ప రిస్క్</option><option value="B">B</option><option value="C">C</option><option value="D">D · అత్యధిక రిస్క్</option><option value="UNRATED">గ్రేడ్ నిర్ణయించలేదు</option>
           </select></label>
         </div>
-        <div className="ui-chip-group" role="group" aria-label="Filter marketplace by risk grade">
+        <div className="ui-chip-group" role="group" aria-label="రిస్క్ గ్రేడ్ ఆధారంగా మార్కెట్‌ప్లేస్‌ను వడపోసండి">
           {[
-            { value: '', label: 'All grades' },
-            { value: 'A', label: 'Grade A' },
-            { value: 'B', label: 'Grade B' },
-            { value: 'C', label: 'Grade C' },
-            { value: 'D', label: 'Grade D' },
-            { value: 'UNRATED', label: 'Unrated' },
+            { value: '', label: 'అన్ని గ్రేడ్‌లు' },
+            { value: 'A', label: 'గ్రేడ్ A' },
+            { value: 'B', label: 'గ్రేడ్ B' },
+            { value: 'C', label: 'గ్రేడ్ C' },
+            { value: 'D', label: 'గ్రేడ్ D' },
+            { value: 'UNRATED', label: 'గ్రేడ్ నిర్ణయించలేదు' },
           ].map(({ value, label }) => (
             <Button
               active={filters.riskGrade === value}
@@ -223,15 +223,15 @@ function MarketplacePage() {
         {notification && <AuthMessage type="notice">{notification}</AuthMessage>}
         {connectionError && <AuthMessage>{connectionError}</AuthMessage>}
         {paymentActivity.length > 0 && (
-          <section className="market-live-activity" aria-label="Recent simulated repayment activity">
+          <section className="market-live-activity" aria-label="ఇటీవలి అనుకరణ తిరిగి చెల్లింపు కార్యకలాపాలు">
             <div>
-              <p className="section-eyebrow">Live lender activity</p>
-              <h3>Recent repayments</h3>
+              <p className="section-eyebrow">రుణదాతల తాజా కార్యకలాపాలు</p>
+              <h3>ఇటీవలి తిరిగి చెల్లింపులు</h3>
             </div>
             <div className="market-live-activity-list">
               {paymentActivity.map(({ loan, transaction }) => (
                 <article key={transaction._id}>
-                  <span>Simulated repayment · {loan.purpose}</span>
+                  <span>అనుకరణ తిరిగి చెల్లింపు · {loan.purpose}</span>
                   <strong>${Number(transaction.amount).toFixed(2)}</strong>
                 </article>
               ))}
@@ -241,20 +241,20 @@ function MarketplacePage() {
         {loading ? (
           <div className="marketplace-loading" role="status">
             <span className="loading-spinner" aria-hidden="true" />
-            <p>Finding available requests…</p>
+            <p>అందుబాటులో ఉన్న అభ్యర్థనలను వెతుకుతున్నాం…</p>
           </div>
         ) : error ? (
           <div className="marketplace-empty">
             <span className="marketplace-empty-mark" aria-hidden="true">↻</span>
-            <h3>We couldn’t load the marketplace.</h3>
-            <p>Please check your connection and try again.</p>
-            <button className="button button-outline" type="button" onClick={handleRetry}>Try again</button>
+            <h3>మార్కెట్‌ప్లేస్‌ను లోడ్ చేయలేకపోయాం.</h3>
+            <p>మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</p>
+            <button className="button button-outline" type="button" onClick={handleRetry}>మళ్లీ ప్రయత్నించండి</button>
           </div>
         ) : loans.length === 0 ? (
           <div className="marketplace-empty">
             <span className="marketplace-empty-mark" aria-hidden="true">✳</span>
-            <h3>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'No loans match these filters.' : 'No administrator-approved loans are available.'}</h3>
-            <p>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'Adjust the filters or clear your search to see more loans.' : 'Approved borrower loans will appear here when the administrator approves them.'}</p>
+            <h3>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'ఈ వడపోతలకు సరిపోయే రుణాలు లేవు.' : 'నిర్వాహకుడు ఆమోదించిన రుణాలు అందుబాటులో లేవు.'}</h3>
+            <p>{search || Object.values(filters).some((value, index) => index > 0 && value) ? 'మరిన్ని రుణాలను చూడటానికి వడపోతలను మార్చండి లేదా శోధనను తొలగించండి.' : 'నిర్వాహకుడు ఆమోదించిన తర్వాత ఆమోదిత రుణగ్రహీతల రుణాలు ఇక్కడ కనిపిస్తాయి.'}</p>
           </div>
         ) : (
           <div className="marketplace-grid">
@@ -264,15 +264,15 @@ function MarketplacePage() {
           </div>
         )}
         {pagination.totalPages > 1 && (
-          <nav className="marketplace-pagination" aria-label="Marketplace pages">
-            <span>Page {pagination.page} of {pagination.totalPages}</span>
-            <button type="button" className="button button-outline" disabled={pagination.page <= 1 || loading} onClick={() => setPagination({ ...pagination, page: pagination.page - 1 })}>Previous</button>
-            <button type="button" className="button button-outline" disabled={pagination.page >= pagination.totalPages || loading} onClick={() => setPagination({ ...pagination, page: pagination.page + 1 })}>Next</button>
+          <nav className="marketplace-pagination" aria-label="మార్కెట్‌ప్లేస్ పేజీలు">
+            <span>పేజీ {pagination.page} / {pagination.totalPages}</span>
+            <button type="button" className="button button-outline" disabled={pagination.page <= 1 || loading} onClick={() => setPagination({ ...pagination, page: pagination.page - 1 })}>మునుపటి</button>
+            <button type="button" className="button button-outline" disabled={pagination.page >= pagination.totalPages || loading} onClick={() => setPagination({ ...pagination, page: pagination.page + 1 })}>తదుపరి</button>
           </nav>
         )}
 
         <p className="marketplace-disclaimer">
-          Test-mode funding updates the wallet ledger and investment records; no real payment gateway is connected.
+          పరీక్షా విధానంలో నిధులు ఇవ్వడం వాలెట్ లెడ్జర్‌, పెట్టుబడి రికార్డులను నవీకరిస్తుంది; నిజమైన చెల్లింపు గేట్‌వే అనుసంధానించలేదు.
         </p>
       </section>
       {fundingLoan && (

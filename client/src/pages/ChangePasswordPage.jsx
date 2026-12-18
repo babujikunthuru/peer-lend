@@ -18,7 +18,7 @@ function ChangePasswordPage() {
     event.preventDefault()
     setError('')
     if (values.newPassword !== values.confirmPassword) {
-      setError('New passwords do not match.')
+      setError('కొత్త పాస్‌వర్డ్‌లు సరిపోలడం లేదు.')
       return
     }
     setSubmitting(true)
@@ -29,7 +29,7 @@ function ChangePasswordPage() {
       })
       navigate(location.state?.from?.pathname || '/dashboard', { replace: true })
     } catch (requestError) {
-      setError(getApiErrorMessage(requestError, 'Could not change your password. Please try again.'))
+      setError(getApiErrorMessage(requestError, 'మీ పాస్‌వర్డ్‌ను మార్చలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.'))
     } finally {
       setSubmitting(false)
     }
@@ -37,9 +37,9 @@ function ChangePasswordPage() {
 
   return (
     <AuthLayout
-      eyebrow="Secure your account"
-      title="Choose a new password."
-      description={`Set a private password for ${user?.email}.`}
+      eyebrow="మీ ఖాతాను సురక్షితం చేసుకోండి"
+      title="కొత్త పాస్‌వర్డ్‌ను ఎంచుకోండి."
+      description={`${user?.email} కోసం ప్రైవేట్ పాస్‌వర్డ్‌ను సెట్ చేయండి.`}
     >
       <AuthMessage>{error}</AuthMessage>
       <form className="auth-form" onSubmit={submit}>
@@ -47,7 +47,7 @@ function ChangePasswordPage() {
           <PasswordField
             id="current-password"
             name="currentPassword"
-            label="Current password"
+            label="ప్రస్తుత పాస్‌వర్డ్"
             autoComplete="current-password"
             value={values.currentPassword}
             onChange={(event) => setValues({ ...values, currentPassword: event.target.value })}
@@ -56,7 +56,7 @@ function ChangePasswordPage() {
         <PasswordField
           id="new-password"
           name="newPassword"
-          label="New password"
+          label="కొత్త పాస్‌వర్డ్"
           autoComplete="new-password"
           minLength={8}
           value={values.newPassword}
@@ -65,14 +65,14 @@ function ChangePasswordPage() {
         <PasswordField
           id="confirm-new-password"
           name="confirmPassword"
-          label="Confirm new password"
+          label="కొత్త పాస్‌వర్డ్‌ను నిర్ధారించండి"
           autoComplete="new-password"
           minLength={8}
           value={values.confirmPassword}
           onChange={(event) => setValues({ ...values, confirmPassword: event.target.value })}
         />
         <button className="button button-primary auth-submit" type="submit" disabled={submitting}>
-          {submitting ? 'Updating password…' : 'Update password'}
+          {submitting ? 'పాస్‌వర్డ్‌ను నవీకరిస్తోంది…' : 'పాస్‌వర్డ్‌ను నవీకరించండి'}
         </button>
       </form>
     </AuthLayout>

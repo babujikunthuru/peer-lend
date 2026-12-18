@@ -21,16 +21,16 @@ class ErrorBoundary extends Component {
     if (this.state.failed) {
       return (
         <main className="auth-loading" role="alert">
-          <h1>Something went wrong.</h1>
-          <p>Your account data was not changed by this display error.</p>
+          <h1>ఏదో తప్పు జరిగింది.</h1>
+          <p>ఈ ప్రదర్శన లోపం వల్ల మీ ఖాతా డేటాలో మార్పు జరగలేదు.</p>
           {import.meta.env.DEV && this.state.diagnostic && (
             <details open>
-              <summary>Rendering diagnostic</summary>
+              <summary>ప్రదర్శన లోప వివరాలు</summary>
               <pre>{this.state.diagnostic}</pre>
             </details>
           )}
           <button className="button button-primary" type="button" onClick={() => window.location.reload()}>
-            Reload PeerLend
+            PeerLend‌ను మళ్లీ లోడ్ చేయండి
           </button>
         </main>
       )

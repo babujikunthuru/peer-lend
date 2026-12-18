@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { clearAuthTokens, getAccessToken, getRefreshToken, saveAccessToken } from './session.js'
+import translateApiMessage from '../utils/translateApiMessage.js'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -158,12 +159,12 @@ export const transactionApi = {
 
 export function getApiErrorMessage(error, fallback) {
   if (axios.isAxiosError(error)) {
-    if (error.response?.data?.message) return error.response.data.message
+    if (error.response?.data?.message) return translateApiMessage(error.response.data.message)
     if (error.code === 'ECONNABORTED') {
-      return 'The server took too long to respond. Please try again.'
+      return 'సర్వర్ స్పందించడానికి ఎక్కువ సమయం తీసుకుంది. దయచేసి మళ్లీ ప్రయత్నించండి.'
     }
     if (!error.response) {
-      return 'Server not reachable. Check that MongoDB and the PeerLend server are running, then try again.'
+      return 'సర్వర్‌ను చేరుకోలేకపోయాం. MongoDB మరియు PeerLend సర్వర్ నడుస్తున్నాయో తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.'
     }
   }
 

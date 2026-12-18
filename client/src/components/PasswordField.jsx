@@ -34,7 +34,7 @@ function PasswordField({
         <button
           className="password-visibility-toggle"
           type="button"
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={visible ? 'పాస్‌వర్డ్‌ను దాచండి' : 'పాస్‌వర్డ్‌ను చూపండి'}
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
         >

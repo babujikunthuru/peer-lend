@@ -13,7 +13,7 @@ import Transaction from '../models/Transaction.js'
 import User from '../models/User.js'
 import { buildRepaymentSchedule, roundCurrency } from '../services/repaymentSchedule.js'
 import { appendLoanStatus } from '../services/loanWorkflow.js'
-import { emitLoanFunded } from '../utils/loanEvents.js'
+import { emitAdminActivity, emitLoanFunded } from '../utils/loanEvents.js'
 
 const walletTransactionTypes = ['DEPOSIT', 'WITHDRAWAL']
 const minimumInvestmentAmount = 1
@@ -1174,9 +1174,16 @@ export async function addWalletFunds(request, response, next) {
         simulated: true,
       }], { session })
     })
-    request.app.get('io')?.to(`user:${request.user._id}`).emit('walletUpdated', {
+    const io = request.app.get('io')
+    io?.to(`user:${request.user._id}`).emit('walletUpdated', {
       availableBalance,
       transaction: transaction.toObject(),
+    })
+    emitAdminActivity(io, {
+      type: 'WALLET_DEPOSIT',
+      targetType: 'Transaction',
+      targetId: transaction._id,
+      createdAt: transaction.createdAt,
     })
     return response.status(201).json({
       success: true,
@@ -1216,9 +1223,16 @@ export async function requestWalletWithdrawal(request, response, next) {
         simulated: true,
       }], { session })
     })
-    request.app.get('io')?.to(`user:${request.user._id}`).emit('walletUpdated', {
+    const io = request.app.get('io')
+    io?.to(`user:${request.user._id}`).emit('walletUpdated', {
       availableBalance,
       transaction: transaction.toObject(),
+    })
+    emitAdminActivity(io, {
+      type: 'WITHDRAWAL_REQUESTED',
+      targetType: 'Transaction',
+      targetId: transaction._id,
+      createdAt: transaction.createdAt,
     })
     return response.status(201).json({
       success: true,

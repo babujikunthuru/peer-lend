@@ -4,7 +4,7 @@ const BorrowerOnboardingPage = lazy(() => import('../pages/BorrowerOnboardingPag
 
 function BorrowerOnboardingRoute() {
   return (
-    <Suspense fallback={<main className="auth-loading">Loading your KYC application...</main>}>
+    <Suspense fallback={<main className="auth-loading">మీ KYC దరఖాస్తు లోడ్ అవుతోంది…</main>}>
       <BorrowerOnboardingPage />
     </Suspense>
   )

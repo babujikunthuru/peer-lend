@@ -15,6 +15,7 @@ import { assessBorrowerRisk } from '../services/riskAssessment.js'
 import { sendStatusEmail } from '../services/otpDelivery.js'
 import { emitLoanApproved } from '../utils/loanEvents.js'
 import { appendLoanStatus } from '../services/loanWorkflow.js'
+import buildAdminActivity from '../services/adminActivity.js'
 
 const userRoles = {
   lenders: ['LENDER', 'lender', 'BOTH', 'both'],
@@ -56,6 +57,7 @@ export async function getOverview(request, response, next) {
       totalUsers, lenders, borrowers, activeLoans, pendingApprovals,
       pendingKyc, defaulters, defaultedLoans, closedLoans,
       funded, repaid, platformFees, overdue, recentLoans, recentTransactions, recentAudit,
+      recentKycApplications, recentDisputes,
     ] = await Promise.all([
       User.countDocuments({}),
       User.countDocuments({ role: { $in: userRoles.lenders } }),
@@ -82,9 +84,24 @@ export async function getOverview(request, response, next) {
         { $match: { status: 'OVERDUE' } },
         { $group: { _id: null, total: { $sum: { $max: [0, { $subtract: ['$amount', { $ifNull: ['$paidAmount', 0] }] }] } } } },
       ]),
-      Loan.find().sort({ createdAt: -1 }).limit(8).populate('borrower', 'name email').lean(),
-      Transaction.find().sort({ createdAt: -1 }).limit(8).populate('user', 'name email').lean(),
+      Loan.find().sort({ updatedAt: -1 }).limit(8)
+        .populate('borrower', 'name email')
+        .populate('statusHistory.actor', 'name email')
+        .lean(),
+      Transaction.find().sort({ createdAt: -1 }).limit(8)
+        .populate('user', 'name email')
+        .populate('loan', 'purpose')
+        .lean(),
       AuditLog.find().sort({ createdAt: -1 }).limit(10).populate('actor', 'name email').lean(),
+      KycApplication.find({ status: { $ne: 'DRAFT' } }).sort({ updatedAt: -1 }).limit(8)
+        .populate('borrower', 'name email')
+        .populate('reviewedBy', 'name email')
+        .lean(),
+      Dispute.find().sort({ updatedAt: -1 }).limit(8)
+        .populate('borrower', 'name email')
+        .populate('reviewedBy', 'name email')
+        .populate('loan', 'purpose applicationNumber')
+        .lean(),
     ])
 
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1)
@@ -132,16 +149,30 @@ export async function getOverview(request, response, next) {
     const repaymentSummary = repaymentTotals[0]
     const platformHealth = {
       loanFundingRate: fundableCount ? Math.round((fundedCount / fundableCount) * 10000) / 100 : null,
+      loanFundingCounts: { funded: fundedCount, eligible: fundableCount },
       collectionEfficiency: repaymentSummary?.scheduled
         ? Math.min(100, Math.round((repaymentSummary.collected / repaymentSummary.scheduled) * 10000) / 100)
         : null,
+      collectionAmounts: {
+        collected: repaymentSummary?.collected ?? 0,
+        scheduled: repaymentSummary?.scheduled ?? 0,
+      },
       kycPassRate: reviewedKycCount
         ? Math.round(((kycCounts.VERIFIED || 0) / reviewedKycCount) * 10000) / 100
         : null,
+      kycCounts: { verified: kycCounts.VERIFIED || 0, reviewed: reviewedKycCount },
       disputesResolved: totalDisputes
         ? Math.round((resolvedDisputes / totalDisputes) * 10000) / 100
         : null,
+      disputeCounts: { resolved: resolvedDisputes, total: totalDisputes },
     }
+    const activity = buildAdminActivity({
+      loans: recentLoans,
+      kycApplications: recentKycApplications,
+      transactions: recentTransactions,
+      disputes: recentDisputes,
+      auditLogs: recentAudit,
+    })
 
     const usersByMonth = await User.aggregate([
       { $match: { createdAt: { $gte: new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1) } } },
@@ -202,7 +233,7 @@ export async function getOverview(request, response, next) {
         fundingVsRepaymentByMonth: [...fundingByMonth.values()],
         recentLoans,
         recentTransactions,
-        activity: recentAudit,
+        activity,
       },
     })
   } catch (error) {
